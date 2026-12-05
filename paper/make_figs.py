@@ -37,7 +37,7 @@ steps=(5000,50000,100000)
 fig,axes=plt.subplots(2,3,figsize=(COL,2.42))
 for r,cond in enumerate(('mu0','mu1')):
     for c,t in enumerate(steps):
-        ax=axes[r,c]; ax.imshow(plt.imread(f'{ROOT}runs/life2l_{cond}_s0/snap_{t:06d}.png'),interpolation='nearest')
+        ax=axes[r,c]; ax.imshow(np.repeat(np.repeat(plt.imread(f'{ROOT}runs/life2l_{cond}_s0/snap_{t:06d}.png'),2,0),2,1),interpolation='none')  # >=600 dpi embedded (MIT Press), no resampling
         ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values(): sp.set_visible(True); sp.set_linewidth(0.4); sp.set_color('0.5')
         if r==0: ax.set_title(f'$t$ = {t//1000}k',pad=2)
