@@ -49,6 +49,15 @@
     $("engine").textContent = world.forwardHook ? `Kural GPU'da çalışıyor: ${gpu.renderer}` : "Kural işlemcide çalışıyor (yavaş). Hızı düşürmek ısınmayı azaltır.";
   }
 
+  function startFresh() {
+    world.reset(12);
+    followId = null;
+    document.querySelectorAll("#starts button").forEach((b) => b.classList.remove("on"));
+    $("start-hint").textContent = "sıfırdan (t = 0, 12 ata tohumu)";
+    updatePanels();
+    drawChart();
+  }
+
   // --- kontroller ---
   states.forEach((st, k) => {
     const b = document.createElement("button");
@@ -68,6 +77,7 @@
   $("play").onclick = () => { running = !running; syncPlay(); };
   syncPlay();
   $("step").onclick = () => world.step();
+  $("reset").onclick = startFresh;
   document.querySelectorAll("#views button").forEach((b) => (b.onclick = () => {
     viewMode = b.dataset.view;
     document.querySelectorAll("#views button").forEach((o) => o.classList.toggle("on", o === b));

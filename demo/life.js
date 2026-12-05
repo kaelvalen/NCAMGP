@@ -118,6 +118,34 @@
       this.track();
     }
 
+    reset(nSeeds = 12) {
+      this.x.fill(0);
+      this.g.fill(0);
+      this.R.fill(1);
+      this.tag.fill(0);
+      this.F.fill(0);
+      this.resetTracking();
+      this.eatenAcc.fill(0);
+      this.uptakeAcc.fill(0);
+      const { H, W, C } = this;
+      for (let k = 0; k < nSeeds; k++) {
+        let y = 0, xx = 0;
+        for (let tries = 0; tries < 50; tries++) {
+          y = Math.floor(this.rand() * H);
+          xx = Math.floor(this.rand() * W);
+          let free = true;
+          for (let dy = -8; dy <= 8 && free; dy++)
+            for (let dx = -8; dx <= 8; dx++) {
+              const i = (((y + dy) % H + H) % H) * W + (((xx + dx) % W + W) % W);
+              if (this.x[i * C + M] > ALIVE) { free = false; break; }
+            }
+          if (free) break;
+        }
+        this.plant(y, xx, null);
+      }
+      this.track();
+    }
+
     // --- kural (CPU) ---
     forward(out) {
       const { N, C, G, nh, HD, IN, K, NOUT, x, g, R, F, nb, kern, w1, b1, w2, ob, Ps, Pb } = this;
