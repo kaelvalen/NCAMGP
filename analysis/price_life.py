@@ -58,22 +58,28 @@ def price(L, parent):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="life2l")
-    ap.add_argument("--ref", default="life2", help="ortak yönü veren bağımsız koşular")
-    ap.add_argument("--seeds", type=int, default=4)
+    ap.add_argument("--ref", default="life2", help="ortak yönü veren bağımsız koşular; 'own': her koşunun kendi son "
+                    "ortalama genomu (izdüşümü farklı koşular için: genom koordinatları koşular arasında karşılaştırılamaz)")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3])
+    ap.add_argument("--out", default=None, help="varsayılan analysis/price_<name>.csv")
     args = ap.parse_args()
     gcols = [f"g{i}" for i in range(32)]
-    ref = np.array([pd.read_csv(ROOT / f"runs/{args.ref}_mu1_s{s}/history.csv")[gcols].values[-1] for s in range(4)])
-    u = ref.mean(0) / np.linalg.norm(ref.mean(0))
+    final = lambda n, s: pd.read_csv(ROOT / f"runs/{n}_mu1_s{s}/history.csv")[gcols].values[-1]
+    if args.ref != "own":
+        ref = np.array([final(args.ref, s) for s in range(4)]).mean(0)
+        u = ref / np.linalg.norm(ref)
     out = []
-    for s in range(args.seeds):
+    for s in args.seeds:
         run = ROOT / f"runs/{args.name}_mu1_s{s}"
+        if args.ref == "own":
+            u = final(args.name, s) / np.linalg.norm(final(args.name, s))
         for t, sel, tr, lost, gm0, gm1 in price(np.load(run / "lineage.npy"), load_orgs(run)):
             # Price özdeşliği: bağlanan torunların ortalaması - ata ortalaması = seçilim + aktarım
             assert np.allclose(gm1 - gm0, sel + tr, atol=1e-6)
             out.append({"seed": s, "t": int(t), "sel_u": sel @ u, "tr_u": tr @ u,
                         "sel_norm": np.linalg.norm(sel), "tr_norm": np.linalg.norm(tr), "lost": lost})
     df = pd.DataFrame(out)
-    df.to_csv(ROOT / f"analysis/price_{args.name}.csv", index=False)
+    df.to_csv(ROOT / (args.out or f"analysis/price_{args.name}.csv"), index=False)
     print("tohum | Σ seçilim·u | Σ aktarım·u | seçilim payı | ortalama bağlanamayan")
     for s, d in df.groupby("seed"):
         S, T = d.sel_u.sum(), d.tr_u.sum()
