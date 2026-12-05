@@ -23,3 +23,5 @@ runs/_gl/
 
 # ölçüm aracı çalışma dizini
 .measure/
+*.bcf
+*.run.xml
