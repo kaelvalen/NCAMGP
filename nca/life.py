@@ -32,7 +32,8 @@ def pad1(t, circular=False, value=0.0):
 DIRS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 STAY_BIAS = 6.0  # başlangıçta kütle yerinde kalır (yoksa beden ilk adımlarda dağılır)
-ATTACK_BIAS = -4.0  # ata saldırmaz; saldırıyı evrim bulur
+ATTACK_BIAS = -4.0  # ata saldırmaz. Dikkat: w2'nin saldırı satırı sıfırdan başlar ve ön eğitimde avcılık kapalı
+# olduğundan gradyan almaz; genom yalnız gizli katmana etki ettiği için a = σ(-4) her genomda sabit kalır.
 
 
 class LifeCA(nn.Module):
