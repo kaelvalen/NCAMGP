@@ -172,6 +172,22 @@ def fig_garden():
               f"(n = {len(e)}, {len(r)})")
 
 
+def compete_summary():
+    """Y6 rekabet: karışım başına kaynak ortalaması; işaret testi pay > nötr; ata/evrim tamamen silinen dünya sayısı."""
+    f = ROOT / "experiments/results/y6_compete.csv"
+    if not f.exists():
+        return
+    from scipy.stats import binomtest
+    d = pd.read_csv(f)
+    for (ne, na), m in d.groupby(["n_evo", "n_anc"]):
+        src = m.groupby(["ref", "src"]).evo_share.mean()
+        k = int((src > ne / 6).sum())
+        print(f"evrim {ne} + ata {na}: pay {src.mean():.3f} (min {src.min():.3f}, nötr {ne / 6:.3f}); "
+              f"{k}/{len(src)} kaynak nötrün üstünde, işaret p = {binomtest(k, len(src)).pvalue:.4f}; "
+              f"ata silinen {int((m.anc_cells_end == 0).sum())}/{len(m)}, evrim silinen "
+              f"{int((m.evo_cells_end == 0).sum())}/{len(m)}, karışık hücre en çok {m.mixed_max.max():.3g}")
+
+
 def fig_snapshots(name, seed=0, steps=(5000, 50000, 100000)):
     """mu0 ve mu1 (aynı tohum) dünyasının anlık görüntüleri: 2 x len(steps) ızgara."""
     fig, axes = plt.subplots(2, len(steps), figsize=(2.4 * len(steps), 5.0))
@@ -268,6 +284,7 @@ def main():
     summary(runs, anneal, suffix)
     fig_price(args.name, anneal, suffix)
     fig_garden()
+    compete_summary()
     fig_snapshots(args.name)
 
 
