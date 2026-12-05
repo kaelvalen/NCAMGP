@@ -76,12 +76,13 @@ def main():
     ap.add_argument("--n_random", type=int, default=2)
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--out", default="experiments/results/y5_garden.csv")
+    ap.add_argument("--rng_seed", type=int, default=0, help="rastgele genom yönleri; ikinci kaynak kümesi için farklı ver")
     args = ap.parse_args()
     cfg = load_config(ROOT / args.config, [])
     gcols = [f"g{i}" for i in range(32)]
     runs = sorted((ROOT / "runs").glob(f"{args.ref}_mu1_s*"))
     evolved = np.array([pd.read_csv(r / "history.csv")[gcols].values[-1] for r in runs])
-    genomes = garden_genomes(evolved, args.n_random, np.random.default_rng(0))
+    genomes = garden_genomes(evolved, args.n_random, np.random.default_rng(args.rng_seed))
     jobs = [(k, grp, src, g, rep) for k, (grp, src, g) in enumerate(genomes) for rep in range(args.reps)]
     print(f"{len(genomes)} genom × {args.reps} tekrar = {len(jobs)} dünya, {args.jobs} süreç", flush=True)
     rows, out = [], ROOT / args.out

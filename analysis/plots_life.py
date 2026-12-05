@@ -126,12 +126,22 @@ GARDEN = [("mean_area", "beden (hücre)", True), ("speed", "hız (hücre / adım
 GROUP_COLOR = {"ata": "#52514e", "evrim": "#2a78d6", "rastgele": "#eb6834"}
 
 
+def load_garden():
+    """y5_garden.csv (batch B) + varsa y5_garden_A.csv (batch A): A kaynakları ayrı tabaka, ata yalnız B'den."""
+    d = pd.read_csv(ROOT / "experiments/results/y5_garden.csv")
+    fa = ROOT / "experiments/results/y5_garden_A.csv"
+    if fa.exists():
+        a = pd.read_csv(fa)
+        a = a[a.group != "ata"].assign(gid=lambda x: x.gid + 1000, src=lambda x: x.src + 4)
+        d = pd.concat([d, a], ignore_index=True)
+    return d
+
+
 def fig_garden():
     """Y5 ortak bahçe: genom başına (tekrar ortalaması) ölçüler; tükenen tekrarlar ölçüye girmez."""
-    f = ROOT / "experiments/results/y5_garden.csv"
-    if not f.exists():
+    if not (ROOT / "experiments/results/y5_garden.csv").exists():
         return
-    d = pd.read_csv(f)
+    d = load_garden()
     d["fis_pc"] = d.fission_self / d.n_org.where(d.n_org > 0)
     alive = d[~d.extinct]
     g = alive.groupby(["gid", "group"])[[c for c, _, _ in GARDEN]].mean().reset_index()
