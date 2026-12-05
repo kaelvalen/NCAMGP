@@ -32,7 +32,7 @@
 \thispagestyle{empty}
 
 \begin{abstract}
-\noindent Neural cellular automata (NCA) learn the update rule of a cellular automaton, but they are usually trained to grow a target pattern chosen by the designer, and existing NCA ecosystems report evolution mainly through diversity measures. We ask whether evolution in a target-free NCA ecosystem passes three tests that evolutionary biology applies first: is the change repeatable across independent replicates, is it heritable, and at which level does selection act? Building on growing NCA and on mass-conserving continuous cellular automata, we combine one learned rule, pretrained only to remain viable, with a hand-written physics that conserves nutrient and keeps individuals apart. Each cell carries a 32-dimensional genome that modulates the rule through a fixed random projection and mutates mainly in wounded tissue. In twelve mutational runs of $10^5$ steps, the mean genome evolved in a common direction (mean pairwise cosine 0.77, $p<5\times10^{-5}$). Every run, and four further runs under other random projections, evolved the same K-like phenotype: fewer, larger and slower bodies that divide less often and hold the free resource at less than half the level of mutation-free controls. In a common garden, the evolved genomes reproduce this phenotype while norm-matched random genomes mostly do not, and in direct competition they displace the ancestor in all 72 worlds. A decomposition based on the Price equation attributes 57--82\% of the genome change to selection among individuals. Predation stayed marginal. The system makes evolutionary claims about NCA ecosystems testable with standard tools of evolutionary biology on a single GPU.
+\noindent Neural cellular automata (NCA) learn the update rule of a cellular automaton, but they are usually trained to grow a target pattern chosen by the designer, and existing NCA ecosystems report evolution mainly through diversity measures. We ask whether evolution in a target-free NCA ecosystem passes three tests that evolutionary biology applies first: is the change repeatable across independent replicates, is it heritable, and at which level does selection act? Building on growing NCA and on mass-conserving continuous cellular automata, we combine one learned rule, pretrained only to remain viable, with a hand-written physics that conserves nutrient and keeps individuals apart. Each cell carries a 32-dimensional genome that modulates the rule through a fixed random projection and mutates mainly in wounded tissue. In twelve mutational runs of $10^5$ steps, the mean genome evolved in a common direction (mean pairwise cosine 0.77, $p<5\times10^{-5}$). Every run, and four further runs under other random projections, evolved the same K-like phenotype: fewer, larger and slower bodies that divide less often and hold the free resource at less than half the level of mutation-free controls. In a common garden, the evolved genomes reproduce this phenotype while norm-matched random genomes mostly do not, and in direct competition they displace the ancestor in all 72 worlds. A decomposition based on the Price equation attributes 57--82\% of the genome change to selection among individuals. Predation could not evolve, because the attack output of the pretrained rule is constant. The system makes evolutionary claims about NCA ecosystems testable with standard tools of evolutionary biology on a single GPU.
 \end{abstract}
 
 \noindent\textbf{Keywords:} neural cellular automata, artificial life, evolutionary dynamics, levels of selection, Price equation, common garden
@@ -51,10 +51,10 @@ Without such tests, directional evolution cannot be distinguished from drift or 
 
 We build an NCA ecosystem in which the designer specifies only a conserving physics and a viability objective, and address Q1--Q3 with replicate runs against a mutation-free control, a common-garden test and a Price decomposition \citep{price1970selection}. Our contributions are:
 \begin{itemize}
-\item A target-free NCA ecosystem. One learned rule controls growth, a nine-way mass flow and an attack output; a hand-written physics conserves nutrient (relative drift below $5\ex{-5}$ over $10^5$ steps) and keeps individuals from fusing, but does not decide when actions occur.
+\item A target-free NCA ecosystem. One learned rule controls growth and a nine-way mass flow; a hand-written physics conserves nutrient (relative drift below $5\ex{-5}$ over $10^5$ steps) and keeps individuals from fusing, but does not decide when actions occur.
 \item Heritable variation through a 32-dimensional genome that modulates the shared rule via a fixed random FiLM projection \citep{perez2018film,li2018intrinsic}, with somatic mutation that is amplified in wounded tissue.
 \item Answers to Q1--Q3: the same K-like strategy (large, slow, rarely dividing bodies at a low resource level) evolved in all twelve replicates and under four further random projections; it is carried by the genome and displaces the ancestor in direct competition; and 57--82\% of the genome change is due to selection among individuals.
-\item Negative results: reproduction by fission is inherited from the pretrained ancestor rather than evolved, predation stays marginal, and the late world is nearly static.
+\item Negative results: reproduction by fission is inherited from the pretrained ancestor rather than evolved, predation could not evolve because the attack output never left its initial value, and the late world is nearly static.
 \end{itemize}
 
 \begin{figure}[t]
@@ -100,23 +100,98 @@ We build an NCA ecosystem in which the designer specifies only a conserving phys
 
 \textbf{Digital evolution and analysis tools.} Tierra and Avida established self-replicating programs as a substrate for evolution experiments \citep{ray1991tierra,lenski2003complex}. We use analysis tools from evolutionary biology: parallel evolution across replicates \citep{bolnick2018parallel}, the Price equation and its multilevel reading \citep{price1970selection,okasha2006levels}, resource competition theory \citep{tilman1982resource} and life-history strategies \citep{pianka1970rk,reznick2002rk}.
 
-\section{Model}
+Table~\ref{tab:related} summarizes how these systems differ in the points that matter for the tests used here.
+
+\begin{table}[t]
+\caption{Related systems, compared on the points that matter for the tests in this article}
+\label{tab:related}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{2.6cm}p{3.1cm}p{3.0cm}p{3.4cm}}
+\toprule
+system & update rule & reproduction & evolution assessed by \\
+\midrule
+\citet{sinapayen2023selfrep} & learned NCA & learned self-replication & variation and drift \\
+\citet{jain2026selfrep} & one network per cell & copying a neighbor's network & phenotypic and genotypic diversity \\
+Biomaker CA & hand-designed cell types, evolved agents & reproduction operation & diversity, qualitative dynamics \\
+Coralai & NCA organisms & survival, merging and mutation operations & diversity, qualitative dynamics \\
+Petri Dish NCA & NCA species, online gradient descent & none (territory) & not applicable \\
+Flow-Lenia & hand-designed kernels, localized parameters & mass flow & evolutionary activity statistics \\
+this work & one learned NCA rule, genome-modulated & fission by the rule in a conserving physics & replicates, common garden, competition, Price equation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Model}\label{sec:model}
 \subsection{State and genome-conditioned rule}
 Each cell holds $x=[\mathrm{RGB}, m, V, E, h_{1..12}]$: mass $m$ (a cell is alive while $m>0.1$), wound potential $V$, energy $E$ and hidden channels $h$. The world adds a resource field $R$, an identity tag $\tau$ and a per-cell genome $g\in\mathbb{R}^{32}$. The rule (Fig.~\ref{fig:overview}) perceives $[x,R,F]$, where $F$ is the mass of living cells of \emph{other} individuals in the $3\times3$ neighborhood, through identity, Sobel and Laplacian filters, giving $p\in\mathbb{R}^{80}$. Two $1\times1$ layers then compute
 \begin{equation}
 z=W_1p+b,\quad z'=z\odot(1+sP_sg)+sP_bg,\quad y=W_2\,\mathrm{relu}(z'),
 \label{eq:film}
 \end{equation}
-where $P_s,P_b\in\mathbb{R}^{128\times32}$ are drawn once from $\mathcal{N}(0,1/32)$ and never trained. The rule has 13\,696 trained parameters; evolution acts only in the fixed random 32-dimensional subspace of its 256 FiLM coefficients spanned by $P_s$ and $P_b$ \citep{li2018intrinsic}. The scale $s=0.5$ trades the effect of a genome against viability: of random genomes $g\sim\mathcal{N}(0,I)$, 37.5\% survived 2000 steps at $s=0.5$ and 12.5\% at $s=1$. The outputs are $\Delta$RGB and $\Delta h$, a growth gate $\gamma=\sigma(\cdot)$, a softmax over nine flow targets (stay or one of eight neighbors) and an attack level $a=\sigma(y_a-4)$. Fixed output biases make the initial rule sedentary and non-aggressive. Each cell updates with probability 0.5 per step.
+where $P_s,P_b\in\mathbb{R}^{128\times32}$ are drawn once from $\mathcal{N}(0,1/32)$ and never trained. The rule has 13\,696 trained parameters; evolution acts only in the fixed random 32-dimensional subspace of its 256 FiLM coefficients spanned by $P_s$ and $P_b$ \citep{li2018intrinsic}. The scale $s=0.5$ trades the effect of a genome against viability: of random genomes $g\sim\mathcal{N}(0,I)$, 37.5\% survived 2000 steps at $s=0.5$ and 12.5\% at $s=1$. The outputs are $\Delta$RGB and $\Delta h$, a growth gate $\gamma=\sigma(\cdot)$, a softmax over nine flow targets (stay or one of eight neighbors) and an attack level $a=\sigma(y_a-4)$. Fixed output biases make the initial rule sedentary and non-aggressive. Predation was disabled during pretraining, so the output weights of the attack level never received a gradient and remain zero. The genome acts only on the hidden layer, so $a=\sigma(-4)\approx0.018$ in every cell and for every genome. We found this only after the runs had finished; predation in the ecosystem is therefore a fixed background process, not a trait that selection could change. Each cell updates with probability 0.5 per step.
 
 \subsection{Step physics}
-The physics defines what an action costs and what it does, but the rule decides when to act. Per step, in order: (i) growth converts energy to mass, $\Delta m=r_g\gamma E^+$, and moving mass costs $c_\mathrm{mv}$ per unit, paid from $E$ into $R$; (ii) \emph{transport} moves mass along the flow fractions, carrying $E$ with it and averaging color, hidden channels and $g$ by mass; a share sent into a living cell of another individual, or into an empty cell bordered by another individual, is returned, so bodies never fuse; (iii) uptake $u=\min(R,k_\mathrm{up}R\min(m,1))$ moves resource into energy, and maintenance $c_m m$ returns to $R$; (iv) a cell dies if $E\le0$, or if it holds mass but neither it nor any cell in its $3\times3$ neighborhood is alive, and its $m+E$ returns to $R$; (v) $V$ decays, rises with the fraction of neighbors that just died and diffuses inside living tissue; (vi) $R$ diffuses. Two further steps act only in the ecosystem: (vii) \emph{predation}: a victim cell whose foreign attackers sum to $A$ loses the fraction $\min(1,k_\mathrm{eat}A)$ of its mass and energy; attackers share the spoils in proportion to $a$, a fraction $\eta$ becomes their energy and the remainder goes to $R$; attacking costs $c_\mathrm{att}a$, and the victim's $V$ rises; (viii) each living cell's genome relaxes toward the mean genome of its living neighbors of the same individual ($\kappa=0.02$) and then mutates as $g\leftarrow g+\mu(V+b)\xi$, with spatially smoothed Gaussian noise $\xi$ and clipping to $|g_i|\le3.5$. Constants: $r_g=0.05$, $c_\mathrm{mv}=0.01$, $k_\mathrm{up}=0.1$, $c_m=0.002$, $k_\mathrm{eat}=0.2$, $\eta=0.6$, $c_\mathrm{att}=0.005$, $\mu=0.05$, $b=0.03$. Nutrient is a closed loop: $\sum R+\sum m+\sum E$ is constant up to floating-point error. Mutation thus occurs in all living tissue at the base rate $\mu b$, and wounds from cuts, predation or tissue death raise it locally.
+The physics defines what an action costs and what it does, but the rule decides when to act. Each step applies, in order:
+\begin{enumerate}
+\item \emph{Growth.} Energy is converted to mass, $\Delta m=r_g\gamma E^+$. Moving mass costs $c_\mathrm{mv}$ per unit, paid from $E$ into $R$.
+\item \emph{Transport.} Mass moves along the flow fractions, carrying $E$ with it; color, hidden channels and $g$ are averaged by mass at the destination. A share sent into a living cell of another individual, or into an empty cell bordered by another individual, is returned to its source, so bodies never fuse.
+\item \emph{Uptake and maintenance.} Uptake $u=\min(R,\,k_\mathrm{up}R\min(m,1))$ moves resource into energy, and maintenance $c_m m$ returns from energy to $R$.
+\item \emph{Death.} A cell dies if $E\le0$, or if it holds mass but neither it nor any cell in its $3\times3$ neighborhood is alive; its $m+E$ returns to $R$.
+\item \emph{Wound potential.} $V$ decays by the factor $v_\mathrm{decay}$, rises in proportion to the fraction of neighbors that just died, diffuses inside living tissue and is capped at $v_\mathrm{max}$.
+\item \emph{Resource diffusion.} $R$ diffuses conservatively to the four neighbors.
+\item \emph{Predation} (ecosystem only). A victim cell whose foreign attackers sum to $A$ loses the fraction $\min(1,k_\mathrm{eat}A)$ of its mass and energy. Attackers share the spoils in proportion to $a$; a fraction $\eta$ becomes their energy and the remainder goes to $R$. Attacking costs $c_\mathrm{att}a$, and the victim's $V$ rises.
+\item \emph{Genome} (ecosystem only). Each living cell's genome relaxes toward the mean genome of its living neighbors of the same individual (rate $\kappa$) and then mutates as $g\leftarrow g+\mu(V+b)\xi$, with spatially smoothed Gaussian noise $\xi$, and is clipped to $|g_i|\le g_\mathrm{clip}$.
+\end{enumerate}
+Table~\ref{tab:const} lists the constants. Nutrient is a closed loop: $\sum R+\sum m+\sum E$ is constant up to floating-point error. Mutation therefore occurs in all living tissue at the base rate $\mu b$, and wounds from cuts, predation or tissue death raise it locally. All constants were set by hand before the evolution runs and were not tuned on their outcome.
+
+\begin{table}[t]
+\caption{Constants of the physics and the ecosystem}
+\label{tab:const}
+\centering
+\small
+\begin{tabular}{llr}
+\toprule
+symbol & meaning & value \\
+\midrule
+$r_g$ & growth rate (energy to mass) & 0.05 \\
+$c_\mathrm{mv}$ & cost per unit of moved mass & 0.01 \\
+$k_\mathrm{up}$ & uptake rate & 0.1 \\
+$c_m$ & maintenance per unit mass & 0.002 \\
+$v_\mathrm{decay}$, $v_\mathrm{max}$ & decay factor and cap of $V$ & 0.97, 2 \\
+$D_V$, $D_R$ & diffusion rates of $V$ and $R$ & 0.2, 0.25 \\
+$k_\mathrm{eat}$, $\eta$, $c_\mathrm{att}$ & predation rate, efficiency, cost & 0.2, 0.6, 0.005 \\
+$\kappa$ & within-body genome relaxation & 0.02 \\
+$\mu$, $b$ & mutation scale, base rate & 0.05, 0.03 \\
+$g_\mathrm{clip}$ & genome bound & 3.5 \\
+$s$ & FiLM scale & 0.5 \\
+\midrule
+ & alive threshold on $m$ & 0.1 \\
+ & smallest viable component; individual from & 10; 20 cells \\
+ & cut rate at 300 cells; smallest cut body & 0.002; 80 cells \\
+ & cuts decay to zero at & $5\ex{4}$ steps \\
+ & probability that a cell updates per step & 0.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Individuals and lineage}
 An individual (we also say \emph{body}) is an 8-connected toroidal component of equal-tag cells. When a tag splits into two or more components of at least 10 cells, all but the largest receive new tags; this is a \emph{fission}, logged with its cause: \emph{disturbance} (an external cut in the previous 50 steps), \emph{attack} (at least 5\% of a cell's mass eaten in that window) or \emph{spontaneous}. Smaller fragments are dissolved into $R$. Buds keep their identity while small and count as individuals from 20 cells on, so lineages are not broken; births without a recorded parent are at most 0.08\% per run.
 
 \subsection{Ancestor pretraining without a target}
-The rule is trained by backpropagation through 64--96 steps on a single organism grown from one cell in a $64^2$ torus, with $g=0$ and no predation. The loss contains only viability terms: total mass within $[40,400]$; the fraction of mass in components smaller than 10 cells (``debris''); energy per unit mass of at least 0.2; stability of centroid-aligned body descriptors (mass, mean color, elongation, mean energy) over 16 steps; and channel bounds. Splitting into two viable bodies is not penalized, and translation is neither penalized nor rewarded; there is no image, shape, color or behavior target. As in \citet{mordvintsev2020growing}, we use a sample pool, circular damage and Adam with per-layer gradient normalization. A first ancestor trained with abundant resource grew until it covered the whole world, so the ancestor used here was trained with a per-sample initial resource $R_0\sim\mathcal{U}[0.2,1]$ and then fine-tuned for 6000 iterations at learning rate $2\ex{-4}$, while the oldest pool samples were advanced without gradient to about 66k steps. Among six checkpoints, we kept the one that, in a 30k-step mutation-free world, multiplied by fission up to the resource limit with the lowest coverage. Its behavior in the world is therefore not an independent test of the pretraining objective.
+The rule is trained by backpropagation through 64--96 steps on a single organism grown from one cell in a $64^2$ torus, with $g=0$ and no predation. The loss contains only viability terms. With total mass $M=\sum m$, the per-sample loss is
+\begin{equation}
+\mathcal{L}=\Big(\tfrac{[A_\mathrm{min}-M]^+ + [M-A_\mathrm{max}]^+}{A_\mathrm{min}}\Big)^2
++\frac{\sum m\,\mathbb{1}_\mathrm{small}}{M}
++\Big(\big[e_\mathrm{min}-\tfrac{\sum E}{M}\big]^+\Big)^2
++\lVert d_t-d_{t-16}\rVert^2
++\mathcal{L}_\mathrm{bounds},
+\label{eq:loss}
+\end{equation}
+with $A_\mathrm{min}=40$, $A_\mathrm{max}=400$ and $e_\mathrm{min}=0.2$. The second term is the fraction of mass in connected components smaller than 10 cells (``debris''). The fourth compares centroid-aligned body descriptors $d$ (log mass, mass-weighted mean color, elongation from second moments, energy per unit mass) with their values 16 steps earlier; it asks the body to stay similar to itself and does not depend on position. $\mathcal{L}_\mathrm{bounds}$ keeps color in $[0,1]$ and hidden channels in $[-3,3]$. All terms have weight one. Splitting into two viable bodies is not penalized, and translation is neither penalized nor rewarded; there is no image, shape, color or behavior target.
+
+As in \citet{mordvintsev2020growing}, we train from a sample pool (1024 samples, batch 8) and apply circular damage to two samples per batch; optimization uses Adam with per-layer gradient normalization. A first ancestor trained with abundant resource grew until it covered the whole world. The ancestor used here was therefore trained with a per-sample initial resource $R_0\sim\mathcal{U}[0.2,1]$, at learning rate $2\ex{-3}$ for 2000 iterations, and then fine-tuned for 6000 iterations at $2\ex{-4}$. During fine-tuning, the oldest pool samples were advanced without gradient to about 66k steps, so the rule also saw long horizons. Among the six fine-tuning checkpoints, we kept the one that, in a 30k-step mutation-free world, multiplied by fission up to the resource limit with the lowest coverage (36\% of the grid, against 38\% and 78\% for the two other checkpoints that did so; the remaining three stayed below 10\%). Its behavior in the world is therefore not an independent test of the pretraining objective.
 
 \section{Experimental Setup}
 \textbf{Worlds.} A $192^2$ torus starts with $R=1$ in every cell and 12 single-cell founders with $g=0$. Runs last $10^5$ steps. During the first half, random straight cuts strike bodies of at least 80 cells with a per-step probability proportional to area (0.002 at 300 cells); this rate decays linearly to zero at $5\ex{4}$ steps. The cuts create early wounds and therefore early variation; after $5\ex{4}$ steps there is no external disturbance.
@@ -125,7 +200,7 @@ The rule is trained by backpropagation through 64--96 steps on a single organism
 
 \textbf{Other projections.} To test whether the outcome depends on the random FiLM projection, four further mutational runs (world seeds 10--13) start from the same ancestor but each draws its own $P_s,P_b$. At $s=0.5$, 28--44\% of random genomes survived 2000 steps under these projections (37.5\% under the original one), so the scale was kept. Controls need no repetition: with $\mu=0$ the genome stays zero and the projection has no effect.
 
-\textbf{Measures.} Unless stated otherwise, values are means over the late window $t\ge9\ex{4}$. \emph{Speed} is the mean centroid displacement per step; \emph{predation share} is eaten mass over eaten mass plus resource uptake; \emph{coverage} is the living fraction of the grid. Conditions are compared with exact two-sided Mann--Whitney tests on per-run values.
+\textbf{Measures.} Unless stated otherwise, values are means over the late window $t\ge9\ex{4}$. \emph{Speed} is the mean centroid displacement per step; \emph{predation share} is eaten mass over eaten mass plus resource uptake; \emph{coverage} is the living fraction of the grid. Conditions are compared with exact two-sided Mann--Whitney tests on per-run values; Appendix~\ref{app:stats} describes all tests.
 
 \textbf{Common garden (Q2).} Each genome is placed in a fresh $128^2$ world with six identical founders, no mutation and no cuts, for 15k steps, measured over the last 5k and repeated three times. Groups: the ancestor ($g=0$); the final mean genomes of the four batch-A and the first four batch-B mutational runs; and, for each evolved genome, two random genomes of the same norm. Because random genomes are matched to a source, the test permutes labels only within source. Genomes that went extinct in all replicates are dropped, which leaves 1458 assignments (smallest attainable $p=1/1458\approx7\ex{-4}$).
 
@@ -182,7 +257,26 @@ mean age (steps) & 18\,500 (400) & 32\,800 (4\,200) \\
 
 The phenotype changed in the same way in every mutational run (Table~\ref{tab:late}, Figs.~\ref{fig:snap} and~\ref{fig:ts}). Compared with controls, mutational populations have about half as many bodies, each about four times larger; bodies move at about a quarter of the control speed, have a 4.7-fold lower per-capita fission rate and live 1.8 times longer. They cover 70\% of the grid and keep the free resource at less than half the control level. For the five measures that do not depend on lineage tracking (individuals, body size, coverage, resource, speed), all twelve mutational runs of both batches are separated from all eight controls ($p=2/125970\approx1.6\ex{-5}$). The lineage-dependent measures of batch B, per-capita fission rate and age, also separate completely, which with eight mutational and four control runs gives the smallest attainable $p=2/495\approx0.004$; generation depth does not differ ($p=0.37$). Mean body size kept rising after the cuts stopped, from about 90 to 160 cells (Fig.~\ref{fig:ts}).
 
-The four runs with other projections evolved the same phenotype. In the five tracking-independent measures, all four are separated from all eight controls ($p=2/495\approx0.004$): 83--199 individuals, bodies of 123--353 cells, coverage 0.66--0.79, $R$ between 0.067 and 0.090 and speed 0.0064--0.0086 cells/step. Their per-capita fission rate (0.040--0.092) and age (23k--38k steps) also lie outside the batch-B control range. Genome directions cannot be compared across projections, because the same genome changes the rule differently under each; what repeats is the phenotype.
+The four runs with other projections evolved the same phenotype. In the five tracking-independent measures, all four are separated from all eight controls ($p=2/495\approx0.004$): 83--199 individuals, bodies of 123--353 cells, coverage 0.66--0.79, $R$ between 0.067 and 0.090 and speed 0.0064--0.0086 cells/step. Their per-capita fission rate (0.040--0.092) and age (23k--38k steps) also lie outside the batch-B control range. Genome directions cannot be compared across projections, because the same genome changes the rule differently under each; what repeats is the phenotype. Table~\ref{tab:proj} gives the values per run.
+
+\begin{table}[t]
+\caption{Late window ($t\ge9\ex{4}$) of the four runs with other random projections, and the range of the eight controls (batches A and B; the fission range is from batch B)}
+\label{tab:proj}
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+projection seed & individuals & body size & coverage & $R$ & speed & fissions / ind. / $10^3$ \\
+\midrule
+1 & 172 & 153 & 0.71 & 0.074 & 0.0064 & 0.040 \\
+2 & 83 & 353 & 0.79 & 0.067 & 0.0084 & 0.076 \\
+3 & 109 & 267 & 0.79 & 0.075 & 0.0078 & 0.083 \\
+4 & 199 & 123 & 0.66 & 0.090 & 0.0086 & 0.092 \\
+\midrule
+controls & 304--321 & 36--38 & 0.30--0.32 & 0.17--0.19 & 0.030--0.032 & 0.28--0.32 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Q2: The phenotype is carried by the genome}
 \begin{figure}[t]
@@ -194,7 +288,17 @@ The four runs with other projections evolved the same phenotype. In the five tra
 
 In fresh mutation-free worlds, the eight evolved genomes again produce large (mean 1490 cells, s.d.\ 820) and slow (0.0031 cells/step) bodies that keep the resource low ($R=0.043$); none went extinct. Norm-matched random genomes mostly produce small, fast bodies (medians 55 cells and 0.095 cells/step) and leave much of the resource unused (median $R=0.65$); three of the 16 went extinct in all three replicates (Fig.~\ref{fig:garden}). The ancestor lies between the two groups in speed (0.050) and close to the random genomes in size (79 cells). Within-source permutation gives $p=7\ex{-4}$ for speed and resource, the smallest value the design allows, with complete separation in every source, and $p=0.0021$ for body size; all three pass a Bonferroni threshold over four measures (0.0125). Per-capita fission does not differ significantly ($p=0.075$). One random genome formed large, slow bodies (1440 cells, 0.011 cells/step, $R=0.060$), although it still moved faster and left more resource than the evolved genome it was matched to. The phenotype therefore reappears without other genotypes, cuts or mutation, and it depends mainly on the direction of the evolved genome rather than on its magnitude. One evolved genome forms smaller bodies (114 cells) but is still slow (0.0047) and keeps $R$ at 0.059. Evolved bodies are much larger in the garden than in their home worlds (159 and 183 cells in batches B and A), because only the resource limits body growth in a world with a single genotype.
 
-In direct competition, the evolved genome took more than 96\% of living cells in all 72 worlds, including those founded by one evolved and five ancestral cells. It never went extinct, whereas the ancestor was eliminated in 6, 15 and 24 of 24 worlds for the mixes 1+5, 3+3 and 5+1; where it persisted, it held at most 435 cells, against 190--4500 when alone in the same world. For each mix, all eight sources lie above the neutral share (sign test $p=0.0078$, below the Bonferroni threshold over three mixes). The evolved genome is therefore not only heritable but displaces its ancestor.
+In direct competition, the evolved genome took more than 96\% of living cells in all 72 worlds, including those founded by one evolved and five ancestral cells. It never went extinct, whereas the ancestor was eliminated in 6, 15 and 24 of 24 worlds for the mixes 1+5, 3+3 and 5+1; where it persisted, it held at most 435 cells, against 190--4500 when alone in the same world. For each mix, all eight sources lie above the neutral share (sign test $p=0.0078$, below the Bonferroni threshold over three mixes). The evolved genome is therefore not only heritable but displaces its ancestor. Figure~\ref{fig:compete} shows the outcome per source and per world.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{compete.pdf}
+\caption{Direct competition between evolved genomes and the ancestor. Left: evolved share of living cells over the last 5k steps, one point per evolved genome (mean of 3 replicates); dashed lines mark the founding share. Right: ancestral cells at the end of each of the 72 worlds (plus one, for the log scale); the gray band is the range the ancestor reaches alone in the same world.}
+\label{fig:compete}
+\end{figure}
+
+\subsection{How the evolved genome changes the rule}
+To see which decisions of the rule the evolved genome changes, we held the state fixed and changed only the genome. We ran one ancestral world under the common-garden conditions, took its states at 5k, 10k and 15k steps, gave every living cell the same genome and evaluated the rule once. With the ancestral genome, a living cell keeps on average 0.76 of its mass in place. All eight evolved genomes raise this stay probability, to 0.82--0.92, whereas 13 of the 16 norm-matched random genomes lower it (range 0.39--0.78), so the two groups do not overlap. The growth gate rises from 0.24 under both kinds of genome (evolved 0.27--0.38; random 0.18--0.47, above the ancestor in 14 of 16), so it does not distinguish them. The attack level is 0.018 for every genome. The evolved direction therefore acts mainly on movement: cells keep more of their mass in place, which matches the slow bodies of Table~\ref{tab:late} and saves the movement cost $c_\mathrm{mv}$ in a world where nutrient is scarce.
 
 \subsection{Q3: Selection acts mainly among individuals}
 \begin{figure}[t]
@@ -207,20 +311,34 @@ In direct competition, the evolved genome took more than 96\% of living cells in
 Accumulated over $10^5$ steps, the selection term along $u$ is 1.49--2.18 and the transmission term 0.47--1.22, so selection among individuals accounts for 57--82\% of the change (mean 69\%) and exceeds transmission in all eight seeds (Fig.~\ref{fig:price}). About 89\% of the selection term accumulates in the first $5\ex{4}$ steps, while cuts still create wounds and variation. The transmission term is also positive. Mutation has no preferred direction, and clipping can only pull genomes toward zero, so mutation alone would not produce a steady positive term along $u$. The positive term must therefore come from the other two within-body processes, cell-lineage growth or biased bud sampling, which Eq.~(\ref{eq:price}) does not separate. Both levels push the genome in the same direction. Under the other projections no independent direction exists, so we project each run on its own final mean genome. This choice raises the selection share: applied to batch B, it gives 61--86\% instead of 57--82\%. The four runs with other projections give 71--77\%, within this range.
 
 \subsection{What did not evolve}
-Predation share was higher under mutation (0.022 versus 0.008) and peaked near 0.05 while cuts were active, but it remained a minor energy source throughout. Linearly detrended autocorrelations of population size and predation share after $5\ex{4}$ steps show no regular predator--prey oscillation. In mutational runs, the first negative minimum of the population-size autocorrelation is $-0.40$ to $-0.54$, but it falls at lags scattered between 6k and 20k steps, which is more consistent with slow turnover of long-lived bodies than with a cycle. After $9\ex{4}$ steps the mutational worlds change little: the population persists, but bodies hardly move (Fig.~\ref{fig:snap}).
+Predation share was higher under mutation (0.022 versus 0.008) and peaked near 0.05 while cuts were active, but it remained a minor energy source throughout. Because the attack level is the same constant in all cells and genomes, the difference reflects contact rather than behavior: bodies that cover 70\% of the grid share more boundary with other individuals than the thin strands of the controls. Linearly detrended autocorrelations of population size and predation share after $5\ex{4}$ steps show no regular predator--prey oscillation. In mutational runs, the first negative minimum of the population-size autocorrelation is $-0.40$ to $-0.54$, but it falls at lags scattered between 6k and 20k steps, which is more consistent with slow turnover of long-lived bodies than with a cycle. After $9\ex{4}$ steps the mutational worlds change little: the population persists, but bodies hardly move (Fig.~\ref{fig:snap}).
 
 \section{Discussion}
 \textbf{Interpretation of the K-like shift.} The evolved phenotype is consistent with competition for a single limiting resource, in which the type that persists at the lowest resource level excludes the others ($R^*$ rule; \citealp{tilman1982resource}). It also matches the K side of the classical r/K contrast: few large, long-lived individuals with low reproductive rate \citep{pianka1970rk}. We use ``K-like'' only descriptively, because the r/K scheme is a heuristic rather than a mechanism \citep{reznick2002rk}. In our physics the nutrient loop is closed and scarce, and both moving and dividing cost energy, so genotypes that move less, form larger bodies and persist at a lower resource level are expected to displace the others. The ancestor alone leaves $R$ at 0.60 in the garden and is displaced by evolved genomes that hold it near 0.04, as this reading predicts; we did not test the mechanism further, and a resource supply that varies in space and time, which should favor motion, would test it directly. The cut rate also grows with body area, so cuts may have limited body size during the first half of each run.
 
 \textbf{Within- and between-body change.} Because mutation acts on living tissue, the cells of one body differ genetically, and a cell lineage that grows faster can take over its body. In our runs, within-body change and selection between bodies have the same sign. This is not guaranteed: a within-body variant that grows fast at the cost of the body would conflict with between-body selection, a known setting for studying transitions in individuality \citep{okasha2006levels}. A germline--soma split in the physics would allow the within-body processes to be measured separately.
 
-\textbf{Limitations.} All runs descend from one pretrained ancestor, so we show repeatability across evolutionary replicates and random projections, not across ancestors. The physical constants were set by hand and not varied, and the ancestor checkpoint was chosen by its behavior in a world test: among six candidates we kept the one with the lowest coverage, after a first ancestor had covered the whole world. The evolved shift toward larger bodies and higher coverage may therefore partly recover behavior that this selection removed, in addition to the resource competition discussed above. During pretraining the foreign-mass input $F$ was always zero, so any predation strategy depends on an input the rule did not use during pretraining; this may explain why predation stayed weak. Parents of detached buds are looked up by identity tags rounded to about 9000 keys, so a rare key collision can assign a wrong parent.
+\textbf{Limitations.} All runs descend from one pretrained ancestor, so we show repeatability across evolutionary replicates and random projections, not across ancestors. The physical constants were set by hand and not varied, and the ancestor checkpoint was chosen by its behavior in a world test: among six candidates we kept the one with the lowest coverage, after a first ancestor had covered the whole world. The evolved shift toward larger bodies and higher coverage may therefore partly recover behavior that this selection removed, in addition to the resource competition discussed above. Predation could not evolve, because the attack output had no trained weights (Section~\ref{sec:model}); during pretraining the foreign-mass input $F$ was also always zero. Pretraining with several organisms and predation enabled, or initializing the attack weights at small random values, would make attack a trait that the genome can change. Parents of detached buds are looked up by identity tags rounded to about 9000 keys, so a rare key collision can assign a wrong parent.
 
 \textbf{Earlier target-based version.} An earlier version of this system used an ancestor trained toward hand-designed planarian target images. Its genomes were viable and heritable, but bodies did not move, reproduction happened only through external cuts, and body form was set by the target images. This result motivated the target-free pretraining used here.
 
 \section{Conclusion}
-We combined a single NCA rule, pretrained only on viability criteria, with a physics that conserves nutrient and keeps individuals apart. The resulting ecosystem persisted without external input. Evolution in it was repeatable (Q1): the same K-like strategy evolved in all twelve replicates and under four further random projections. The evolved phenotype is carried by the genome, and the evolved genome displaces its ancestor in direct competition (Q2); the genome change is due mainly to selection among individuals, with a smaller within-body contribution in the same direction (Q3). In the late phase the ecosystem is nearly static. Future work will test whether a resource supply that varies in space and time selects for motion and predation, and whether the results hold for other ancestors. Code, run configurations and a browser demo are available at \url{https://github.com/kaelvalen/NCAMGP}: \texttt{experiments/y\_run.py} produces the runs (world seeds 0--3), \texttt{y5\_garden.py} and \texttt{y6\_compete.py} the common-garden and competition tests, and \texttt{paper/make\_figs.py} the figures; the demo evaluates the rule with WebGL2, and its JavaScript step implementation matches the Python implementation to within $10^{-4}$ in automated tests.
+We combined a single NCA rule, pretrained only on viability criteria, with a physics that conserves nutrient and keeps individuals apart. The resulting ecosystem persisted without external input. Evolution in it was repeatable (Q1): the same K-like strategy evolved in all twelve replicates and under four further random projections. The evolved phenotype is carried by the genome, and the evolved genome displaces its ancestor in direct competition (Q2); the genome change is due mainly to selection among individuals, with a smaller within-body contribution in the same direction (Q3). In the late phase the ecosystem is nearly static. Future work will test whether a resource supply that varies in space and time selects for motion, whether predation evolves once the attack output can respond to the genome, and whether the results hold for other ancestors. Code, run configurations and a browser demo are available at \url{https://github.com/kaelvalen/NCAMGP}: \texttt{experiments/y\_run.py} produces the runs (world seeds 0--3), \texttt{y5\_garden.py} and \texttt{y6\_compete.py} the common-garden and competition tests, and \texttt{paper/make\_figs.py} the figures; the demo evaluates the rule with WebGL2, and its JavaScript step implementation matches the Python implementation to within $10^{-4}$ in automated tests.
 
+
+\appendix
+\section{Statistical tests}\label{app:stats}
+All tests are exact and two-sided unless stated otherwise; per-run or per-genome values are the unit of analysis, never single time points.
+
+\textbf{Common direction of genomes (Q1).} For the final mean genomes $g_1,\dots,g_n$ of $n$ runs, the statistic is the mean pairwise cosine. Under the null hypothesis, mutation and drift give each component a sign that is independent across runs and symmetric around zero. We draw $2\ex{4}$ sign patterns, each flipping every component of every genome independently with probability one half, and report the fraction of draws at least as large as the observed value. The null keeps the magnitudes of all components and only removes their shared orientation.
+
+\textbf{Separation of conditions.} For each measure, mutational and control runs are compared with an exact Mann--Whitney test. When every mutational run lies on one side of every control, the test reaches its smallest attainable value, $2/\binom{n_1+n_2}{n_1}$; we report this value together with the statement that the groups are fully separated.
+
+\textbf{Common garden (Q2).} Each random genome is matched in norm to one evolved genome, its source. The statistic is the absolute difference between the mean of the evolved group and the mean of the random group. Labels are permuted only within each source, keeping one evolved label per source, and all such assignments are enumerated. Genomes that went extinct in all replicates are excluded before permutation, which leaves 1458 assignments. Four measures are tested, so the Bonferroni threshold is $0.05/4=0.0125$.
+
+\textbf{Direct competition (Q2).} For each founder mix, the unit is the evolved genome (the mean over its three replicate worlds). A sign test asks whether the evolved share exceeds the founding share in more sources than expected under a neutral outcome, where each source lies above or below with probability one half. Three mixes are tested, so the Bonferroni threshold is $0.05/3\approx0.017$.
+
+\textbf{Price decomposition (Q3).} Equation~(\ref{eq:price}) is an identity for every pair of consecutive snapshots; we check numerically that $\bar g'-\bar g$ equals the sum of the two terms to within $10^{-6}$. The projection direction $u$ comes from batch A and is therefore independent of the batch-B runs being decomposed. Under other projections, each run is projected on its own final mean genome; this choice is not independent of the run and raises the selection share, so we compare it only with batch B treated in the same way.
 
 \section*{Data and code availability}
 Code, run configurations, raw run data (histories, lineage dumps, event logs), analysis scripts and a browser demo are available at \url{https://github.com/kaelvalen/NCAMGP}.

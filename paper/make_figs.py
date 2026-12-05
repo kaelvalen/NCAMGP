@@ -70,3 +70,20 @@ for ax,(c,lab,log) in zip(axes,cols):
     if log: ax.set_yscale('log')
 fig.tight_layout(pad=0.2,w_pad=0.35); fig.savefig(OUT+'garden.pdf'); plt.close(fig)
 print('ok')
+# ---- direct competition (journal version)
+c=pd.read_csv(ROOT+'experiments/results/y6_compete.csv')
+alone=pd.read_csv(ROOT+'experiments/results/y5_garden.csv').query("group=='ata'")
+alone=(alone.coverage*alone['t'].map(lambda _:128*128)).values  # ancestor alone: living cells over the last 5k steps
+mixes=[(1,5),(3,3),(5,1)]
+fig,axes=plt.subplots(1,2,figsize=(COL,1.6))
+for x,(ne,na) in enumerate(mixes):
+    m=c[c.n_evo==ne]; src=m.groupby(['ref','src']).evo_share.mean()
+    axes[0].scatter(np.full(len(src),x)+np.linspace(-.15,.15,len(src)),src,color='#1f5fbf',s=6,lw=0,zorder=3)
+    axes[0].hlines(ne/6,x-.3,x+.3,color='0.4',ls='--',lw=0.7)
+    a=m.anc_cells_end.values; axes[1].scatter(np.full(len(a),x)+np.linspace(-.25,.25,len(a)),a+1,color='#d1561f',s=4,lw=0,zorder=3)
+for ax in axes: ax.set_xticks(range(3),[f'{ne}+{na}' for ne,na in mixes]); ax.set_xlabel('evolved + ancestral founders'); ax.set_xlim(-.5,2.5)
+axes[0].set_ylim(0,1.05); axes[0].set_ylabel('evolved share of cells')
+axes[1].set_yscale('log'); axes[1].axhspan(alone.min(),alone.max(),color='0.85',lw=0,zorder=0)
+axes[1].set_ylabel('ancestral cells + 1 (end)')
+fig.tight_layout(pad=0.3,w_pad=1.0); fig.savefig(OUT+'compete.pdf'); plt.close(fig)
+print('ok compete')
