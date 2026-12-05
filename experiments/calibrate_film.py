@@ -42,9 +42,12 @@ def main():
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--time_steps", type=int, default=500)
     ap.add_argument("--out", default="film_scale.csv")
+    ap.add_argument("--film_seed", type=int, default=None, help="FiLM izdüşüm tohumu (verilmezse modeldeki)")
     args = ap.parse_args()
     run = ROOT / "runs" / args.run
     model, phys = load_life(run)
+    if args.film_seed is not None:
+        model.set_film_seed(args.film_seed)
     cfg = load_config(run / "config.yaml")
     dev = next(model.parameters()).device
     size, mv = cfg["grid"], cfg["min_viable"]

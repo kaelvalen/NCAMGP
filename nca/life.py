@@ -56,10 +56,18 @@ class LifeCA(nn.Module):
         bias[:, 3 + n_hidden + 1] = STAY_BIAS
         bias[:, -1] = ATTACK_BIAS
         self.register_buffer("out_bias", bias)
-        gen = torch.Generator().manual_seed(film_seed)
-        s = 1 / math.sqrt(n_genome)
-        self.register_buffer("P_s", (torch.randn(hidden_dim, n_genome, generator=gen) * s)[:, :, None, None])
-        self.register_buffer("P_b", (torch.randn(hidden_dim, n_genome, generator=gen) * s)[:, :, None, None])
+        self.register_buffer("P_s", torch.zeros(hidden_dim, n_genome, 1, 1))
+        self.register_buffer("P_b", torch.zeros(hidden_dim, n_genome, 1, 1))
+        self.set_film_seed(film_seed)
+
+    def set_film_seed(self, seed):
+        """Sabit rastgele FiLM izdüşümünü (P_s, P_b) tohumdan üretir; eğitilmiş ağırlıklar değişmez, g = 0 yine atadır."""
+        gen = torch.Generator().manual_seed(seed)
+        s = 1 / math.sqrt(self.n_genome)
+        for name in ("P_s", "P_b"):  # sıra önemli: P_s önce (eski koşularla aynı izdüşüm)
+            p = (torch.randn(self.hidden_dim, self.n_genome, generator=gen) * s)[:, :, None, None]
+            getattr(self, name).copy_(p.to(getattr(self, name).device))
+        self.film_seed = seed
 
     def forward(self, x, R, F, g, circular=False):
         p = F_.conv2d(pad1(torch.cat([x, R, F], 1), circular), self.filters, groups=self.n_in)

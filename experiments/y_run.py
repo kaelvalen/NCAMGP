@@ -42,17 +42,20 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--name", default="lifeworld")
     ap.add_argument("--set", nargs="*", default=[])
+    ap.add_argument("--film_seed", type=int, default=None, help="FiLM izdüşüm tohumu (verilmezse ata modelindeki, 0)")
     ap.add_argument("--save_state", type=int, nargs="*", default=[], help="bu adımlarda state_<t>.npz (demo)")
     args = ap.parse_args()
     cfg = load_config(ROOT / args.config, args.set)
     model, phys = load_life(ROOT / "runs" / cfg["run"])
     model.film_scale = cfg["film_scale"]
+    if args.film_seed is not None:
+        model.set_film_seed(args.film_seed)
     wp = dict(cfg["world"])
     if args.cond == "mu0":
         wp["mu"] = 0.0
     out = ROOT / "runs" / f"{args.name}_{args.cond}_s{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "config.yaml").write_text(yaml.safe_dump({**cfg, "cond": args.cond, "seed": args.seed}, allow_unicode=True))
+    (out / "config.yaml").write_text(yaml.safe_dump({**cfg, "cond": args.cond, "seed": args.seed, "film_seed": model.film_seed}, allow_unicode=True))
     w = LifeWorld(model, phys, size=cfg["size"], n_seeds=cfg["n_seeds"], params=LifeParams(**wp), seed=args.seed)
     torch.manual_seed(args.seed)  # mutasyon gürültüsü genel üreteçten çekiliyor: koşu tekrarlanabilir olsun
     t0 = time.time()
