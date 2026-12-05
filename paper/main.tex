@@ -1,146 +1,219 @@
-% IEEE konferans şablonu (dersin verdiği şablonla değiştirilebilir). Overleaf'te derlenir.
-% Sayılar: analysis/summary_life_life2l.md, analysis/summary_life_life2.md, docs/yasayan-ekosistem/tasarim.md
-% (çekirdek katman: analysis/summary.md; ilk yaklaşım: analysis/summary_evo.md).
 \documentclass[conference]{IEEEtran}
-\usepackage[utf8]{inputenc}
+\IEEEoverridecommandlockouts
 \usepackage[T1]{fontenc}
-\usepackage[turkish,shorthands=:!]{babel}  % = etkin olmasın: \includegraphics[width=...] bozulur
-\usepackage{amsmath,amssymb,graphicx,booktabs,cite}
-\graphicspath{{../analysis/figures/}{../experiments/results/}}
-\newcommand{\fig}[2]{\IfFileExists{../analysis/figures/#1}{\includegraphics[width=#2]{#1}}{\fbox{#1: analysis/plots\_life.py}}}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\graphicspath{{figs/}}
+
+\newcommand{\ex}[1]{\ensuremath{\times10^{#1}}}
 
 \begin{document}
-\title{Kendi Kendine Yaşayan Bir Ekosistem:\\ Genom Koşullu Nöral Hücresel Otomatlarda Hareket, Bölünme ve Seçilim}
-\author{\IEEEauthorblockN{Arda}}
+
+\title{Repeatable Evolution of a K-like Strategy in a Target-Free, Mass-Conserving Neural Cellular Automaton Ecosystem}
+
+\author{\IEEEauthorblockN{Mehmet Arda Hakbilen}
+\IEEEauthorblockA{\textit{Department of Software Engineering}\\
+\textit{Ankara University}\\
+Ankara, T\"urkiye}}
+
 \maketitle
 
 \begin{abstract}
-Tüm hücrelerin paylaştığı tek bir öğrenilmiş yerel kural (NCA) ve hücre başına kalıtsal bir genomla, davranışları elle yazılmamış canlılardan oluşan bir ekosistem kuruyoruz. Kural yalnızca ``yaşamayı'' öğrenir: hedef görüntü, şekil ya da davranış kaybı yoktur. Kütle korunumlu taşınım, birbirine karışmayan bireyler, kapalı bir besin döngüsü ve komşuyu yeme fiziği hareketi, bölünmeyi ve avcılığı yalnızca \emph{mümkün} kılar; ne zaman yapılacağına kural karar verir. Genom kuralın gizli katmanını sabit rastgele bir FiLM izdüşümüyle değiştirir ve yaralarda mutasyona uğrar. 192$^2$'lik sarmal dünyada, başlangıçtaki dış kesmeler söndükten sonra 16 koşunun hiçbiri tükenmedi ve üreme tümüyle kendiliğinden bölünmeyle sürdü. Mutasyonlu koşularda dört bağımsız tohumun ortalama genomu aynı yöne evrildi (tohum çiftleri arası kosinüs 0,73, $p < 5\cdot10^{-5}$). Evrilen strateji K tipidir: daha büyük (152'ye karşı 36 hücre), daha yavaş, kişi başı 4,7 kat seyrek bölünen ve besini daha düşük düzeye indiren bedenler (R$^*$ 0,08'e karşı 0,18). Price ayrıştırması kaymanın \%60--68'ini bireyler arası seçilime, kalanını aynı yönde beden içi değişime bağlıyor. Ortak bahçe deneyinde evrimleşmiş genomlar, mutasyonsuz taze bir dünyada da aynı fenotipi üretirken aynı normdaki rastgele genomlar üretmiyor. Ekosistem tarayıcıda WebGL2 ile canlı çalışır.
+Neural cellular automata (NCA) are usually trained to grow a predefined target pattern, so the form of the organism is fixed by the designer. We build an NCA ecosystem without such a target and test whether evolution in it is repeatable and heritable, and at which level selection acts. A single learned rule is pretrained only to remain viable inside a mass-conserving physics that keeps individuals separate; movement, fission and predation are available to the rule but are not triggered by the physics. Each cell carries a 32-dimensional genome that modulates the rule through a fixed random feature-wise linear modulation and mutates at a base rate that rises in wounded tissue. Across twelve independent mutational runs of $10^5$ steps, the population-mean genome evolved in a common direction (mean pairwise cosine 0.77, $p<5\times10^{-5}$). Compared with mutation-free controls, evolved populations consist of fewer, larger and slower bodies with a 4.7-fold lower per-capita fission rate, and they keep the free resource at less than half the control level. The same phenotype evolved under four further random projections. In a mutation-free common garden, the evolved genomes of all eight runs reproduce this phenotype, whereas norm-matched random genomes mostly do not, and in direct competition they displace the ancestor. A Price decomposition attributes 57--82\% of the genome change (mean 69\%) to selection among individuals and the remainder to within-body change. Predation remained marginal, and the late ecosystem was nearly static.
 \end{abstract}
 
-\section{Giriş}
-Nöral hücresel otomatlar (NCA), tek bir öğrenilmiş yerel kuralın hücreleri bir hedef biçime büyütüp onarabildiğini gösterdi~\cite{mordvintsev2020growing}. Bu çalışmaların çoğunda canlının ne olacağına bir hedef görüntü karar verir. Biz tersini soruyoruz: ekosistemdeki canlıların yaratıcısı ağ ve evrim olabilir mi? Ölçütümüz şekil çeşitliliği değil \emph{canlılık}tır. Canlılar kendi kuralıyla hareket etmeli, bölünmeli, birbirini yemeli ve aç kalınca ölmelidir. Bunlardan hiçbiri elle yazılmamalıdır.
+\begin{IEEEkeywords}
+neural cellular automata, artificial life, evolutionary dynamics, levels of selection, Price equation, self-organization
+\end{IEEEkeywords}
 
-Katkılarımız: (i) davranışı mümkün kılan ama dayatmayan, korunumlu bir NCA fiziği ve hedefsiz bir ``en basit canlı'' ön eğitimi; (ii) dış zar kesmeleri söndükten sonra üremenin canlıların kendi işi olduğu bir ekosistem; (iii) bağımsız tohumlarda paralel evrim, Price ayrıştırması ve ortak bahçe deneyiyle seçilimin düzeyi ve kalıtsallığının ölçülmesi; (iv) Python ile adım paritesi test edilmiş, sunucusuz bir tarayıcı demosu.
+\section{Introduction}
+Neural cellular automata (NCA) replace the hand-written update rule of a cellular automaton with a small neural network shared by all cells. Trained by backpropagation through time, a single rule can grow a target image from one cell and regenerate it after damage~\cite{mordvintsev2020growing}; the same approach has produced textures, isotropic and 3D morphologies, and self-repairing soft robots~\cite{niklasson2021textures,mordvintsev2022isotropic,sudhakaran2021growing3d,horibe2021softrobots,spitznagel2026review}. In all of these, the loss specifies the target form, so the shape and size of the organism are chosen by the designer.
 
-\section{İlgili Çalışmalar}
-NCA büyüme ve onarımı~\cite{mordvintsev2020growing,nca2026review}, izotropik ve yönlendirilebilir kurallar~\cite{mordvintsev2022isotropic,randazzo2023steerable}, dokular~\cite{niklasson2021textures}, 3B~\cite{sudhakaran2021growing3d} ve yumuşak robotlar~\cite{horibe2021softrobots} üzerinde çalışıldı. Kendini kopyalama ve çeşitlilik~\cite{sinapayen2023selfrep,nca2026selfrepdiversity} ile hücreler arası sinyaller~\cite{stovold2023signals} incelendi. Sürekli yapay yaşamda Lenia~\cite{chan2019lenia} ve kütle korunumlu Flow-Lenia~\cite{plantec2025flowlenia} birbirinden ayrı ``türler'' ve parametre yerelleştirmesiyle evrim gösterdi; bizim taşınımımız Flow-Lenia'ya yakındır ama kural öğrenilmiştir ve bireyler kimlik bariyeriyle ayrılır. Genom koşullamasında FiLM~\cite{perez2018film} ve rastgele alt uzayda optimizasyon~\cite{li2018intrinsic} kullanıyoruz. Analizde Price denklemi~\cite{price1970selection}, Tilman'ın kaynak rekabeti (R$^*$)~\cite{tilman1982resource}, r/K seçilimi~\cite{pianka1970rk} ve paralel evrim~\cite{bolnick2018parallel} kavramlarına dayanıyoruz. Biyolojik esin planaryanın biyoelektrik desen hafızasıdır~\cite{durant2017longterm,pietak2019planaria}; araçlar için~\cite{faldor2025cax}.
+A long-standing goal of artificial life is a system in which the form and behavior of organisms arise from the dynamics and are then changed by evolution~\cite{taylor2016oee}. Several recent systems combine NCA or continuous cellular automata with evolution (Section~\ref{sec:related}). The NCA ecosystems among them report evolution mainly through diversity measures and qualitative dynamics; Flow-Lenia also uses evolutionary activity statistics~\cite{plantec2025flowlenia}. To our knowledge, three questions that evolutionary biology asks first have not been tested in an NCA ecosystem:
+\begin{itemize}
+\item[\textbf{Q1}] Is the evolutionary change repeatable across independent replicates?
+\item[\textbf{Q2}] Is it heritable, i.e., does it reappear when the evolved genome is placed in a fresh environment?
+\item[\textbf{Q3}] Does selection act among individuals, or among cells within an individual?
+\end{itemize}
+Without such tests, directional evolution cannot be distinguished from drift or from ecological transients.
 
-\section{Yöntem}
-\subsection{Durum, algı ve genom koşullu kural}
-Hücre durumu $x = [\mathrm{RGB}, m, V, E, h_{1..12}]$'dir: $m$ kütle (hücre $m > 0{,}1$ iken canlı), $V$ yara potansiyeli, $E$ enerji, $h$ gizli kanallar. Dünya alanları kaynak $R$ ve kimlik etiketi $\tau$'dur; ayrıca hücre başına genom $g \in \mathbb{R}^{32}$ taşınır. Kural, $[x, R, F]$ üzerinde özdeşlik, Sobel ve Laplace filtrelerini algılar. $F$, başka bireylere ait komşu kütlesidir. Gizli katman genomla FiLM~\cite{perez2018film} üzerinden değişir:
-\begin{equation}
-z = W_1 p + b,\quad z' = z \odot (1 + s P_s g) + s P_b g,\quad y = W_2\,\mathrm{relu}(z').
-\end{equation}
-$P_s, P_b$ tohumlanmış sabit rastgele izdüşümlerdir ve hiç eğitilmez. Böylece evrim, ağırlık uzayının $2\times32$ boyutlu rastgele bir alt uzayında arama yapar~\cite{li2018intrinsic}. Ölçek $s = 0{,}5$'tir. Çıktılar $\Delta[\mathrm{RGB}, h]$, büyüme $\gamma = \sigma(\cdot)$, 9 yönlü akış (softmax: kal + 8 komşu) ve saldırı $a = \sigma(y_a - 4)$'tür; kaydırma sayesinde ata saldırmaz.
+We build an NCA ecosystem in which the designer specifies only a conserving physics and a viability objective, and address Q1--Q3 with replicate runs against a mutation-free control, a common-garden test and a Price decomposition~\cite{price1970selection}. Our contributions are:
+\begin{itemize}
+\item A target-free NCA ecosystem. One learned rule controls growth, a nine-way mass flow and an attack output; a hand-written physics conserves nutrient (relative drift below $5\ex{-5}$ over $10^5$ steps) and keeps individuals from fusing, but does not decide when actions occur.
+\item Heritable variation through a 32-dimensional genome that modulates the shared rule via a fixed random FiLM projection~\cite{perez2018film,li2018intrinsic}, with somatic mutation that is amplified in wounded tissue.
+\item Answers to Q1--Q3: the same K-like strategy (large, slow, rarely dividing bodies at a low resource level) evolved in all twelve replicates and under four further random projections; it is carried by the genome and displaces the ancestor in direct competition; and 57--82\% of the genome change is due to selection among individuals.
+\item Negative results: reproduction by fission is inherited from the pretrained ancestor rather than evolved, predation stays marginal, and the late world is nearly static.
+\end{itemize}
 
-\subsection{Adım fiziği}
-Fizik elle yazılmıştır ama hiçbir davranışı tetiklemez. Her adımda sırasıyla: (1) kural stokastik ateşleme maskesiyle uygulanır; (2) büyüme enerjiyi kütleye çevirir, hareket kütle başına maliyet öder; (3) \emph{taşınım} kütleyi akış kesirlerine göre dağıtır, $E$ kütleyle, renk, gizli kanallar ve $g$ kütle ağırlıklı taşınır; başka bir bireyin hücresine ya da iki bireyin arasındaki boş hücreye giden pay geri döner, yani bireyler kaynaşmaz; (4) kaynak alımı $\propto m R$ ve bakım $\propto m$; (5) $E \le 0$ ya da canlı komşusu olmayan hücre ölür ve besini $R$'ye döner; (6) yara potansiyeli ölen komşularla artar ve beden içinde yayılır; (7) \emph{yeme}: saldırısı $a$ olan hücre yabancı komşusundan kütle alır, ganimetin $\eta$ payı enerjisine geçer, kurbanın yarasında $V$ yükselir; (8) genom aynı birey içinde homojenleşir ve $g \mathrel{+}= \mu (V + b)\,\xi$ ile mutasyona uğrar ($\mu = 0{,}05$, $b = 0{,}03$). Besin kapalı bir döngüdür: $\sum R + \sum m + \sum E$ korunur (100k adımda göreli kayma $< 10^{-4}$). Dünya sarmaldır (torus).
-
-\subsection{Bireyler ve soy}
-Birey, aynı etiketli hücrelerin sarmal 8-bağlantılı bileşenidir. Aynı etiketin yaşayabilir birden çok bileşeni varsa en büyüğü dışındakiler yeni etiket alır: bu bir \emph{bölünme}dir. Nedeni kaydedilir: dış kesme, saldırı ya da kendiliğinden. Soy konumsal örtüşmeden, örtüşme yoksa kalıtsal etiketten bulunur. 20 hücreden küçük tomurcuklar da kimlik taşır ama sayılmaz. Ebeveynsiz doğumlar koşu başına en çok \%0,08'dir.
-
-\subsection{Ata ön eğitimi: ``en basit canlı''}
-Kural tek bir canlının tek hücreden büyüdüğü küçük sarmal bir arenada, $g = 0$ ile gradyanla eğitilir. Kayıp yalnız canlılık ölçütleridir: toplam kütle $[40, 400]$ aralığında, döküntü yok (bölünmek cezasızdır), enerji pozitif, beden çerçevesinde homeostaz (hareket cezalandırılmaz, ödüllendirilmez de) ve kanal sınırları. Örnek havuzu ve hasar~\cite{mordvintsev2020growing} kullanılır. İlk ata kıtlığı tanımıyordu: dünyada besin bitene kadar büyüyüp her yeri bir halı gibi kapladı. İkinci sürüm (v2) örnek başına rastgele başlangıç besiniyle ($R_0 \in [0{,}2, 1]$) ve havuz yaşlandırmayla (en yaşlı örnekler $\sim$66k adım) uzun ufka göre eğitildi. Kontrol noktası, besin sınırına kadar bölünerek çoğalan ve kapsaması en düşük olan olarak dünya sınamasıyla seçildi. Bu yüzden atanın dünyadaki ilk davranışı bağımsız bir test sayılmaz.
-
-\subsection{Deneyler}
-Dünya 192$^2$'dir; 12 kurucu $g = 0$ ile başlar. Koşular 100k adım sürer. Ata başlangıçta bölünmeyi yalnız dış kesmeyle yaşadığı için, alanla orantılı rastgele kesmeler (``hava olayı'') 50k adımda doğrusal olarak sıfıra iner. Koşullar: \textbf{mu1} ($\mu = 0{,}05$) ve \textbf{mu0} (mutasyonsuz kontrol), her biri 4 tohum. Y2 davranışların evrimsel zamanda değişimini, Y3 ekolojik salınımı, Y4 kesmeler söndükten sonra nüfusun sürüp sürmediğini, Y5 kalıtsallığı ölçer. Geç pencere $t \ge 90$k'dır.
-
-\section{Sonuçlar}
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\fig{life_snapshots_life2l.pdf}{\linewidth}
-\caption{Mutasyonsuz (üst) ve mutasyonlu (alt) dünya, aynı tohum. Mutasyonsuzda atanın ince, aynı yöne akan şeritleri; evrimde sınırlarla ayrılmış büyük bedenlerden bir bölge mozaiği.}
-\label{fig:snap}
-\end{figure}
+\begin{tikzpicture}[
+  font=\scriptsize, node distance=2.6mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2pt, minimum height=9mm, text width=#1, fill=white},
+  box/.default=24mm,
+  arr/.style={-{Stealth[length=1.5mm]}, semithick}]
+\node[box=22mm] (in) {state $x$ (18 ch.),\\resource $R$,\\foreign mass $F$};
+\node[box=27mm, fill=blue!6, right=of in] (per) {perception: identity,\\Sobel$_{x,y}$, Laplacian\\\mbox{$\rightarrow p\in\mathbb{R}^{80}$}};
+\node[box=18mm, fill=blue!6, right=of per] (w1) {$z = W_1 p + b$\\(128 units)};
+\node[box=30mm, fill=blue!6, right=of w1] (film) {FiLM: \mbox{$z' = z\odot(1+sP_s g)$}\\\mbox{$+\,sP_b g$}};
+\node[box=20mm, fill=blue!6, right=of film] (w2) {$y = W_2\,\mathrm{relu}(z')$};
+\node[box=29mm, fill=blue!6, right=of w2] (out) {$\Delta$RGB, $\Delta h$, growth $\gamma$,\\flow (stay + 8 dirs.),\\attack $a$};
+\node[box=50mm, above=3mm of film, fill=gray!10, minimum height=5mm] (g) {per-cell genome $g\in\mathbb{R}^{32}$; $P_s,P_b$ fixed, random};
+\foreach \a/\b in {in/per,per/w1,w1/film,film/w2,w2/out} \draw[arr] (\a) -- (\b);
+\draw[arr] (g) -- (film);
+\node[anchor=south west, inner sep=1pt, text=blue!45!black] at (per.north west) {learned rule, shared by all cells};
+\begin{scope}[node distance=2.2mm]
+\node[box=21.5mm, fill=orange!9, below=9mm of in.south west, anchor=north west] (p1) {growth, move cost};
+\node[box=21.5mm, fill=orange!9, right=of p1] (p2) {transport with identity barrier};
+\node[box=21.5mm, fill=orange!9, right=of p2] (p3) {uptake, maintenance};
+\node[box=21.5mm, fill=orange!9, right=of p3] (p4) {death: $m{+}E\rightarrow R$};
+\node[box=21.5mm, fill=orange!9, right=of p4] (p5) {wound potential $V$, diffusion of $R$};
+\node[box=21.5mm, fill=orange!9, right=of p5] (p6) {predation (world only)};
+\node[box=21.5mm, fill=orange!9, right=of p6] (p7) {genome: mix in body, mutate by $\mu(V{+}b)\xi$};
+\end{scope}
+\foreach \a/\b in {p1/p2,p2/p3,p3/p4,p4/p5,p5/p6,p6/p7} \draw[arr] (\a) -- (\b);
+\draw[arr] (out.south) -- ++(0,-3mm) -| (p1.north);
+\node[anchor=north west, inner sep=1pt, text=orange!45!black] at (p1.south west) {hand-written physics: conserves $\Sigma R+\Sigma m+\Sigma E$ and keeps bodies apart; it does not choose actions; its output is the next step's state};
+\end{tikzpicture}
+\caption{One simulation step. The rule writes only color, hidden channels and four action outputs; mass $m$, energy $E$ and wound potential $V$ are changed only by the physics. The genome enters the rule through a fixed random FiLM projection, so $g=0$ recovers the pretrained ancestor exactly.}
+\label{fig:overview}
+\end{figure*}
+
+\section{Related Work}\label{sec:related}
+\textbf{Self-replication and evolution in NCA.} Sinapayen trained NCA patterns that self-replicate and reported spontaneous, inheritable variation with exponential drift~\cite{sinapayen2023selfrep}. In the system of Jain \textit{et al.}, every cell holds its own small network and persists only by copying a living neighbor's network with a random weight perturbation; they quantify phenotypic and genotypic diversity~\cite{jain2026selfrep}. In our system, the unit of heredity is a low-dimensional genome that conditions one shared rule, and the unit of selection is a multicellular body with a persistent identity.
+
+\textbf{NCA ecosystems.} Biomaker CA evolves plant-like agents with hand-designed cell specializations and a reproduction operation~\cite{randazzo2023biomaker}. Coralai evolves NCA organisms under slime-mold-inspired physics through local survival, merging and mutation operations~\cite{barbieux2024coralai}. In Petri Dish NCA, several NCA species compete for territory and adapt by online gradient descent rather than by inheritance~\cite{zhang2025pdnca}; a population-based extension evolves whole Petri Dish worlds for novelty and diversity~\cite{berdica2026pbt}. Our system has no reproduction operator and no gradient updates during evolution.
+
+\textbf{Continuous CA.} Lenia~\cite{chan2019lenia} and its descendants produce localized, motile patterns; diversity search can find patterns with sensorimotor agency~\cite{hamon2025sensorimotor}. Flow-Lenia's mass-conserving flow and parameter localization allow several species with heritable parameters to coexist and evolve~\cite{plantec2025flowlenia}. Our transport step is close to Flow-Lenia's, but the rule is learned, and bodies are separated by an identity barrier, which makes ``individual'' and ``offspring'' well defined.
+
+\textbf{Digital evolution and analysis tools.} Tierra and Avida established self-replicating programs as a substrate for evolution experiments~\cite{ray1991tierra,lenski2003complex}. We use analysis tools from evolutionary biology: parallel evolution across replicates~\cite{bolnick2018parallel}, the Price equation and its multilevel reading~\cite{price1970selection,okasha2006levels}, resource competition theory~\cite{tilman1982resource} and life-history strategies~\cite{pianka1970rk,reznick2002rk}.
+
+\section{Model}
+\subsection{State and genome-conditioned rule}
+Each cell holds $x=[\mathrm{RGB}, m, V, E, h_{1..12}]$: mass $m$ (a cell is alive while $m>0.1$), wound potential $V$, energy $E$ and hidden channels $h$. The world adds a resource field $R$, an identity tag $\tau$ and a per-cell genome $g\in\mathbb{R}^{32}$. The rule (Fig.~\ref{fig:overview}) perceives $[x,R,F]$, where $F$ is the mass of living cells of \emph{other} individuals in the $3\times3$ neighborhood, through identity, Sobel and Laplacian filters, giving $p\in\mathbb{R}^{80}$. Two $1\times1$ layers then compute
+\begin{equation}
+z=W_1p+b,\quad z'=z\odot(1+sP_sg)+sP_bg,\quad y=W_2\,\mathrm{relu}(z'),
+\label{eq:film}
+\end{equation}
+where $P_s,P_b\in\mathbb{R}^{128\times32}$ are drawn once from $\mathcal{N}(0,1/32)$ and never trained. The rule has 13\,696 trained parameters; evolution acts only in the fixed random 32-dimensional subspace of its 256 FiLM coefficients spanned by $P_s$ and $P_b$~\cite{li2018intrinsic}. The scale $s=0.5$ trades the effect of a genome against viability: of random genomes $g\sim\mathcal{N}(0,I)$, 37.5\% survived 2000 steps at $s=0.5$ and 12.5\% at $s=1$. The outputs are $\Delta$RGB and $\Delta h$, a growth gate $\gamma=\sigma(\cdot)$, a softmax over nine flow targets (stay or one of eight neighbors) and an attack level $a=\sigma(y_a-4)$. Fixed output biases make the initial rule sedentary and non-aggressive. Each cell updates with probability 0.5 per step.
+
+\subsection{Step physics}
+The physics defines what an action costs and what it does, but the rule decides when to act. Per step, in order: (i) growth converts energy to mass, $\Delta m=r_g\gamma E^+$, and moving mass costs $c_\mathrm{mv}$ per unit, paid from $E$ into $R$; (ii) \emph{transport} moves mass along the flow fractions, carrying $E$ with it and averaging color, hidden channels and $g$ by mass; a share sent into a living cell of another individual, or into an empty cell bordered by another individual, is returned, so bodies never fuse; (iii) uptake $u=\min(R,k_\mathrm{up}R\min(m,1))$ moves resource into energy, and maintenance $c_m m$ returns to $R$; (iv) a cell dies if $E\le0$, or if it holds mass but neither it nor any cell in its $3\times3$ neighborhood is alive, and its $m+E$ returns to $R$; (v) $V$ decays, rises with the fraction of neighbors that just died and diffuses inside living tissue; (vi) $R$ diffuses. Two further steps act only in the ecosystem: (vii) \emph{predation}: a victim cell whose foreign attackers sum to $A$ loses the fraction $\min(1,k_\mathrm{eat}A)$ of its mass and energy; attackers share the spoils in proportion to $a$, a fraction $\eta$ becomes their energy and the remainder goes to $R$; attacking costs $c_\mathrm{att}a$, and the victim's $V$ rises; (viii) each living cell's genome relaxes toward the mean genome of its living neighbors of the same individual ($\kappa=0.02$) and then mutates as $g\leftarrow g+\mu(V+b)\xi$, with spatially smoothed Gaussian noise $\xi$ and clipping to $|g_i|\le3.5$. Constants: $r_g=0.05$, $c_\mathrm{mv}=0.01$, $k_\mathrm{up}=0.1$, $c_m=0.002$, $k_\mathrm{eat}=0.2$, $\eta=0.6$, $c_\mathrm{att}=0.005$, $\mu=0.05$, $b=0.03$. Nutrient is a closed loop: $\sum R+\sum m+\sum E$ is constant up to floating-point error. Mutation thus occurs in all living tissue at the base rate $\mu b$, and wounds from cuts, predation or tissue death raise it locally.
+
+\subsection{Individuals and lineage}
+An individual (we also say \emph{body}) is an 8-connected toroidal component of equal-tag cells. When a tag splits into two or more components of at least 10 cells, all but the largest receive new tags; this is a \emph{fission}, logged with its cause: \emph{disturbance} (an external cut in the previous 50 steps), \emph{attack} (at least 5\% of a cell's mass eaten in that window) or \emph{spontaneous}. Smaller fragments are dissolved into $R$. Buds keep their identity while small and count as individuals from 20 cells on, so lineages are not broken; births without a recorded parent are at most 0.08\% per run.
+
+\subsection{Ancestor pretraining without a target}
+The rule is trained by backpropagation through 64--96 steps on a single organism grown from one cell in a $64^2$ torus, with $g=0$ and no predation. The loss contains only viability terms: total mass within $[40,400]$; the fraction of mass in components smaller than 10 cells (``debris''); energy per unit mass of at least 0.2; stability of centroid-aligned body descriptors (mass, mean color, elongation, mean energy) over 16 steps; and channel bounds. Splitting into two viable bodies is not penalized, and translation is neither penalized nor rewarded; there is no image, shape, color or behavior target. As in~\cite{mordvintsev2020growing}, we use a sample pool, circular damage and Adam with per-layer gradient normalization. A first ancestor trained with abundant resource grew until it covered the whole world, so the ancestor used here was trained with a per-sample initial resource $R_0\sim\mathcal{U}[0.2,1]$ and then fine-tuned for 6000 iterations at learning rate $2\ex{-4}$, while the oldest pool samples were advanced without gradient to about 66k steps. Among six checkpoints, we kept the one that, in a 30k-step mutation-free world, multiplied by fission up to the resource limit with the lowest coverage. Its behavior in the world is therefore not an independent test of the pretraining objective.
+
+\section{Experimental Setup}
+\textbf{Worlds.} A $192^2$ torus starts with $R=1$ in every cell and 12 single-cell founders with $g=0$. Runs last $10^5$ steps. During the first half, random straight cuts strike bodies of at least 80 cells with a per-step probability proportional to area (0.002 at 300 cells); this rate decays linearly to zero at $5\ex{4}$ steps. The cuts create early wounds and therefore early variation; after $5\ex{4}$ steps there is no external disturbance.
+
+\textbf{Conditions and replicates.} \emph{Mutation} ($\mu=0.05$, $b=0.03$) versus a mutation-free \emph{control} ($\mu=b=0$), four seeds each, run in two independent batches A and B (16 runs); batch B was then extended by four mutational runs (seeds 4--7). Batch B fixed a tracking error that lost small buds. This error affects only lineage-dependent measures (fission rates, age, Price terms), which we therefore take from batch B. The separation test in Section~\ref{sec:q1} uses both batches; tables and figures show batch B. Both batches used world seeds 0--3, but the corrected tracking changes the dynamics within the first hundred steps: final genomes of same-seed pairs are no more similar (mean cosine 0.71) than those of different-seed pairs (0.72). A run takes about 1.8~h on a laptop RTX~5060 GPU; eight runs in parallel take about 1.3~h.
+
+\textbf{Other projections.} To test whether the outcome depends on the random FiLM projection, four further mutational runs (world seeds 10--13) start from the same ancestor but each draws its own $P_s,P_b$. At $s=0.5$, 28--44\% of random genomes survived 2000 steps under these projections (37.5\% under the original one), so the scale was kept. Controls need no repetition: with $\mu=0$ the genome stays zero and the projection has no effect.
+
+\textbf{Measures.} Unless stated otherwise, values are means over the late window $t\ge9\ex{4}$. \emph{Speed} is the mean centroid displacement per step; \emph{predation share} is eaten mass over eaten mass plus resource uptake; \emph{coverage} is the living fraction of the grid. Conditions are compared with exact two-sided Mann--Whitney tests on per-run values.
+
+\textbf{Common garden (Q2).} Each genome is placed in a fresh $128^2$ world with six identical founders, no mutation and no cuts, for 15k steps, measured over the last 5k and repeated three times. Groups: the ancestor ($g=0$); the final mean genomes of the four batch-A and the first four batch-B mutational runs; and, for each evolved genome, two random genomes of the same norm. Because random genomes are matched to a source, the test permutes labels only within source. Genomes that went extinct in all replicates are dropped, which leaves 1458 assignments (smallest attainable $p=1/1458\approx7\ex{-4}$).
+
+\textbf{Direct competition (Q2).} The common garden tests heritability but holds one genotype. To test whether the evolved genome is also competitively superior, each of the same eight evolved genomes shares a fresh $128^2$ world with the ancestor under the same conditions, with founder mixes 3+3, 1+5 (evolved minority) and 5+1 (ancestral minority), three replicates each (72 worlds). Bodies never fuse and nothing mutates, so every living cell carries either the evolved genome or $g=0$; we classify cells by projection on the evolved genome. The measure is the evolved share of living cells over the last 5k steps; a neutral genotype would keep its founding share.
+
+\textbf{Price decomposition (Q3).} Lineage snapshots are taken every $T=1000$ steps. For each individual $i$ alive at $t$, $w_i$ is the number of its descendants alive at $t+T$ (itself included) and $g'_i$ is their mean genome. The change of the mean genome then splits exactly into
+\begin{equation}
+\Delta\bar g=\underbrace{\mathrm{Cov}(w,g)/\bar w}_{\text{selection}}+\underbrace{\mathrm{E}[w(g'-g)]/\bar w}_{\text{transmission}}.
+\label{eq:price}
+\end{equation}
+The selection term measures differential reproduction and survival of individuals. Because mutation is somatic, the transmission term combines three within-body processes: mutation, faster growth of some cell lineages inside a body, and biased sampling of tissue into buds. We project both terms on the unit vector $u$ of the mean final genome of batch A, which is independent of the batch-B runs being decomposed.
+
+\section{Results}
+\subsection{Persistence and reproduction}
+No run went extinct (24/24). After the cuts stopped, no mutational run with the original projection fell below 125 individuals (76 under the other projections) and no control below 279. All fissions after $5\ex{4}$ steps were spontaneous, and no fission in any run was classified as attack-caused. Spontaneous fission, however, was already present in the ancestor: even while cuts were active, about 95\% of fissions in batch-B controls and 66--76\% in mutational runs were spontaneous. Reproduction without external cuts is therefore a property of the pretrained ancestor, which the debris term allows because it does not penalize splitting into viable bodies; it is not an evolutionary outcome. The nutrient total drifted by at most $4.1\ex{-5}$ of its value over $10^5$ steps.
+
+\subsection{Q1: Repeatable genome and phenotype change}\label{sec:q1}
+Genomes start at zero and the mutation noise is isotropic, so without selection the final mean genomes of independent runs should point in unrelated directions. Over all twelve mutational runs with the original projection, the mean pairwise cosine between final mean genomes is 0.77 (range 0.62--0.88), and 13 of the 32 components have the same sign in all twelve runs, against 0.016 expected under independent symmetric signs. A null that flips component signs independently per run never reached the observed cosine in $2\ex{4}$ draws (null s.d.\ 0.032, maximum 0.20; $p<5\ex{-5}$). Each batch alone gives the same result (mean cosine 0.73 in A and 0.79 in B), and the eight batch-B genomes have cosines 0.75--0.89 with the batch-A mean direction.
 
 \begin{table}[t]
-\centering
-\caption{Geç pencere ($t \ge 90$k), 4 tohum ortalaması.}
+\caption{Late window ($t\ge9\ex{4}$), batch B, mean (s.d.) over 4 control and 8 mutational seeds}
 \label{tab:late}
+\centering
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrr}
 \toprule
- & mu0 & mu1 \\
+ & control ($\mu=0$) & mutation \\
 \midrule
-birey & 316 & 172 \\
-ortalama beden (hücre) & 36 & 152 \\
-kapsama & 0,31 & 0,70 \\
-ortalama besin $R$ & 0,178 & 0,078 \\
-hız (hücre/adım) & 0,031 & 0,007 \\
-avcılık payı & 0,008 & 0,022 \\
-bölünme / birey / 1000 adım & 0,294 & 0,062 \\
-ortalama yaş (adım) & 18\,500 & 32\,100 \\
+individuals & 316 (6) & 166 (14) \\
+mean body size (cells) & 36.3 (0.2) & 159 (19) \\
+coverage & 0.311 (0.005) & 0.709 (0.022) \\
+mean free resource $R$ & 0.178 (0.007) & 0.078 (0.005) \\
+speed (cells/step) & 0.031 (0.001) & 0.0072 (0.0009) \\
+predation share & 0.0081 (0.0005) & 0.021 (0.003) \\
+fissions / individual / $10^3$ steps & 0.29 (0.02) & 0.063 (0.015) \\
+mean age (steps) & 18\,500 (400) & 32\,800 (4\,200) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Y4: Üreme canlıların kendi işi oldu}
-Kesmeler 50k adımda sıfıra indikten sonra 16 koşunun (iki koşu kümesi, 2 koşul $\times$ 4 tohum) hiçbiri tükenmedi. Bu dönemdeki bölünmelerin tümü kendiliğindendir. Saldırı nedenli olarak sınıflanan bölünme hiçbir koşuda, 50k öncesinde de görülmedi. Olası neden (doğrulanmadı): yeme çoğunlukla hücre kütlesinin \%5'inden az kemirme olarak kalıyor ve bu eşiğin altı saldırı sayılmıyor. mu0'da ata 1000 adımda birey başı 0,29 tomurcuk vererek nüfusu besin sınırında ($\sim$316 birey) tutar.
-
-\subsection{Y2: Paralel evrim ve K stratejisi}
-mu1'de nüfusun ortalama genomu dört bağımsız tohumda aynı yöne kayar. 32 bileşenin 18'i dört tohumda da aynı işaretlidir (yansız sürüklenmede beklenen 4). Tohum çiftleri arası kosinüs ortalama 0,73'tür (rastgele yönlerde $\pm$0,18); işaret çevirmeli sıfır modelinde $p < 5\cdot10^{-5}$. Bağımsız rastgele akışlarla tekrarlanan dört koşu da aynı yöne gitti: ilk kümenin ortak yönüyle kosinüs 0,75--0,84~\cite{bolnick2018parallel}. Mutasyon gürültüsü işaretçe simetrik olduğundan ortak yön seçilimden gelir.
-
-Seçilen fenotip Tablo~\ref{tab:late}'te görülür: daha büyük, daha yavaş, kişi başı daha seyrek bölünen, daha uzun yaşayan ve biraz daha çok avlanan bedenler. Bu bedenler besini mu0'daki düzeyin yarısının altına indirir. Tilman'ın R$^*$ ilkesine göre kıt kaynak rekabetini kaynağı en düşük düzeyde sürdürebilen tip kazanır~\cite{tilman1982resource}; gözlenen geçiş r'den K'ya bir stratejidir~\cite{pianka1970rk}. Beden büyümesinin çoğu kesmeler söndükten sonra gelir: bozulma rejimi büyük bedeni frenliyordu (Şekil~\ref{fig:ts}).
-
 \begin{figure}[t]
 \centering
-\fig{life_timeseries_life2l.pdf}{\linewidth}
-\caption{Birey sayısı, hız, avcılık payı ve kendiliğinden bölünme (4 tohum ortalaması $\pm$ standart hata). Kesikli çizgi: dış kesmeler sıfır.}
-\label{fig:ts}
+\includegraphics[width=\columnwidth]{snapshots.pdf}
+\caption{Same seed, control (top) and mutation (bottom). Controls settle into thin, co-oriented strands of the ancestor; under mutation the world becomes a mosaic of large bodies separated by identity boundaries. Colors are rule-written RGB channels.}
+\label{fig:snap}
 \end{figure}
-
-\subsection{Seçilim hangi düzeyde?}
-Mutasyon somatiktir: yaşayan bedenin hücrelerinde işler. Gözlenen kayma bireyler arası seçilimden de, beden içinde büyümeyi artıran hücre soylarının yayılmasından da gelebilir. Ardışık genom dökümleri (her 1000 adım) arasında Price denklemini~\cite{price1970selection} uyguladık. $t$'deki her birey için $w_i$, $t+T$'deki torun sayısı ve $g'_i$ torunlarının ortalama genomudur:
-\begin{equation}
-\Delta \bar g = \underbrace{\mathrm{Cov}(w, g)/\bar w}_{\text{seçilim}} + \underbrace{\mathrm{E}[w (g' - g)]/\bar w}_{\text{aktarım}}.
-\end{equation}
-Terimleri bağımsız ilk koşu kümesinin ortak yönüne izdüşürdük. 100k adımda birikimli seçilim 1,74--1,79, aktarım 0,82--1,22'dir. Seçilim payı \%60--68'dir ve dört tohumun dördünde de büyüktür (Şekil~\ref{fig:price}). Aktarım da aynı yöndedir. Mutasyon yön gözetmediği için bu, beden içi hücre soyları arasında da aynı yönde seçilim olduğunu gösterir. Kaymanın $\sim$\%85'i kesmeler sürerken, ilk 50k adımda oluşur.
-
-\begin{figure}[t]
-\centering
-\fig{life_price_life2l.pdf}{\linewidth}
-\caption{Ortak yön üzerinde birikimli Price terimleri, tohum başına. Mavi: bireyler arası seçilim; turuncu: aktarım (beden içi değişim).}
-\label{fig:price}
-\end{figure}
-
-\subsection{Y5: Ortak bahçe}
-Evrimleşmiş genomun etkisi kalıtsal mı, ve yönden mi büyüklükten mi geliyor? Her genomu kendi taze dünyasına koyduk: 128$^2$, aynı genomlu 6 kurucu, mutasyon ve kesme yok, 15k adım, ölçüm son 5k adım, genom başına 3 tekrar. Gruplar: ata ($g = 0$), dört evrim genomu (mu1 tohumlarının son ortalama genomu) ve her evrim genomuyla aynı normda ikişer rastgele yönlü genom.
-
-Evrim genomları bu dünyada da büyük (1110 $\pm$ 720 hücre), yavaş (0,0035 hücre/adım) ve besini düşük tutan ($R$ 0,048) bedenler üretir (Şekil~\ref{fig:garden}). Fenotip kalıtsaldır: rekabet, kesme ve mutasyon olmadan genomdan yeniden doğar. Aynı normdaki rastgele genomlar ise ataya benzer ya da daha küçük ve hızlı kalır (74 hücre, 0,126 hücre/adım, $R$ 0,80); biri üç tekrarında da tükenir. Rastgele genomlar kaynak evrim genomuyla eşleşik olduğundan etiketleri yalnız kaynak içinde değiştiren kesin bir permütasyon testi kullandık (54 atama, ulaşılabilecek en küçük $p \approx 0{,}019$). Beden ve besinde her kaynakta tam ayrışma vardır ($p = 0{,}019$), hızda $p = 0{,}037$; kişi başı bölünmede fark anlamlı değildir ($p = 0{,}11$). Dört kaynakla bu tasarım dört ölçü için Bonferroni eşiğine ulaşamaz; daha güçlü bir sonuç için daha çok bağımsız evrim koşusu gerekir. Yani etki genomun büyüklüğünden değil, seçilen yönden gelir. Bahçede evrim bedenleri evrim dünyasındakinden çok daha büyüktür; rakipsiz ve kesmesiz dünyada beden besin sınırına kadar büyüyor olabilir.
 
 \begin{figure*}[t]
 \centering
-\fig{life_garden.pdf}{0.9\textwidth}
-\caption{Ortak bahçe: genom başına (3 tekrar ortalaması) beden, hız, kişi başı bölünme ve ortalama besin. Çizgi: grup ortalaması.}
-\label{fig:garden}
+\includegraphics[width=\textwidth]{timeseries.pdf}
+\caption{Batch B time series, mean $\pm$ s.e.\ over 8 mutational and 4 control seeds (500-step smoothing). Dashed line: external cuts reach zero. Body size under mutation keeps growing after the cuts stop, while speed and per-capita fission stay below the control.}
+\label{fig:ts}
 \end{figure*}
 
-\subsection{Y3: Ekolojik dinamik}
-Kesmeler söndükten sonra birey sayısı ve avcılık payının eğilimden arındırılmış otokorelasyonunda düzenli bir av--avcı salınımı yoktur. mu1'de birey sayısı yavaş dalgalanır (ACF'nin ilk negatif lobu $-0{,}40\ldots-0{,}54$), ancak gecikmeler tohumdan tohuma 6k--20k adım arasında dağınıktır. Bu, periyodik bir salınımdan çok uzun ömürlü bedenlerin yavaş nüfus devrine uyar.
+The phenotype changed in the same way in every mutational run (Table~\ref{tab:late}, Figs.~\ref{fig:snap} and~\ref{fig:ts}). Compared with controls, mutational populations have about half as many bodies, each about four times larger; bodies move at about a quarter of the control speed, have a 4.7-fold lower per-capita fission rate and live 1.8 times longer. They cover 70\% of the grid and keep the free resource at less than half the control level. For the five measures that do not depend on lineage tracking (individuals, body size, coverage, resource, speed), all twelve mutational runs of both batches are separated from all eight controls ($p=2/125970\approx1.6\ex{-5}$). The lineage-dependent measures of batch B, per-capita fission rate and age, also separate completely, which with eight mutational and four control runs gives the smallest attainable $p=2/495\approx0.004$; generation depth does not differ ($p=0.37$). Mean body size kept rising after the cuts stopped, from about 90 to 160 cells (Fig.~\ref{fig:ts}).
 
-\section{Tartışma}
-\textbf{Ne çıktı.} Hareket, kendiliğinden bölünme, avcılık ve açlıkla ölüm ağın kuralından ve fizikten çıkıyor. Kesmeler söndükten sonra üreme tümüyle canlıların kendi işi. Evrim tekrarlanabilir bir yöne gidiyor ve bu yön kalıtsal bir fenotip taşıyor.
+The four runs with other projections evolved the same phenotype. In the five tracking-independent measures, all four are separated from all eight controls ($p=2/495\approx0.004$): 83--199 individuals, bodies of 123--353 cells, coverage 0.66--0.79, $R$ between 0.067 and 0.090 and speed 0.0064--0.0086 cells/step. Their per-capita fission rate (0.040--0.092) and age (23k--38k steps) also lie outside the batch-B control range. Genome directions cannot be compared across projections, because the same genome changes the rule differently under each; what repeats is the phenotype.
 
-\textbf{Ne beklemiyorduk.} Evrim daha hareketli bir dünyaya değil, durağan bir bölge mozaiğine yakınsıyor: hız mu0'ın dörtte biri. Hareket ve sık bölünme kıt besinde bedeldir; K stratejisi kazanır. ``Yaşayan ekosistem'' hedefi açısından bu bir sınırdır: geç dönem dünya canlıdır ama yavaştır.
-
-\textbf{Sınırlar.} (i) Mutasyon somatiktir; seçilim iki düzeyde birden işler ve aktarım terimi mutasyonla beden içi seçilimi ayırmaz. (ii) Ön eğitimde yabancı beden olmadığından $F$ girdisi hep sıfırdı; dünyada sıfır değildir. Avcılık bu boşlukta evrimleşmek zorundadır ve zayıf kaldı (pay 0,02). (iii) Tek ata tohumu ve tek ön eğitim koşusu vardır. Ata kontrol noktası dünya davranışına bakılarak seçildi. (iv) Kimlik etiketlerinin $\sim$9000 değeri vardır; nadir çakışmada yanlış ebeveyn seçilebilir.
-
-\textbf{İlk yaklaşım ve neden terk edildi.} İlk ekosistemimizde ata, elle tasarlanmış bir planarya biçim uzayından (8 genli) hedef görüntülere göre eğitilmişti. Görülmemiş genomların \%100'ü yaşayabilir canlı üretti (hedefine IoU 0,967), soylar arasında kalıtsal uygunluk farkı vardı ($H^2 = 0{,}72$) ve popülasyon uygunluğu 30k adımda \%30--40 arttı. Ancak en iyi kurucunun ötesinde bir yenilik gösterilemedi ($p \approx 0{,}08$). Daha önemlisi canlılar kendi başlarına hiçbir şey yapmıyordu: hareket etmiyorlardı, üreme dışarıdan bir zar kesmesiydi ve biçimlerini biz tasarlamıştık. Bu yüzden hedef görüntüyü kaldırıp bu çalışmadaki hedefsiz, korunumlu fiziğe geçtik.
-
-\textbf{Taban çizgisi.} Aynı kod tabanının tek hedefli NCA katmanında~\cite{mordvintsev2020growing} büyüme IoU $\ge 0{,}99$'a ulaşır; dairesel hasarla eğitilen kural kesme eğitimi olmadan kendiliğinden bölünür (parça eğrisi: Şekil~\ref{fig:d2}). Bu gözlem, bölünmenin kuralın ulaşabileceği bir davranış olduğuna dair ilk ipucuydu.
-
+\subsection{Q2: The phenotype is carried by the genome}
 \begin{figure}[t]
 \centering
-\fig{d2_fragment_curve.pdf}{\linewidth}
-\caption{Taban çizgisi: parça boyutu--yenilenme başarısı (rejim başına, 3 tohum ortalama $\pm$ std).}
-\label{fig:d2}
+\includegraphics[width=\columnwidth]{garden.pdf}
+\caption{Common garden: one point per genome (mean of 3 replicates; extinct replicates excluded). Bars: group means. Three random genomes went extinct in all replicates and are not shown.}
+\label{fig:garden}
 \end{figure}
 
-\section{Demo}
-Ekosistem tarayıcıda sunucusuz çalışır (\texttt{demo/life.html}). Kural WebGL2'de hesaplanır (GPU ile CPU farkı $\sim 2\cdot10^{-6}$); fizik, yeme ve soy izleme JavaScript'tedir. Python ile adım paritesi ($<10^{-4}$), 2000 adım besin korunumu ve soy izleme testleri vardır. Kullanıcı ata, evrimleşmiş ya da mutasyonsuz bir dünyadan başlar; canlıları keser, siler, tohum eker ve seçtiği bir canlının hızını, avcılık payını, yaşını ve ebeveynini izler.
+In fresh mutation-free worlds, the eight evolved genomes again produce large (mean 1490 cells, s.d.\ 820) and slow (0.0031 cells/step) bodies that keep the resource low ($R=0.043$); none went extinct. Norm-matched random genomes mostly produce small, fast bodies (medians 55 cells and 0.095 cells/step) and leave much of the resource unused (median $R=0.65$); three of the 16 went extinct in all three replicates (Fig.~\ref{fig:garden}). The ancestor lies between the two groups in speed (0.050) and close to the random genomes in size (79 cells). Within-source permutation gives $p=7\ex{-4}$ for speed and resource, the smallest value the design allows, with complete separation in every source, and $p=0.0021$ for body size; all three pass a Bonferroni threshold over four measures (0.0125). Per-capita fission does not differ significantly ($p=0.075$). One random genome formed large, slow bodies (1440 cells, 0.011 cells/step, $R=0.060$), although it still moved faster and left more resource than the evolved genome it was matched to. The phenotype therefore reappears without other genotypes, cuts or mutation, and it depends mainly on the direction of the evolved genome rather than on its magnitude. One evolved genome forms smaller bodies (114 cells) but is still slow (0.0047) and keeps $R$ at 0.059. Evolved bodies are much larger in the garden than in their home worlds (159 and 183 cells in batches B and A), because only the resource limits body growth in a world with a single genotype.
 
-\section{Sonuç}
-Hedefsiz eğitilmiş tek bir yerel kural ve korunumlu bir fizik, davranışları elle yazılmamış canlılardan oluşan, kendi kendine süren bir ekosistem kurmaya yetiyor. Bu ekosistemde evrim tekrarlanabilir ve kalıtsal bir K stratejisi seçiyor. Seçilimin çoğu bireyler arasında, bir kısmı beden içinde işliyor. Sıradaki soru, durağan mozaiğin yerine hareketi ödüllendiren bir dünya (örneğin uzayda ve zamanda değişen kaynak) ile daha canlı bir ekolojinin evrimleşip evrimleşmeyeceğidir.
+In direct competition, the evolved genome took more than 96\% of living cells in all 72 worlds, including those founded by one evolved and five ancestral cells. It never went extinct, whereas the ancestor was eliminated in 6, 15 and 24 of 24 worlds for the mixes 1+5, 3+3 and 5+1; where it persisted, it held at most 435 cells, against 190--4500 when alone in the same world. For each mix, all eight sources lie above the neutral share (sign test $p=0.0078$, below the Bonferroni threshold over three mixes). The evolved genome is therefore not only heritable but displaces its ancestor.
+
+\subsection{Q3: Selection acts mainly among individuals}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{price.pdf}
+\caption{Cumulative Price terms (Eq.~\ref{eq:price}) projected on the independent common direction $u$, one line per batch-B seed. Dashed line: cuts reach zero.}
+\label{fig:price}
+\end{figure}
+
+Accumulated over $10^5$ steps, the selection term along $u$ is 1.49--2.18 and the transmission term 0.47--1.22, so selection among individuals accounts for 57--82\% of the change (mean 69\%) and exceeds transmission in all eight seeds (Fig.~\ref{fig:price}). About 89\% of the selection term accumulates in the first $5\ex{4}$ steps, while cuts still create wounds and variation. The transmission term is also positive. Mutation has no preferred direction, and clipping can only pull genomes toward zero, so mutation alone would not produce a steady positive term along $u$. The positive term must therefore come from the other two within-body processes, cell-lineage growth or biased bud sampling, which Eq.~(\ref{eq:price}) does not separate. Both levels push the genome in the same direction. Under the other projections no independent direction exists, so we project each run on its own final mean genome. This choice raises the selection share: applied to batch B, it gives 61--86\% instead of 57--82\%. The four runs with other projections give 71--77\%, within this range.
+
+\subsection{What did not evolve}
+Predation share was higher under mutation (0.022 versus 0.008) and peaked near 0.05 while cuts were active, but it remained a minor energy source throughout. Linearly detrended autocorrelations of population size and predation share after $5\ex{4}$ steps show no regular predator--prey oscillation. In mutational runs, the first negative minimum of the population-size autocorrelation is $-0.40$ to $-0.54$, but it falls at lags scattered between 6k and 20k steps, which is more consistent with slow turnover of long-lived bodies than with a cycle. After $9\ex{4}$ steps the mutational worlds change little: the population persists, but bodies hardly move (Fig.~\ref{fig:snap}).
+
+\section{Discussion}
+\textbf{Interpretation of the K-like shift.} The evolved phenotype is consistent with competition for a single limiting resource, in which the type that persists at the lowest resource level excludes the others ($R^*$ rule~\cite{tilman1982resource}). It also matches the K side of the classical r/K contrast: few large, long-lived individuals with low reproductive rate~\cite{pianka1970rk}. We use ``K-like'' only descriptively, because the r/K scheme is a heuristic rather than a mechanism~\cite{reznick2002rk}. In our physics the nutrient loop is closed and scarce, and both moving and dividing cost energy, so genotypes that move less, form larger bodies and persist at a lower resource level are expected to displace the others. The ancestor alone leaves $R$ at 0.60 in the garden and is displaced by evolved genomes that hold it near 0.04, as this reading predicts; we did not test the mechanism further, and a resource supply that varies in space and time, which should favor motion, would test it directly. The cut rate also grows with body area, so cuts may have limited body size during the first half of each run.
+
+\textbf{Within- and between-body change.} Because mutation acts on living tissue, the cells of one body differ genetically, and a cell lineage that grows faster can take over its body. In our runs, within-body change and selection between bodies have the same sign. This is not guaranteed: a within-body variant that grows fast at the cost of the body would conflict with between-body selection, a known setting for studying transitions in individuality~\cite{okasha2006levels}. A germline--soma split in the physics would allow the within-body processes to be measured separately.
+
+\textbf{Limitations.} All runs descend from one pretrained ancestor, so we show repeatability across evolutionary replicates and random projections, not across ancestors. The physical constants were set by hand and not varied, and the ancestor checkpoint was chosen by its behavior in a world test: among six candidates we kept the one with the lowest coverage, after a first ancestor had covered the whole world. The evolved shift toward larger bodies and higher coverage may therefore partly recover behavior that this selection removed, in addition to the resource competition discussed above. During pretraining the foreign-mass input $F$ was always zero, so any predation strategy depends on an input the rule did not use during pretraining; this may explain why predation stayed weak. Parents of detached buds are looked up by identity tags rounded to about 9000 keys, so a rare key collision can assign a wrong parent.
+
+\textbf{Earlier target-based version.} An earlier version of this system used an ancestor trained toward hand-designed planarian target images. Its genomes were viable and heritable, but bodies did not move, reproduction happened only through external cuts, and body form was set by the target images. This result motivated the target-free pretraining used here.
+
+\section{Conclusion}
+We combined a single NCA rule, pretrained only on viability criteria, with a physics that conserves nutrient and keeps individuals apart. The resulting ecosystem persisted without external input. Evolution in it was repeatable (Q1): the same K-like strategy evolved in all twelve replicates and under four further random projections. The evolved phenotype is carried by the genome, and the evolved genome displaces its ancestor in direct competition (Q2); the genome change is due mainly to selection among individuals, with a smaller within-body contribution in the same direction (Q3). In the late phase the ecosystem is nearly static. Future work will test whether a resource supply that varies in space and time selects for motion and predation, and whether the results hold for other ancestors. Code, run configurations and a browser demo are available at \url{https://github.com/kaelvalen/NCAMGP}: \texttt{experiments/y\_run.py} produces the runs (world seeds 0--3), \texttt{y5\_garden.py} and \texttt{y6\_compete.py} the common-garden and competition tests, and \texttt{paper/make\_figs.py} the figures; the demo evaluates the rule with WebGL2, and its JavaScript step implementation matches the Python implementation to within $10^{-4}$ in automated tests.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
