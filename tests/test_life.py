@@ -420,3 +420,47 @@ def test_age_pool_advances_only_chosen_samples_without_grad():
     assert torch.equal(x[[0, 2]], x0[[0, 2]]) and torch.equal(R[[0, 2]], R0[[0, 2]])
     assert not torch.equal(x[[1, 3]], x0[[1, 3]])
     assert age.tolist() == [0, 5, 0, 5] and not x.requires_grad
+
+
+def test_attack_projection_zero_genome_unchanged():
+    torch.manual_seed(0)
+    m0 = LifeCA(attack_scale=0.0)
+    m1 = LifeCA(attack_scale=3.0)
+    x, R, F = inputs(m0)
+    g0 = torch.zeros(1, m0.n_genome, H, W)
+    a, b = m0(x, R, F, g0), m1(x, R, F, g0)
+    assert all(torch.allclose(a[k], b[k]) for k in a)
+
+
+def test_attack_projection_changes_attack_and_preserves_film():
+    m0 = LifeCA(film_seed=0, attack_scale=0.0)
+    m1 = LifeCA(film_seed=0, attack_scale=2.5)
+    assert torch.equal(m0.P_s, m1.P_s) and torch.equal(m0.P_b, m1.P_b)
+    x, R, F = inputs(m1)
+    pa = m1.P_a[0, :, 0, 0]
+    g_pos = (4.0 * pa / (pa @ pa)).view(1, -1, 1, 1).expand(1, -1, H, W)
+    g_neg = -g_pos
+    a_pos = m1(x, R, F, g_pos)["attack"]
+    a_neg = m1(x, R, F, g_neg)["attack"]
+    assert a_pos.min() > 0.45 and a_neg.max() < 0.01
+
+
+def test_transport_relaxed_barrier_conserves_and_is_tag_symmetric():
+    m = torch.zeros(1, 1, H, W)
+    tag_a = torch.zeros(1, 1, H, W)
+    m[0, 0, 5, 4], m[0, 0, 5, 6] = 1.0, 2.0
+    tag_a[0, 0, 5, 4], tag_a[0, 0, 5, 6] = 2.0, 7.0
+    tag_b = torch.where(tag_a == 2.0, torch.full_like(tag_a, 7.0), torch.where(tag_a == 7.0, torch.full_like(tag_a, 2.0), tag_a))
+    flow = torch.zeros(1, 9, H, W)
+    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0  # sağa (boş ara hücre 5,5'e)
+    flow[0, 1 + DIRS.index((0, -1)), 5, 6] = 1.0  # sola (boş ara hücre 5,5'e)
+    flow[0, 0] += (flow.sum(1)[0] == 0).float()
+    ext = m.clone() * 0.5
+    inten = torch.rand(1, 3, H, W)
+    m2a, ext2a, _, t2a = transport(m, flow, ext, inten, tag_a, barrier=0.5)
+    m2b, ext2b, _, t2b = transport(m, flow, ext, inten, tag_b, barrier=0.5)
+    assert torch.isclose(m2a.sum(), m.sum()) and torch.isclose(ext2a.sum(), ext.sum())
+    assert m2a[0, 0, 5, 5] > 0  # bariyer gevşetildiğinde ara hücreye akış olur
+    assert torch.equal(m2a, m2b) and torch.equal(ext2a, ext2b)
+    # büyük kütle (5,6 -> 2.0) ara hücrenin (5,5) etiketini almalı: etiket değerleri yer değişince sonuç da yer değişir
+    assert t2a[0, 0, 5, 5].item() == 7.0 and t2b[0, 0, 5, 5].item() == 2.0

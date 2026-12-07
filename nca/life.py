@@ -38,11 +38,11 @@ ATTACK_BIAS = -4.0  # ata saldırmaz. Dikkat: w2'nin saldırı satırı sıfırd
 
 class LifeCA(nn.Module):
     def __init__(self, n_hidden=12, n_genome=32, hidden_dim=128, perception="sobel_lap", fire_rate=0.5,
-                 film_scale=1.0, film_seed=0):
+                 film_scale=1.0, film_seed=0, attack_scale=0.0):
         super().__init__()
         self.n_hidden, self.n_genome, self.hidden_dim = n_hidden, n_genome, hidden_dim
         self.perception, self.fire_rate = perception, fire_rate
-        self.film_scale, self.film_seed = film_scale, film_seed
+        self.film_scale, self.film_seed, self.attack_scale = film_scale, film_seed, attack_scale
         self.channels = H0 + n_hidden
         n_in = self.channels + 2  # + R, F
         names = PERCEPTIONS[perception]
@@ -59,36 +59,43 @@ class LifeCA(nn.Module):
         self.register_buffer("out_bias", bias)
         self.register_buffer("P_s", torch.zeros(hidden_dim, n_genome, 1, 1))
         self.register_buffer("P_b", torch.zeros(hidden_dim, n_genome, 1, 1))
+        self.register_buffer("P_a", torch.zeros(1, n_genome, 1, 1))
         self.set_film_seed(film_seed)
 
     def set_film_seed(self, seed):
-        """Sabit rastgele FiLM izdüşümünü (P_s, P_b) tohumdan üretir; eğitilmiş ağırlıklar değişmez, g = 0 yine atadır."""
+        """Sabit rastgele FiLM izdüşümünü (P_s, P_b) ve saldırı izdüşümünü (P_a) tohumdan üretir; g = 0 yine atadır."""
         gen = torch.Generator().manual_seed(seed)
         s = 1 / math.sqrt(self.n_genome)
         for name in ("P_s", "P_b"):  # sıra önemli: P_s önce (eski koşularla aynı izdüşüm)
             p = (torch.randn(self.hidden_dim, self.n_genome, generator=gen) * s)[:, :, None, None]
             getattr(self, name).copy_(p.to(getattr(self, name).device))
+        gen_a = torch.Generator().manual_seed(seed + 100003)
+        pa = (torch.randn(1, self.n_genome, generator=gen_a) * s)[:, :, None, None]
+        self.P_a.copy_(pa.to(self.P_a.device))
         self.film_seed = seed
 
     def forward(self, x, R, F, g, circular=False):
         p = F_.conv2d(pad1(torch.cat([x, R, F], 1), circular), self.filters, groups=self.n_in)
         z = self.w1(p)
-        if self.film_scale:
+        if self.film_scale and g is not None:
             z = z * (1 + self.film_scale * F_.conv2d(g, self.P_s)) + self.film_scale * F_.conv2d(g, self.P_b)
         y = self.w2(F_.relu(z)) + self.out_bias
         nh = self.n_hidden
+        attack_logit = y[:, 13 + nh : 14 + nh]
+        if self.attack_scale and g is not None:
+            attack_logit = attack_logit + self.attack_scale * F_.conv2d(g, self.P_a)
         return {
             "drgb": y[:, :3],
             "dh": y[:, 3 : 3 + nh],
             "grow": torch.sigmoid(y[:, 3 + nh : 4 + nh]),
             "flow": torch.softmax(y[:, 4 + nh : 13 + nh], 1),
-            "attack": torch.sigmoid(y[:, 13 + nh : 14 + nh]),
+            "attack": torch.sigmoid(attack_logit),
         }
 
     def config(self):
         return dict(n_hidden=self.n_hidden, n_genome=self.n_genome, hidden_dim=self.hidden_dim,
                     perception=self.perception, fire_rate=self.fire_rate,
-                    film_scale=self.film_scale, film_seed=self.film_seed)
+                    film_scale=self.film_scale, film_seed=self.film_seed, attack_scale=self.attack_scale)
 
     def n_params(self):
         return sum(p.numel() for p in self.parameters())
@@ -133,11 +140,11 @@ def gather_flow(P, circular=False):
     return F_.conv2d(pad1(P.reshape(B, C * K, H, W), circular), _GATHER[key], groups=C)
 
 
-def transport(m, flow, ext, inten, tag=None, circular=False):
+def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0):
     """Kütle korunumlu taşınım. Her hücre kütlesini `flow` kesirlerine göre (0 = kal, 1..8 = DIRS)
     komşularına dağıtır; `ext` (yaygın) kütle gibi taşınır, `inten` (yoğun) kütle ağırlıklı ortalanır.
     Izgara dışına giden pay yerinde kalır (circular: kenar sarmaldır, pay karşı kenara geçer). `tag` verilirse bireyler kaynaşmaz: başka bireyin canlı
-    hücresine ya da canlı komşuları arasında iki farklı birey bulunan boş hücreye giden pay geri döner.
+    hücresine ya da canlı komşuları arasında iki farklı birey bulunan boş hücreye giden pay `barrier` oranında geri döner.
     Döndürür (m2, ext2, inten2, tag2); tag2, tag None ise None."""
     with torch.no_grad():
         if tag is None:
@@ -153,7 +160,13 @@ def transport(m, flow, ext, inten, tag=None, circular=False):
             same = (t_tag - tag).abs() < 1e-4
             # boş hedef: canlı komşuları yalnız bu bireyden olmalı (iki bireyin arasına doğum yok)
             clean = (n_any == 0) | (((n_max - tag).abs() < 1e-4) & ((n_min - tag).abs() < 1e-4))
-            allowed = ((inside > 0) & torch.where(occupied > 0, same, clean)).to(m.dtype)
+            ok = torch.where(occupied > 0, same, clean)
+            if barrier >= 1.0:
+                allowed = ((inside > 0) & ok).to(m.dtype)
+            else:
+                allowed = (inside > 0).to(m.dtype) * torch.where(
+                    ok, torch.ones_like(inside), torch.full_like(inside, 1.0 - barrier)
+                )
     move = flow[:, 1:] * allowed  # (B, 8, H, W)
     stay = flow[:, :1] + (flow[:, 1:] * (1 - allowed)).sum(1, keepdim=True)  # 1 - Σmove yuvarlamada negatife düşebilir
     q = torch.cat([m, ext, inten * m], 1)  # kütle, yaygın, kütle x yoğun
@@ -163,12 +176,23 @@ def transport(m, flow, ext, inten, tag=None, circular=False):
     inten2 = torch.where(m2 > 1e-8, num / m2.clamp(min=1e-8), torch.zeros_like(num))
     tag2 = None
     if tag is not None:
-        with torch.no_grad():  # katkı verenlerin etiketi (engel sayesinde hepsi aynı)
-            sent = tag[:, :, None] * ((m[:, :, None] * move[:, None]) > 0)  # (B, 1, 8, H, W)
-            inc = neighbors8(sent[:, 0], circular)  # (B, 8 yön, 8 komşu, H, W)
+        with torch.no_grad():
             k = torch.arange(8, device=m.device)
-            incoming = inc[:, k, torch.tensor(_OPP, device=m.device)]  # k yönüne gidenin hedefe gelişi
-            tag2 = torch.maximum(tag * ((m * stay) > 0), incoming.amax(1, keepdim=True))
+            opp = torch.tensor(_OPP, device=m.device)
+            if barrier >= 1.0:  # katkı verenlerin etiketi (engel sayesinde hepsi aynı)
+                sent = tag[:, :, None] * ((m[:, :, None] * move[:, None]) > 0)  # (B, 1, 8, H, W)
+                inc = neighbors8(sent[:, 0], circular)  # (B, 8 yön, 8 komşu, H, W)
+                incoming = inc[:, k, opp]  # k yönüne gidenin hedefe gelişi
+                tag2 = torch.maximum(tag * ((m * stay) > 0), incoming.amax(1, keepdim=True))
+            else:
+                # Gevşetilmiş bariyerde farklı etiketler tek hücrede buluşabilir: en çok kütle verenin etiketi seçilir.
+                sent_m = m * move
+                sent_t = tag * (sent_m > 0)
+                inc_m = neighbors8(sent_m, circular)[:, k, opp]
+                inc_t = neighbors8(sent_t, circular)[:, k, opp]
+                all_m = torch.cat([m * stay, inc_m], 1)
+                all_t = torch.cat([tag * ((m * stay) > 0), inc_t], 1)
+                tag2 = all_t.gather(1, all_m.argmax(1, keepdim=True)) * (m2 > 0)
     return m2, ext2, inten2, tag2
 
 
@@ -191,6 +215,7 @@ class LifePhysics:
     eta: float = 0.6
     c_attack: float = 0.005
     torus: bool = False  # sarmal arena: duvar yok (ön eğitim ve dünya)
+    barrier: float = 1.0  # kimlik bariyerinden geri dönen pay (1 = tam bariyer, 0.5 = gevşetilmiş)
 
 
 def diffuse(R, d, circular=False):
@@ -223,7 +248,8 @@ def life_step(model, x, g, R, phys, tag=None, F=None, fire_rate=None):
     stay1 = torch.zeros_like(out["flow"])
     stay1[:, 0] = 1
     flow = out["flow"] * fm + stay1 * (1 - fm)
-    out = {**out, "flow": flow, "grow": out["grow"] * fm, "attack": out["attack"] * fm}
+    attack_raw = out["attack"]
+    out = {**out, "flow": flow, "grow": out["grow"] * fm, "attack": out["attack"] * fm, "attack_raw": attack_raw}
     rgb = x[:, RGB] + out["drgb"] * fm
     h = x[:, H0:] + out["dh"] * fm
     if not torch.is_grad_enabled():  # güvenlik rayı (dünya, değerlendirme): mutant genomlarda geri beslemeyle taşıp
@@ -237,7 +263,7 @@ def life_step(model, x, g, R, phys, tag=None, F=None, fire_rate=None):
     nh = h.shape[1]
     # g = None: genomsuz (ön eğitim, g = 0 ve FiLM kapalı); 32 sıfır kanalı taşımak belleği boşa harcar
     inten = torch.cat([rgb, h] if g is None else [rgb, h, g], 1)
-    m, E, inten, tag = transport(m, flow, E, inten, tag, phys.torus)
+    m, E, inten, tag = transport(m, flow, E, inten, tag, phys.torus, barrier=phys.barrier)
     rgb, h = inten[:, :3], inten[:, 3 : 3 + nh]
     g = None if g is None else inten[:, 3 + nh :]
     u = torch.minimum(R, phys.k_up * R * m.clamp(0, 1))

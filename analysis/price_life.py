@@ -58,14 +58,14 @@ def price(L, parent):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="life2l")
-    ap.add_argument("--ref", default="life2", help="ortak yönü veren bağımsız koşular; 'own': her koşunun kendi son "
-                    "ortalama genomu (izdüşümü farklı koşular için: genom koordinatları koşular arasında karşılaştırılamaz)")
+    ap.add_argument("--ref", default="life2", help="ortak yönü veren bağımsız koşular; 'own': kendi son genomu; "
+                    "'loo': aynı deneyin diğer tohumlarının ortalaması (tohumdan bağımsız)")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3])
     ap.add_argument("--out", default=None, help="varsayılan analysis/price_<name>.csv")
     args = ap.parse_args()
     gcols = [f"g{i}" for i in range(32)]
     final = lambda n, s: pd.read_csv(ROOT / f"runs/{n}_mu1_s{s}/history.csv")[gcols].values[-1]
-    if args.ref != "own":
+    if args.ref not in ("own", "loo"):
         ref = np.array([final(args.ref, s) for s in range(4)]).mean(0)
         u = ref / np.linalg.norm(ref)
     out = []
@@ -73,6 +73,10 @@ def main():
         run = ROOT / f"runs/{args.name}_mu1_s{s}"
         if args.ref == "own":
             u = final(args.name, s) / np.linalg.norm(final(args.name, s))
+        elif args.ref == "loo":
+            others = [o for o in args.seeds if o != s]
+            ref = np.array([final(args.name, o) for o in others]).mean(0)
+            u = ref / np.linalg.norm(ref)
         for t, sel, tr, lost, gm0, gm1 in price(np.load(run / "lineage.npy"), load_orgs(run)):
             # Price özdeşliği: bağlanan torunların ortalaması - ata ortalaması = seçilim + aktarım
             assert np.allclose(gm1 - gm0, sel + tr, atol=1e-6)

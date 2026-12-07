@@ -162,7 +162,8 @@ def load_life(run_dir, map_location=None):
     """Eğitilmiş koşudan (model, phys) yükler."""
     ck = torch.load(ROOT / run_dir / "model.pt", map_location=map_location or device(), weights_only=False)
     model = LifeCA(**ck["model_config"])
-    model.load_state_dict(ck["state_dict"])
+    missing, unexpected = model.load_state_dict(ck["state_dict"], strict=False)
+    assert set(missing) <= {"P_a"} and not unexpected
     return model.to(map_location or device()).eval(), LifePhysics(**ck["physics"])
 
 
@@ -178,7 +179,9 @@ def train(cfg):
     model = LifeCA(**cfg["model"], film_scale=0.0).to(dev)  # ön eğitimde g = 0: FiLM etkisiz
     phys = LifePhysics(**cfg.get("physics", {}))
     if cfg.get("init_from"):
-        model.load_state_dict(torch.load(ROOT / cfg["init_from"], map_location=dev, weights_only=False)["state_dict"])
+        ck_init = torch.load(ROOT / cfg["init_from"], map_location=dev, weights_only=False)
+        missing, unexpected = model.load_state_dict(ck_init["state_dict"], strict=False)
+        assert set(missing) <= {"P_a"} and not unexpected
     opt = torch.optim.Adam(model.parameters(), lr=cfg["lr"])
     sched = torch.optim.lr_scheduler.MultiStepLR(opt, [cfg["lr_drop_iter"]], gamma=cfg["lr_drop"])
 

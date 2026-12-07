@@ -50,13 +50,14 @@ def measure(world, hist_window):
 
 
 @torch.no_grad()
-def run_one(job, cfg, steps, size, window):
+def run_one(job, cfg, steps, size, window, attack_scale, n_seeds, cut_rate, anneal_steps):
     gid, group, src, genome, rep = job
     model, phys = load_life(ROOT / "runs" / cfg["run"])
     model.film_scale = cfg["film_scale"]
-    p = LifeParams(**{**cfg["world"], "mu": 0.0, "mu_base": 0.0, "cut_rate": 0.0})
-    g = torch.tensor(genome, dtype=torch.float32).repeat(6, 1)
-    w = LifeWorld(model, phys, size=size, n_seeds=6, params=p, seed=rep, genomes=g)
+    model.attack_scale = attack_scale
+    p = LifeParams(**{**cfg["world"], "mu": 0.0, "mu_base": 0.0, "cut_rate": cut_rate, "anneal_steps": anneal_steps})
+    g = torch.tensor(genome, dtype=torch.float32).repeat(n_seeds, 1)
+    w = LifeWorld(model, phys, size=size, n_seeds=n_seeds, params=p, seed=rep, genomes=g)
     torch.manual_seed(rep)
     t0 = time.time()
     while w.t < steps and not w.extinct:
@@ -68,17 +69,22 @@ def run_one(job, cfg, steps, size, window):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/life_world.yaml")
+    ap.add_argument("--set", nargs="*", default=[])
     ap.add_argument("--ref", default="life2l", help="evrim genomlarının alındığı koşular (<ref>_mu1_s*)")
     ap.add_argument("--steps", type=int, default=15000)
     ap.add_argument("--window", type=int, default=5000)
     ap.add_argument("--size", type=int, default=128)
+    ap.add_argument("--n_seeds", type=int, default=6)
+    ap.add_argument("--cut_rate", type=float, default=0.0)
+    ap.add_argument("--anneal_steps", type=int, default=50000)
+    ap.add_argument("--attack_scale", type=float, default=0.0)
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--n_random", type=int, default=2)
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--out", default="experiments/results/y5_garden.csv")
     ap.add_argument("--rng_seed", type=int, default=0, help="rastgele genom yönleri; ikinci kaynak kümesi için farklı ver")
     args = ap.parse_args()
-    cfg = load_config(ROOT / args.config, [])
+    cfg = load_config(ROOT / args.config, args.set)
     gcols = [f"g{i}" for i in range(32)]
     runs = sorted((ROOT / "runs").glob(f"{args.ref}_mu1_s*"))
     evolved = np.array([pd.read_csv(r / "history.csv")[gcols].values[-1] for r in runs])
@@ -87,7 +93,8 @@ def main():
     print(f"{len(genomes)} genom × {args.reps} tekrar = {len(jobs)} dünya, {args.jobs} süreç", flush=True)
     rows, out = [], ROOT / args.out
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as ex:
-        futs = [ex.submit(run_one, j, cfg, args.steps, args.size, args.window) for j in jobs]
+        futs = [ex.submit(run_one, j, cfg, args.steps, args.size, args.window,
+                          args.attack_scale, args.n_seeds, args.cut_rate, args.anneal_steps) for j in jobs]
         for f in as_completed(futs):
             rows.append(f.result())
             print({k: round(v, 4) if isinstance(v, float) else v for k, v in rows[-1].items()}, flush=True)

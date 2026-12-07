@@ -43,12 +43,14 @@ def main():
     ap.add_argument("--name", default="lifeworld")
     ap.add_argument("--set", nargs="*", default=[])
     ap.add_argument("--film_seed", type=int, default=None, help="FiLM izdüşüm tohumu (verilmezse ata modelindeki, 0)")
+    ap.add_argument("--attack_scale", type=float, default=0.0, help="saldırı logitine genom izdüşüm ölçeği (P_a)")
     ap.add_argument("--phys", nargs="*", default=[], help="fizik sabiti değişikliği, ör. c_move=0.02")
     ap.add_argument("--save_state", type=int, nargs="*", default=[], help="bu adımlarda state_<t>.npz (demo)")
     args = ap.parse_args()
     cfg = load_config(ROOT / args.config, args.set)
     model, phys = load_life(ROOT / "runs" / cfg["run"])
     model.film_scale = cfg["film_scale"]
+    model.attack_scale = args.attack_scale
     if args.film_seed is not None:
         model.set_film_seed(args.film_seed)
     for kv in args.phys:  # ata bu sabitlerle eğitildi: değişiklik kontrol koşularına da aynen uygulanmalı
@@ -59,7 +61,7 @@ def main():
         wp["mu"] = 0.0
     out = ROOT / "runs" / f"{args.name}_{args.cond}_s{args.seed}"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "config.yaml").write_text(yaml.safe_dump({**cfg, "cond": args.cond, "seed": args.seed, "film_seed": model.film_seed, "phys": dict(kv.split("=") for kv in args.phys)}, allow_unicode=True))
+    (out / "config.yaml").write_text(yaml.safe_dump({**cfg, "cond": args.cond, "seed": args.seed, "film_seed": model.film_seed, "attack_scale": model.attack_scale, "phys": dict(kv.split("=") for kv in args.phys)}, allow_unicode=True))
     w = LifeWorld(model, phys, size=cfg["size"], n_seeds=cfg["n_seeds"], params=LifeParams(**wp), seed=args.seed)
     torch.manual_seed(args.seed)  # mutasyon gürültüsü genel üreteçten çekiliyor: koşu tekrarlanabilir olsun
     t0 = time.time()
@@ -84,7 +86,7 @@ def main():
     (out / "orgs.json").write_text(json.dumps([asdict(o) for o in w.orgs.values()], default=float))
     (out / "summary.yaml").write_text(yaml.safe_dump({
         "t": w.t, "extinct": bool(w.extinct), "n_orgs_total": len(w.orgs), "sec": round(time.time() - t0),
-        "params": asdict(w.p), "film_scale": model.film_scale}, allow_unicode=True))
+        "params": asdict(w.p), "film_scale": model.film_scale, "attack_scale": model.attack_scale}, allow_unicode=True))
     print(f"[{out.name}] bitti t={w.t} tükenme={w.extinct} {time.time() - t0:.0f}s", flush=True)
 
 

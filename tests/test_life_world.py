@@ -181,3 +181,13 @@ def test_torus_world_step_conserves():
     for _ in range(100):
         w.step()
     assert abs(nutrient(w) - n0) / n0 < 1e-4
+
+
+def test_world_logs_attack_mean():
+    torch.manual_seed(0)
+    m = LifeCA(attack_scale=2.0)
+    w = LifeWorld(m, LifePhysics(torus=True), size=32, n_seeds=2, params=LifeParams(cut_rate=0.0), seed=0)
+    for _ in range(20):
+        w.step()
+    assert "attack_mean" in w.history[-1]
+    assert abs(w.history[-1]["attack_mean"] - float(torch.sigmoid(torch.tensor(-4.0)))) < 1e-4

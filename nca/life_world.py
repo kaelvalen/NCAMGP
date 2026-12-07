@@ -67,6 +67,8 @@ class LifeWorld(World):
         self.extinct = False
         self.eaten_acc = torch.zeros(1, 1, size, size, device=dev)
         self.uptake_acc = torch.zeros(1, 1, size, size, device=dev)
+        self.attack_sum = 0.0
+        self.attack_cells = 0
         self.last_attacked = {}  # etiket anahtarı -> son yenildiği adım
         self.last_cut = {}  # organizma kimliği -> son kesildiği adım
         self.org_tag = {}  # canlı organizma -> etiket anahtarı (önceki kayıttan)
@@ -94,6 +96,8 @@ class LifeWorld(World):
         self.uptake_acc += out["uptake"]
         self.note_attacks(lost, self.x[:, M_CH : M_CH + 1])
         alive = self.x[:, M_CH : M_CH + 1] > ALIVE_THRESHOLD
+        self.attack_sum += float(out["attack_raw"][alive].sum())
+        self.attack_cells += int(alive.sum())
         if self.kappa > 0:
             self.g = self.homogenize(self.g, self.tag, alive)
         self.g = mutate(self.g, self.x, p.mu, base=p.mu_base).clamp(-p.g_clip, p.g_clip)
@@ -265,11 +269,15 @@ class LifeWorld(World):
         dist = (lambda a, b: math.hypot(*(self.torus_delta(np.subtract(a, b))))) if self.phys.torus else math.dist
         moves = [dist(o.centroid, self._prev_cent[o.id]) for o in live if o.id in self._prev_cent]
         eaten, up = float(self.eaten_acc.sum()), float(self.uptake_acc.sum())
+        attack_mean = self.attack_sum / self.attack_cells if self.attack_cells > 0 else 0.0
         self.eaten_acc.zero_()
         self.uptake_acc.zero_()
+        self.attack_sum = 0.0
+        self.attack_cells = 0
         h.update({
             "speed": float(np.mean(moves)) / self.p.track_every if moves else 0.0,
             "pred_share": eaten / (eaten + up) if eaten + up > 0 else 0.0,
+            "attack_mean": attack_mean,
             "fission_self": counts["self"],
             "fission_attack": counts["attack"],
             "fission_disturbance": counts["disturbance"],

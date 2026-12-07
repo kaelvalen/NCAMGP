@@ -36,7 +36,8 @@ def r(a):
 def export(run_dir, cfg):
     ck = torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=False)
     m = LifeCA(**ck["model_config"])
-    m.load_state_dict(ck["state_dict"])
+    missing, unexpected = m.load_state_dict(ck["state_dict"], strict=False)
+    assert set(missing) <= {"P_a"} and not unexpected
     K = m.filters.shape[0] // m.n_in
     return {
         "channels": m.channels, "n_hidden": m.n_hidden, "n_genome": m.n_genome, "hidden_dim": m.hidden_dim,

@@ -45,10 +45,11 @@ def evo_share(w, e):
 
 
 @torch.no_grad()
-def run_one(job, cfg, steps, size, window):
+def run_one(job, cfg, steps, size, window, attack_scale):
     ref, src, genome, n_evo, rep = job
     model, phys = load_life(ROOT / "runs" / cfg["run"])
     model.film_scale = cfg["film_scale"]
+    model.attack_scale = attack_scale
     p = LifeParams(**{**cfg["world"], "mu": 0.0, "mu_base": 0.0, "cut_rate": 0.0})
     e = torch.tensor(genome, dtype=torch.float32)
     order = np.random.default_rng(1000 + rep).permutation(6) < n_evo  # hangi kurucu konumu evrim alır
@@ -73,15 +74,17 @@ def run_one(job, cfg, steps, size, window):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/life_world.yaml")
+    ap.add_argument("--set", nargs="*", default=[])
     ap.add_argument("--refs", nargs="+", default=["life2l", "life2"])
     ap.add_argument("--steps", type=int, default=15000)
     ap.add_argument("--window", type=int, default=5000)
     ap.add_argument("--size", type=int, default=128)
+    ap.add_argument("--attack_scale", type=float, default=0.0)
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--out", default="experiments/results/y6_compete.csv")
     args = ap.parse_args()
-    cfg = load_config(ROOT / args.config, [])
+    cfg = load_config(ROOT / args.config, args.set)
     gcols = [f"g{i}" for i in range(32)]
     jobs = []
     for ref in args.refs:
@@ -91,7 +94,7 @@ def main():
     print(f"{len(jobs)} dünya, {args.jobs} süreç", flush=True)
     rows, out = [], ROOT / args.out
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as ex:
-        futs = [ex.submit(run_one, j, cfg, args.steps, args.size, args.window) for j in jobs]
+        futs = [ex.submit(run_one, j, cfg, args.steps, args.size, args.window, args.attack_scale) for j in jobs]
         for f in as_completed(futs):
             rows.append(f.result())
             print({k: round(v, 4) if isinstance(v, float) else v for k, v in rows[-1].items()}, flush=True)
