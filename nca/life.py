@@ -143,8 +143,8 @@ def gather_flow(P, circular=False):
 def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0, iso_from=None):
     """Kütle korunumlu taşınım. Her hücre kütlesini `flow` kesirlerine göre (0 = kal, 1..8 = DIRS)
     komşularına dağıtır; `ext` (yaygın) kütle gibi taşınır, `inten` (yoğun) kütle ağırlıklı ortalanır.
-    Izgara dışına giden pay yerinde kalır (circular: kenar sarmaldır, pay karşı kenara geçer). `tag` verilirse bireyler kaynaşmaz: başka bireyin canlı
-    hücresine ya da canlı komşuları arasında iki farklı birey bulunan boş hücreye giden pay `barrier` oranında geri döner.
+    Izgara dışına giden pay yerinde kalır (circular: kenar sarmaldır, pay karşı kenara geçer). `tag` verilirse bireyler kaynaşmaz:
+    boş ara hücrelerde doğum engeli (`clean`) korunur; başka bireyin dolu hücresine giden pay ise `barrier` oranında geri döner.
     `iso_from` verilirse (barrier < 1.0 iken) `inten[:, iso_from:]` kanalları yalnızca kazanan `tag2` ile aynı etikete sahip katkılardan ortalanır.
     Döndürür (m2, ext2, inten2, tag2); tag2, tag None ise None."""
     with torch.no_grad():
@@ -165,9 +165,10 @@ def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0, iso_fr
             if barrier >= 1.0:
                 allowed = ((inside > 0) & ok).to(m.dtype)
             else:
-                allowed = (inside > 0).to(m.dtype) * torch.where(
-                    ok, torch.ones_like(inside), torch.full_like(inside, 1.0 - barrier)
-                )
+                # Boş ara hücredeki (occupied == 0) doğum engeli (clean) korunur; yalnız başka bireyin
+                # dolu hücresine (occupied > 0, ~same) giden akışın bariyeri gevşetilir (barrier -> 1 sürekli).
+                occ_allow = torch.where(same, torch.ones_like(inside), torch.full_like(inside, 1.0 - barrier))
+                allowed = (inside > 0).to(m.dtype) * torch.where(occupied > 0, occ_allow, clean.to(m.dtype))
     move = flow[:, 1:] * allowed  # (B, 8, H, W)
     stay = flow[:, :1] + (flow[:, 1:] * (1 - allowed)).sum(1, keepdim=True)  # 1 - Σmove yuvarlamada negatife düşebilir
     q = torch.cat([m, ext, inten * m], 1)  # kütle, yaygın, kütle x yoğun

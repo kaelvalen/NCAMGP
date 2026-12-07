@@ -448,41 +448,54 @@ def test_attack_projection_changes_attack_and_preserves_film():
 def test_transport_relaxed_barrier_conserves_and_is_tag_symmetric():
     m = torch.zeros(1, 1, H, W)
     tag_a = torch.zeros(1, 1, H, W)
-    m[0, 0, 5, 4], m[0, 0, 5, 6] = 1.0, 2.0
-    tag_a[0, 0, 5, 4], tag_a[0, 0, 5, 6] = 2.0, 7.0
+    m[0, 0, 5, 4], m[0, 0, 5, 5] = 2.0, 0.5  # doğrudan bitişik iki yabancı hücre
+    tag_a[0, 0, 5, 4], tag_a[0, 0, 5, 5] = 2.0, 7.0
     tag_b = torch.where(tag_a == 2.0, torch.full_like(tag_a, 7.0), torch.where(tag_a == 7.0, torch.full_like(tag_a, 2.0), tag_a))
     flow = torch.zeros(1, 9, H, W)
-    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0  # sağa (boş ara hücre 5,5'e)
-    flow[0, 1 + DIRS.index((0, -1)), 5, 6] = 1.0  # sola (boş ara hücre 5,5'e)
+    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0  # sağa: dolu yabancı hücre (5,5)'e akar
     flow[0, 0] += (flow.sum(1)[0] == 0).float()
     ext = m.clone() * 0.5
     inten = torch.rand(1, 3, H, W)
     m2a, ext2a, _, t2a = transport(m, flow, ext, inten, tag_a, barrier=0.5)
     m2b, ext2b, _, t2b = transport(m, flow, ext, inten, tag_b, barrier=0.5)
     assert torch.isclose(m2a.sum(), m.sum()) and torch.isclose(ext2a.sum(), ext.sum())
-    assert m2a[0, 0, 5, 5] > 0  # bariyer gevşetildiğinde ara hücreye akış olur
+    assert m2a[0, 0, 5, 5] > m[0, 0, 5, 5]  # bariyer gevşetildiğinde dolu yabancı hücreye kütle geçer
     assert torch.equal(m2a, m2b) and torch.equal(ext2a, ext2b)
-    # büyük kütle (5,6 -> 2.0) ara hücrenin (5,5) etiketini almalı: etiket değerleri yer değişince sonuç da yer değişir
-    assert t2a[0, 0, 5, 5].item() == 7.0 and t2b[0, 0, 5, 5].item() == 2.0
+    # büyük kütle (5,4 -> 1.0) hedef hücre (5,5 -> 0.5)'i baskın çıkarak etiketini devralmalı
+    assert t2a[0, 0, 5, 5].item() == 2.0 and t2b[0, 0, 5, 5].item() == 7.0
 
 
 def test_transport_relaxed_barrier_isolates_genome_by_tag():
     m = torch.zeros(1, 1, H, W)
     tag = torch.zeros(1, 1, H, W)
-    m[0, 0, 5, 4], m[0, 0, 5, 6] = 1.0, 2.0
-    tag[0, 0, 5, 4], tag[0, 0, 5, 6] = 2.0, 7.0
+    m[0, 0, 5, 4], m[0, 0, 5, 5] = 1.0, 2.0
+    tag[0, 0, 5, 4], tag[0, 0, 5, 5] = 2.0, 7.0
     flow = torch.zeros(1, 9, H, W)
-    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0
-    flow[0, 1 + DIRS.index((0, -1)), 5, 6] = 1.0
+    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0  # (5,4) -> (5,5)'e 0.5 akış (0.5 < 2.0: (5,5)'te tag=7 baskın kalır)
     flow[0, 0] += (flow.sum(1)[0] == 0).float()
     ext = m.clone() * 0.5
     inten = torch.zeros(1, 6, H, W)  # 3 rgb + 3 genom (iso_from=3)
     inten[0, :3, 5, 4] = torch.tensor([1.0, 0.0, 0.0])
-    inten[0, :3, 5, 6] = torch.tensor([0.0, 1.0, 0.0])
+    inten[0, :3, 5, 5] = torch.tensor([0.0, 1.0, 0.0])
     inten[0, 3:, 5, 4] = torch.tensor([10.0, -5.0, 2.0])
-    inten[0, 3:, 5, 6] = torch.tensor([-1.0, 4.0, 8.0])
+    inten[0, 3:, 5, 5] = torch.tensor([-1.0, 4.0, 8.0])
     m2, ext2, inten2, tag2 = transport(m, flow, ext, inten, tag, barrier=0.5, iso_from=3)
     assert torch.isclose(m2.sum(), m.sum()) and torch.isclose(ext2.sum(), ext.sum())
     assert tag2[0, 0, 5, 5].item() == 7.0
-    assert inten2[0, 0, 5, 5] > 0 and inten2[0, 1, 5, 5] > 0  # rgb ara hücrede karışır
-    assert torch.allclose(inten2[0, 3:, 5, 5], inten[0, 3:, 5, 6])  # genom yalnız 7.0'dan gelir
+    assert inten2[0, 0, 5, 5] > 0 and inten2[0, 1, 5, 5] > 0  # rgb (5,5)'te karışır
+    assert torch.allclose(inten2[0, 3:, 5, 5], inten[0, 3:, 5, 5])  # genom yalnız 7.0'dan gelir
+
+
+def test_transport_barrier_continuous_at_one():
+    torch.manual_seed(0)
+    alive_mask = torch.rand(1, 1, H, W) > 0.5
+    m = (0.1 + 0.9 * torch.rand(1, 1, H, W)) * alive_mask
+    tag = torch.where(alive_mask, torch.randint(1, 5, (1, 1, H, W)).float(), 0.0)
+    flow = torch.softmax(torch.randn(1, 9, H, W), 1)
+    ext = m.clone()
+    inten = torch.rand(1, 15, H, W)
+    a = transport(m, flow, ext, inten, tag, circular=True, barrier=1.0, iso_from=10)
+    b = transport(m, flow, ext, inten, tag, circular=True, barrier=0.999999, iso_from=10)
+    for ta, tb in zip(a[:3], b[:3]):
+        assert torch.allclose(ta, tb, atol=1e-4)
+    assert torch.equal(a[3], b[3])
