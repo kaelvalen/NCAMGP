@@ -140,11 +140,12 @@ def gather_flow(P, circular=False):
     return F_.conv2d(pad1(P.reshape(B, C * K, H, W), circular), _GATHER[key], groups=C)
 
 
-def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0):
+def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0, iso_from=None):
     """Kütle korunumlu taşınım. Her hücre kütlesini `flow` kesirlerine göre (0 = kal, 1..8 = DIRS)
     komşularına dağıtır; `ext` (yaygın) kütle gibi taşınır, `inten` (yoğun) kütle ağırlıklı ortalanır.
     Izgara dışına giden pay yerinde kalır (circular: kenar sarmaldır, pay karşı kenara geçer). `tag` verilirse bireyler kaynaşmaz: başka bireyin canlı
     hücresine ya da canlı komşuları arasında iki farklı birey bulunan boş hücreye giden pay `barrier` oranında geri döner.
+    `iso_from` verilirse (barrier < 1.0 iken) `inten[:, iso_from:]` kanalları yalnızca kazanan `tag2` ile aynı etikete sahip katkılardan ortalanır.
     Döndürür (m2, ext2, inten2, tag2); tag2, tag None ise None."""
     with torch.no_grad():
         if tag is None:
@@ -193,6 +194,19 @@ def transport(m, flow, ext, inten, tag=None, circular=False, barrier=1.0):
                 all_m = torch.cat([m * stay, inc_m], 1)
                 all_t = torch.cat([tag * ((m * stay) > 0), inc_t], 1)
                 tag2 = all_t.gather(1, all_m.argmax(1, keepdim=True)) * (m2 > 0)
+                if iso_from is not None:
+                    # Genom kanalları bireyler arası yatay karışmasın: yalnız kazanan tag2 ile aynı etiketten gelen kütleyle ortala.
+                    match = ((all_t - tag2).abs() < 1e-4) & (all_m > 0)
+                    w0 = (m * stay) * match[:, :1]
+                    g_in = inten[:, iso_from:]
+                    g_num = g_in * w0
+                    g_den = w0
+                    for k_dir, (dy, dx) in enumerate(DIRS):
+                        wk = inc_m[:, k_dir : k_dir + 1] * match[:, 1 + k_dir : 2 + k_dir]
+                        g_num = g_num + shift(g_in, dy, dx, circular) * wk
+                        g_den = g_den + wk
+                    g2 = torch.where(g_den > 1e-8, g_num / g_den.clamp(min=1e-8), torch.zeros_like(g_num))
+                    inten2 = torch.cat([inten2[:, :iso_from], g2], 1)
     return m2, ext2, inten2, tag2
 
 
@@ -263,7 +277,9 @@ def life_step(model, x, g, R, phys, tag=None, F=None, fire_rate=None):
     nh = h.shape[1]
     # g = None: genomsuz (ön eğitim, g = 0 ve FiLM kapalı); 32 sıfır kanalı taşımak belleği boşa harcar
     inten = torch.cat([rgb, h] if g is None else [rgb, h, g], 1)
-    m, E, inten, tag = transport(m, flow, E, inten, tag, phys.torus, barrier=phys.barrier)
+    m, E, inten, tag = transport(
+        m, flow, E, inten, tag, phys.torus, barrier=phys.barrier, iso_from=None if g is None else 3 + nh
+    )
     rgb, h = inten[:, :3], inten[:, 3 : 3 + nh]
     g = None if g is None else inten[:, 3 + nh :]
     u = torch.minimum(R, phys.k_up * R * m.clamp(0, 1))

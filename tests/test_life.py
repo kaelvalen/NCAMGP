@@ -464,3 +464,25 @@ def test_transport_relaxed_barrier_conserves_and_is_tag_symmetric():
     assert torch.equal(m2a, m2b) and torch.equal(ext2a, ext2b)
     # büyük kütle (5,6 -> 2.0) ara hücrenin (5,5) etiketini almalı: etiket değerleri yer değişince sonuç da yer değişir
     assert t2a[0, 0, 5, 5].item() == 7.0 and t2b[0, 0, 5, 5].item() == 2.0
+
+
+def test_transport_relaxed_barrier_isolates_genome_by_tag():
+    m = torch.zeros(1, 1, H, W)
+    tag = torch.zeros(1, 1, H, W)
+    m[0, 0, 5, 4], m[0, 0, 5, 6] = 1.0, 2.0
+    tag[0, 0, 5, 4], tag[0, 0, 5, 6] = 2.0, 7.0
+    flow = torch.zeros(1, 9, H, W)
+    flow[0, 1 + DIRS.index((0, 1)), 5, 4] = 1.0
+    flow[0, 1 + DIRS.index((0, -1)), 5, 6] = 1.0
+    flow[0, 0] += (flow.sum(1)[0] == 0).float()
+    ext = m.clone() * 0.5
+    inten = torch.zeros(1, 6, H, W)  # 3 rgb + 3 genom (iso_from=3)
+    inten[0, :3, 5, 4] = torch.tensor([1.0, 0.0, 0.0])
+    inten[0, :3, 5, 6] = torch.tensor([0.0, 1.0, 0.0])
+    inten[0, 3:, 5, 4] = torch.tensor([10.0, -5.0, 2.0])
+    inten[0, 3:, 5, 6] = torch.tensor([-1.0, 4.0, 8.0])
+    m2, ext2, inten2, tag2 = transport(m, flow, ext, inten, tag, barrier=0.5, iso_from=3)
+    assert torch.isclose(m2.sum(), m.sum()) and torch.isclose(ext2.sum(), ext.sum())
+    assert tag2[0, 0, 5, 5].item() == 7.0
+    assert inten2[0, 0, 5, 5] > 0 and inten2[0, 1, 5, 5] > 0  # rgb ara hücrede karışır
+    assert torch.allclose(inten2[0, 3:, 5, 5], inten[0, 3:, 5, 6])  # genom yalnız 7.0'dan gelir
