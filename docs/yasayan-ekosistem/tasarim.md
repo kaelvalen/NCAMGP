@@ -335,3 +335,27 @@ etki genomun büyüklüğünden gelir ve "seçilim" yorumu zayıflar.
 yavaş (0,0035) ve besini düşük tutan (R 0,048) bedenler üretiyor. Aynı normdaki rastgele genomlar küçük ve hızlı
 kalıyor (74 hücre, 0,126, R 0,80) ya da tükeniyor. Evrim ile rastgele arası, kaynak içi kesin permütasyon (eşleşik tasarım, en küçük ulaşılabilir p 0,019):
 beden ve R p = 0,019 (her kaynakta tam ayrışma), hız p = 0,037. Ayrıntılar `analysis/summary_life_life2l.md`.
+
+### Evrilebilir saldırı ölçeği (`attack_scale`) kalibrasyonu (7 Aralık)
+
+Ön eğitimde avcılık kapalı olduğundan `w2`'nin saldırı satırı sıfır kaldı ve `a = σ(-4) ≈ 0,018` sabitti.
+Genomu saldırı logitine sabit rastgele `P_a` izdüşümüyle (`y_a += s_a · P_aᵀ g`, `g = 0` atada sıfır katkı)
+bağladık ve `s_a ∈ {0, 1, 2, 3, 4}` aralığını `life2ft_s0` üzerinde taradık (`‖P_a‖₂ = 0,9253`):
+- `s_a = 0`: rastgele genom sağkalımı `0,344`
+- `s_a = 1`: sağkalım `0,375`, `‖g‖ = 2` hizalı saldırı `0,104`
+- `s_a = 2`: sağkalım `0,375`, `‖g‖ = 2` hizalı saldırı `0,426`; 5k dünya (`mu1` s0): `n_org = 199`, `attack_mean = 0,0246`, `pred_share = 0,0417`
+- **`s_a = 3` (seçilen)**: sağkalım `0,406` (taban çizgisine yakın), `‖g‖ = 2` hizalı saldırı `0,825 ≥ 0,5`, rastgele genom p90 = `0,258`; 5k dünya: `n_org = 187`, `attack_mean = 0,0491`, `pred_share = 0,0989`, `g_div = 4,82`, tükenme yok.
+- `s_a = 4`: sağkalım `0,406`, `‖g‖ = 2` hizalı saldırı `0,968`; 5k dünya: `attack_mean = 0,1355`, `pred_share = 0,1167` (erken dönemde fazla agresif).
+
+Seçilen değer: **`s_a = 3,0`**. Hem tek beden canlılığını taban çizgisinde (~%41) tutuyor hem de gerçekçi genom normlarında (`‖g‖ ≈ 2`) saldırıyı tam aralığa (`≥ 0,5`) açıyor.
+
+### Kimlik bariyeri gevşetme (`barrier = 0,5`) tasarımı ve sınama (7 Aralık)
+
+Bireyler arası sınırı gevşetirken iki kritik nokta saptandı:
+1. Boş ara hücrelerdeki (`occupied == 0`) doğum engelini (`clean`) gevşetmek `barrier = 1` noktasında süreksiz bir faz geçişi yaratıyor (`barrier = 0,999999` bile eşik altı `m ~ 10^-7` sızmasıyla ara hücreyi doldurup erken tomurcukların ayrılmasını bozuyor). Bu nedenle `clean` doğum engeli korundu ve `barrier` yalnızca başka bireyin **dolu** hücresine (`occupied > 0, ~same`) giden akışa uygulandı.
+2. Genomun bireyler arasında yatay karışmasını önlemek için `barrier < 1` durumunda `g` yalnızca kazanan baskın `tag2` ile aynı etiketten gelen kütle katkılarıyla ortalanır (`iso_from`).
+
+`barrier = 0,5` sınama sonuçları (tohum 0):
+- `mu1` (5k adım): `n_org = 273`, `cells = 23007`, `mean_area = 84,3`, `genome_div = 4,373`, `R = 0,147`, besin kayması `2,12e-7`.
+- `mu0` (15k adım): `n_org = 105`, `cells = 7903`, `mean_area = 75,3`, `R = 0,592`, besin kayması `6,35e-6` (`R`'nin 0,26 yerine 0,59'da kalması, kenardan itişmenin ata bireylerde devri artırmasının beklenen fiziksel sonucudur).
+- Karşılaştırma `barrier = 0,75` (15k `mu0`): `n_org = 90`, `R = 0,603`. Kullanıcının önerdiği `barrier = 0,5` kabul edildi.
