@@ -10,19 +10,22 @@ Can a compact (`15,048` params), locally operating, fuel-conserving NCA predict 
 
 ```text
 configs/default.yaml             # Simulator, model, multi-seed training, and case-study config
+configs/ndws.yaml                # Next Day Wildfire Spread (NDWS) satellite case-study config
 src/
   sim/wildfire.py                # Deterministic Rothermel-inspired 2D simulator, firebreak & spotting hooks
   data/dataset.py                # Modular episode dataset interface (synthetic + plug-in real dataset hook)
-  models/fc_nca.py               # 12-channel FC-NCA and parameter-matched Unconstrained NCA ablation
+  data/ndws.py                   # NDWS Zarr adapter (11 static channels + NDVI fuel + cloud/-1 masking)
+  models/fc_nca.py               # FC-NCA and parameter-matched Unconstrained NCA ablation
   models/baselines.py            # Persistence, Rule-Based CA, and GroupNorm 2D U-Net
   metrics.py                     # IoU, F1, PR-AUC, re-burn, thresholded (1e-3) violations + magnitudes, drift, latency
   train.py                       # Multi-step BPTT training (bf16 AMP) + validation calibration for Rule-Based CA
   eval.py                        # Multi-seed (mean ± std) evaluation, CSV/JSON summaries, and figures
   experiments/case_studies.py    # Zero-shot scaling (64->128->256), firebreak width sweep (1-3), spotting failure
+  experiments/ndws_benchmark.py  # 3-seed NDWS satellite benchmark, subset breakdown, and visual failure analysis
   demo/
-    server.py                    # FastAPI + WebSocket backend stepping all 4 models live (defaults to seed 42)
-    static/index.html            # HTML5 Canvas UI (ignite, paint firebreaks, adjust wind, toggle spotting)
-tests/                           # Unit tests for physics invariants, scaling, VRAM budget, metrics, pipeline, demo
+    server.py                    # FastAPI + WebSocket backend for Synthetic Mode and lazy-loaded NDWS Satellite Mode
+    static/index.html            # Tabbed HTML5 Canvas UI (synthetic sim + real NDWS chips, live firebreaks & K=1..8)
+tests/                           # Unit tests for physics invariants, scaling, VRAM budget, NDWS, pipeline, demo
 ```
 
 ## Architecture Summary
@@ -64,10 +67,16 @@ Run the three multi-seed case-study experiments (zero-shot `64 -> 128 -> 256` sc
 uv run python -m src.experiments.case_studies --config configs/default.yaml
 ```
 
-Launch the interactive 4-panel web demo at `http://127.0.0.1:8000`:
+Launch the interactive web demo at `http://127.0.0.1:8000` (includes both the **Synthetic Simulator** tab and the lazy-loaded **NDWS Satellite** tab with presets `#915`, `#346`, `#1387`, `#1434`, chip selector `0..1688`, `K=1..8` playback, and live counterfactual firebreak painting):
 
 ```bash
 uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000
+```
+
+Run the 3-seed real-world satellite case study on Next Day Wildfire Spread (`TheRootOf3/next-day-wildfire-spread`, auto-downloaded to `data_cache/ndws/`):
+
+```bash
+uv run python -m src.experiments.ndws_benchmark --config configs/ndws.yaml --seeds 42 43 44
 ```
 
 ## Benchmark Summary (3 Seeds: 42, 43, 44; RTX 5060 Laptop)
@@ -112,3 +121,22 @@ At width 1, FC-NCA's three uncontained cases stem from a faint sub-threshold lea
 ### Case Study 3: Failure Mode (Long-Range Spotting, 5 to 10 Cell Downwind Jumps)
 
 Enabling non-local ember spotting drops FC-NCA IoU from `0.8438 ± 0.0038` to `0.4691 ± 0.0012` (`99.7 ± 0.2%` ember spot-fire miss rate), closely matching Unconstrained NCA (`0.8476 -> 0.4786`, `99.6%` miss) and 2D U-Net (`0.7745 -> 0.4552`, `98.8%` miss). Handling long-range spotting requires an explicit non-local transport or stochastic spotting layer.
+
+## Real-World Satellite Case Study: Next Day Wildfire Spread (NDWS)
+
+Evaluated on the official 64x64 daily splits (`14,979` train / `1,877` eval / `1,689` test) using all 11 standard NDWS static channels (`elevation, wx, wy, sph, erc, pdsi, tmmn, tmmx, pr, population, prev_valid_mask`), `f_0 = (PrevFireMask == 1)`, and `u_0 = norm(NDVI)` across 3 seeds (`42, 43, 44`). NCAs run `K = 8` internal local steps; 2D U-Net runs a standard single-step forward pass (`N/A` internal fuel rollout). Cloud/nodata pixels (`-1`) are strictly masked out of loss and metrics; thresholds are tuned on `eval`.
+
+| Model | Params | PR-AUC | F1 | IoU | Neg Fuel (% / mag) | Fuel Inc (% / mag) |
+|---|---:|---:|---:|---:|---:|---:|
+| Persistence | 0 | 0.1065 ± 0.0000 | 0.3093 ± 0.0000 | 0.1830 ± 0.0000 | N/A | N/A |
+| 2D U-Net (GroupNorm) | 268,177 | 0.2687 ± 0.0080 | 0.3540 ± 0.0074 | 0.2151 ± 0.0055 | N/A | N/A |
+| Unconstrained NCA (`K=8`) | 18,632 | 0.2349 ± 0.0042 | 0.3353 ± 0.0010 | 0.2015 ± 0.0007 | 96.51 / 1.5142 | 7.63 / 0.1899 |
+| **FC-NCA (`K=8`, Ours)** | **18,632** | **0.2465 ± 0.0011** | **0.3339 ± 0.0023** | **0.2004 ± 0.0017** | **0.00 / 0.0000** | **0.00 / 0.0000** |
+
+### NDWS Diagnostic Subset Breakdown (Test Split, 1,689 Chips; 100% Active `PrevFireMask`)
+
+- **Local spread (`<= 8 km`, 727 chips, 43.0%):** FC-NCA achieves `PR-AUC = 0.3411 ± 0.0012` vs. Unconstrained NCA `0.3242 ± 0.0073`, 2D U-Net `0.3625 ± 0.0099`, and Persistence `0.1701`.
+- **Non-local jumps (`> 8 km`, 760 chips, 45.0%):** PR-AUC drops across all models (`FC-NCA 0.1666`, `Unconstrained NCA 0.1617`, `2D U-Net 0.1933`), where U-Net's wider multi-scale receptive field retains an advantage over a strict 8-step local kernel.
+- **Clear-sky overnight extinction (157 chips, 9.3%):** FC-NCA false-positive pixel rate is `0.084%` vs. 2D U-Net `0.075%`, Persistence `0.096%`, and Unconstrained NCA `0.131%`.
+- **Heavy day-t cloud occlusion (`> 5%` masked, 99 chips, 5.9%):** FC-NCA `PR-AUC = 0.1259` vs. 2D U-Net `0.1619` and Unconstrained NCA `0.1213`, reflecting that day-t cloud gaps hide active fire seeds needed by the local ignition mask.
+

@@ -178,8 +178,10 @@ class WildfireUNet(_RolloutMixin, nn.Module):
         in_channels: int = 6,
         base_channels: int = 24,
         num_groups: int = 8,
+        out_channels: int = 2,
     ) -> None:
         super().__init__()
+        self.out_channels = int(out_channels)
         c1 = base_channels
         c2 = base_channels * 2
         c3 = base_channels * 4
@@ -193,20 +195,24 @@ class WildfireUNet(_RolloutMixin, nn.Module):
 
         self.dec2 = _ConvBlock(c3 + c2, c2, num_groups)
         self.dec1 = _ConvBlock(c2 + c1, c1, num_groups)
-        self.head = nn.Conv2d(c1, 2, kernel_size=1)
+        self.head = nn.Conv2d(c1, self.out_channels, kernel_size=1)
 
         nn.init.normal_(self.head.weight, mean=0.0, std=0.02)
         assert self.head.bias is not None
         with torch.no_grad():
-            self.head.bias[0] = 0.01
-            self.head.bias[1] = 0.0
+            if self.out_channels == 2:
+                self.head.bias[0] = 0.01
+                self.head.bias[1] = 0.0
+            else:
+                # Sparse fire prior (~1% positive class) for direct single-step segmentation.
+                self.head.bias.fill_(-3.5)
 
-    def step(
+    def forward_logits(
         self,
         static: torch.Tensor,
         fire: torch.Tensor,
         fuel: torch.Tensor,
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Tensor:
         x = torch.cat([static, fire, fuel], dim=1)
         e1 = self.enc1(x)
         e2 = self.enc2(self.pool1(e1))
@@ -217,8 +223,25 @@ class WildfireUNet(_RolloutMixin, nn.Module):
 
         d1 = F.interpolate(d2, size=e1.shape[-2:], mode="bilinear", align_corners=False)
         d1 = self.dec1(torch.cat([d1, e1], dim=1))
+        return self.head(d1)
 
-        out = self.head(d1)
+    def predict_fire_prob(
+        self,
+        static: torch.Tensor,
+        fire: torch.Tensor,
+        fuel: torch.Tensor,
+    ) -> torch.Tensor:
+        """Single-step fire probability prediction in (0, 1) for NDWS next-day forecasting."""
+        logits = self.forward_logits(static, fire, fuel)
+        return torch.sigmoid(logits[:, 0:1])
+
+    def step(
+        self,
+        static: torch.Tensor,
+        fire: torch.Tensor,
+        fuel: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        out = self.forward_logits(static, fire, fuel)
         f_next = (fire + out[:, 0:1]).clamp(0.0, 1.0)
         u_next = fuel + out[:, 1:2]
         return f_next, u_next

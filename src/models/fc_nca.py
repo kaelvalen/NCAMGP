@@ -31,6 +31,7 @@ class FuelConservingNCA(nn.Module):
 
     def __init__(
         self,
+        static_channels: int = 4,
         hidden_channels: int = 6,
         hidden_dims: Sequence[int] = (128, 64),
         use_physics_constraint: bool = True,
@@ -38,13 +39,14 @@ class FuelConservingNCA(nn.Module):
         hidden_alpha: float = 0.30,
     ) -> None:
         super().__init__()
+        self.static_channels = int(static_channels)
         self.hidden_channels = int(hidden_channels)
         self.hidden_dims = tuple(int(d) for d in hidden_dims)
         self.use_physics_constraint = bool(use_physics_constraint)
         self.fire_eps = float(fire_eps)
         self.hidden_alpha = float(hidden_alpha)
 
-        self.state_channels = self.STATIC_CHANNELS + self.DYNAMIC_CHANNELS + self.hidden_channels
+        self.state_channels = self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
         self.perception_channels = self.state_channels * 4
         self.out_channels = 2 + self.hidden_channels
 

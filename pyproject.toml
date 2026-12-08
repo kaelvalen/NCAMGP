@@ -16,6 +16,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "websockets",
+    "zarr>=3.4.2",
 ]
 
 [tool.uv.sources]
