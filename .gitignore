@@ -5,7 +5,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# LaTeX çıktıları
+# LaTeX çıktıları ve derlenmiş PDF'ler
 *.aux
 *.bbl
 *.blg
@@ -14,14 +14,24 @@ __pycache__/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
-
-# yeniden üretilebilir: targets/creature_space.py bankayı yeniden kurar
-runs/ancestor_bank_*.npz
-# geçici test çıktıları
-runs/_ui/
-runs/_gl/
-
-# ölçüm aracı çalışma dizini
-.measure/
 *.bcf
 *.run.xml
+paper/artl.pdf
+paper/main.pdf
+paper/cover_letter.pdf
+
+# Ham koşu çıktıları (yerelde saklanır; küçük model/config/summary dosyaları izlenir)
+runs/**
+!runs/
+!runs/*/
+!runs/*/model.pt
+!runs/*/config.yaml
+!runs/*/summary.yaml
+!runs/*/SOURCE.txt
+!runs/*/SELECTED.txt
+
+# geçici test ve ölçüm çıktıları
+runs/_ui/
+runs/_gl/
+.measure/
+
