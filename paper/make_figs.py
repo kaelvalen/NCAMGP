@@ -47,8 +47,13 @@ fig.tight_layout(pad=0.2,w_pad=0.3,h_pad=0.3); fig.savefig(OUT+'snapshots.pdf');
 df=pd.read_csv(ROOT+'analysis/price_life2l.csv')
 fig,ax=plt.subplots(figsize=(COL,1.55))
 for col,color,lab in [('sel_u','#1f5fbf','selection between individuals'),('tr_u','#d1561f','transmission (within bodies)')]:
-    for k,(s,d) in enumerate(df.groupby('seed')):
-        ax.plot(d.t/1000,d[col].cumsum(),color=color,lw=0.9,alpha=.85,label=lab if k==0 else None)
+    curves=[]
+    for s,d in df.groupby('seed'):
+        cs=d.set_index('t')[col].cumsum()
+        curves.append(cs)
+        ax.plot(cs.index/1000,cs.values,color=color,lw=0.55,alpha=.35)
+    mean_cs=pd.concat(curves,axis=1).mean(axis=1)
+    ax.plot(mean_cs.index/1000,mean_cs.values,color=color,lw=1.4,label=lab)
 ax.axvline(50,color='0.4',ls='--',lw=0.6); ax.set_xlabel(r'step ($\times10^3$)'); ax.set_ylabel(r'cumulative $\Delta\bar g\cdot u$')
 ax.set_xlim(0,100); ax.legend(frameon=False,loc='lower right')
 fig.tight_layout(pad=0.3); fig.savefig(OUT+'price.pdf'); plt.close(fig)
