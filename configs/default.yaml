@@ -1,0 +1,74 @@
+seed: 42
+seeds: [42, 43, 44]
+output_dir: outputs
+
+simulator:
+  train_grid_size: 64
+  episode_steps: 40
+  base_spread_rate: 1.25
+  wind_coeff: 0.90
+  slope_coeff: 1.40
+  moisture_coeff: 1.40
+  burn_rate: 0.60
+  fire_decay: 0.32
+  heat_retention: 0.25
+  ignition_threshold: 0.015
+  spotting_rate: 0.025
+  spotting_min_dist: 5
+  spotting_max_dist: 10
+  spotting_fire_threshold: 0.35
+
+data:
+  n_train: 256
+  n_val: 40
+  n_test: 48
+  train_seed_offset: 1000
+  val_seed_offset: 5000
+  test_seed_offset: 9000
+
+models:
+  fc_nca:
+    hidden_channels: 6
+    hidden_dims: [128, 64]
+    fire_eps: 1.0e-4
+    hidden_alpha: 0.30
+  unet:
+    base_channels: 24
+    num_groups: 8
+
+training:
+  epochs: 90
+  batch_size: 16
+  lr: 3.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  amp_dtype: bfloat16
+  rollout_schedule:
+    - [0, 4]
+    - [20, 8]
+    - [45, 16]
+  loss_weights:
+    focal_bce: 1.0
+    dice: 1.0
+    fuel_mse: 2.0
+    focal_gamma: 2.0
+    pos_weight: 3.0
+  num_workers: 0
+
+evaluation:
+  horizons: [1, 4, 8, 16, 24, 32]
+  fire_threshold: 0.15
+  depleted_fuel_threshold: 0.05
+  violation_eps: 1.0e-3
+  case_studies:
+    zero_shot_sizes: [64, 128, 256]
+    zero_shot_episodes: 16
+    zero_shot_steps: 32
+    firebreak_episodes: 16
+    firebreak_grid_size: 64
+    firebreak_steps: 36
+    firebreak_step: 8
+    firebreak_widths: [1, 2, 3]
+    spotting_episodes: 20
+    spotting_grid_size: 64
+    spotting_steps: 32

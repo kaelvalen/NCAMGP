@@ -1,1 +1,0 @@
-model.pt = life2ft_s0/snapshots/model_01000.pt (Ç7 ata seçimi itirazı: dünya sınamasında kapsama %78)

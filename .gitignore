@@ -1,37 +1,18 @@
-# ortam ve önbellek
+# Environment and caches
 .venv/
 __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 
-# LaTeX çıktıları ve derlenmiş PDF'ler
-*.aux
-*.bbl
-*.blg
-*.log
-*.out
-*.synctex.gz
-*.fdb_latexmk
-*.fls
-*.bcf
-*.run.xml
-paper/artl.pdf
-paper/main.pdf
-paper/cover_letter.pdf
-
-# Ham koşu çıktıları (yerelde saklanır; küçük model/config/summary dosyaları izlenir)
-runs/**
-!runs/
-!runs/*/
-!runs/*/model.pt
-!runs/*/config.yaml
-!runs/*/summary.yaml
-!runs/*/SOURCE.txt
-!runs/*/SELECTED.txt
-
-# geçici test ve ölçüm çıktıları
-runs/_ui/
-runs/_gl/
+# Local artifacts and outputs
+runs/
+outputs/
+checkpoints/
+data_cache/
+paper/
+resume.txt
 .measure/
-
+.claude/
+.superpowers/
