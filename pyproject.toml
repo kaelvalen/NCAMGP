@@ -1,19 +1,22 @@
 [project]
-name = "nca-morphogenesis"
+name = "fc-nca-wildfire"
 version = "0.1.0"
-description = "Planarya benzeri organizma büyüten, onaran ve parçadan yenilenen Neural Cellular Automata"
+description = "Fuel-Conserving Neural Cellular Automata for Spatiotemporal Wildfire Spread Prediction"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "torch>=2.7",
     "numpy",
-    "pillow",
+    "scipy",
     "pyyaml",
-    "scikit-image",
     "scikit-learn",
     "matplotlib",
-    "imageio",
+    "pillow",
     "tqdm",
     "pandas>=3.0.6",
+    "fastapi",
+    "uvicorn[standard]",
+    "websockets",
+    "zarr>=3.4.2",
 ]
 
 [tool.uv.sources]
@@ -25,10 +28,13 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.setuptools.packages.find]
-include = ["nca*"]
+include = ["src*"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "pytest",
+    "httpx",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

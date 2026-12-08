@@ -1,0 +1,54 @@
+seed: 42
+seeds: [42, 43, 44]
+data_dir: data_cache/ndws
+output_dir: outputs/ndws
+
+ndws:
+  repo_id: TheRootOf3/next-day-wildfire-spread
+  grid_size: 64
+  static_channels: 11
+  internal_steps: 8
+  # Official Huot et al. / empirical train-split clipping bounds
+  clip_bounds:
+    elevation: [0.0, 3536.0]
+    vs: [0.0, 10.024]
+    th: [0.0, 360.0]
+    sph: [0.0, 0.02]
+    erc: [0.0, 106.248]
+    pdsi: [-6.129, 7.876]
+    tmmn: [253.15, 298.948]
+    tmmx: [253.15, 315.092]
+    pr: [0.0, 44.53]
+    population: [0.0, 3000.0]
+    NDVI: [0.0, 9000.0]
+
+models:
+  fc_nca:
+    static_channels: 11
+    hidden_channels: 6
+    hidden_dims: [128, 64]
+    fire_eps: 1.0e-4
+    hidden_alpha: 0.30
+  unet:
+    in_channels: 13
+    base_channels: 24
+    num_groups: 8
+    out_channels: 1
+
+training:
+  epochs: 18
+  batch_size: 64
+  lr: 2.5e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  amp_dtype: bfloat16
+  loss_weights:
+    focal_bce: 1.0
+    dice: 1.0
+    focal_gamma: 2.0
+    pos_weight: 6.0
+  num_workers: 2
+
+evaluation:
+  violation_eps: 1.0e-3
+  threshold_grid: [0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.22, 0.26, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]

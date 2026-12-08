@@ -1,175 +1,142 @@
-# NCA Morfogenez
+# Fuel-Conserving Neural Cellular Automata (FC-NCA) for Wildfire Spread Prediction
 
-Tek bir öğrenilmiş yerel kural (Neural Cellular Automata, Mordvintsev vd. 2020) ile tek hücreden
-planarya benzeri bir organizma büyütme, hasar onarımı ve kesilen parçalardan tam organizma
-yenilenmesi. Özgün kısım: parça boyutu–yenilenme eğrisi, kesme eğitimi olmadan bölünme ve
-gizli kanallardaki baş–kuyruk bilgisine müdahaleyle iki başlı organizma.
+This repository compares a local, fuel-conserving Neural Cellular Automaton (FC-NCA) against a parameter-matched unconstrained NCA ablation, a GroupNorm 2D U-Net, a validation-calibrated rule-based CA, and a persistence baseline on deterministic 2D wildfire spread.
 
-## Kurulum
+## Core Question
+
+Can a compact (`15,048` params), locally operating, fuel-conserving NCA predict spatiotemporal wildfire spread with fewer parameters, stronger physical consistency, and better zero-shot spatial generalization than a GroupNorm 2D U-Net (`266,690` params) and an unconstrained NCA (`15,048` params)?
+
+## Repository Layout
+
+```text
+configs/default.yaml             # Simulator, model, multi-seed training, and case-study config
+configs/ndws.yaml                # Next Day Wildfire Spread (NDWS) satellite case-study config
+src/
+  sim/wildfire.py                # Deterministic Rothermel-inspired 2D simulator, firebreak & spotting hooks
+  data/dataset.py                # Modular episode dataset interface (synthetic + plug-in real dataset hook)
+  data/ndws.py                   # NDWS Zarr adapter (11 static channels + NDVI fuel + cloud/-1 masking)
+  models/fc_nca.py               # FC-NCA and parameter-matched Unconstrained NCA ablation
+  models/baselines.py            # Persistence, Rule-Based CA, and GroupNorm 2D U-Net
+  metrics.py                     # IoU, F1, PR-AUC, re-burn, thresholded (1e-3) violations + magnitudes, drift, latency
+  train.py                       # Multi-step BPTT training (bf16 AMP) + validation calibration for Rule-Based CA
+  eval.py                        # Multi-seed (mean ± std) evaluation, CSV/JSON summaries, and figures
+  experiments/case_studies.py    # Zero-shot scaling (64->128->256), firebreak width sweep (1-3), spotting failure
+  experiments/ndws_benchmark.py  # 3-seed NDWS satellite benchmark, subset breakdown, and visual failure analysis
+  demo/
+    server.py                    # FastAPI + WebSocket backend for Synthetic Mode and lazy-loaded NDWS Satellite Mode
+    static/index.html            # Tabbed HTML5 Canvas UI (synthetic sim + real NDWS chips, live firebreaks & K=1..8)
+tests/                           # Unit tests for physics invariants, scaling, VRAM budget, NDWS, pipeline, demo
+```
+
+## Architecture Summary
+
+- **State tensor (12 channels):** 4 read-only static environment channels `(elevation z, wind wx, wind wy, moisture h)`, 2 dynamic channels `(fire intensity f_t, remaining fuel u_t)`, and 6 hidden channels `c_t`.
+- **Perception:** Fixed 3x3 depthwise filters per channel (Identity, Sobel_x, Sobel_y, Laplacian; 48 features total) with replicate padding on static/fuel fields and zero padding on fire/hidden channels.
+- **Update rule:** `48 -> 128 -> 64 -> 8` 1x1 convolutions with SiLU (`15,048` trainable parameters, identical across FC-NCA and Unconstrained NCA). Hidden state uses a contractive bounded update `c_{t+1} = 0.7 c_t + 0.3 tanh(dc)` to prevent horizon drift.
+- **Physics constraint layer (`use_physics_constraint=True`):**
+  1. Neighborhood mask `m_t = (max_pool_3x3(f_t) > 1e-4)` prevents spontaneous ignition away from active fire.
+  2. Fuel consumption `du_t = m_t * sigmoid(y_burn) * u_t`, `u_{t+1} = u_t - du_t` guarantees `0 <= u_{t+1} <= u_t`.
+  3. Fire update `f_{t+1} = clamp((1 - sigmoid(y_decay)) * f_t + du_t, 0, 1)`.
+
+## Setup
+
+Requires Python 3.12 or 3.13, `uv`, and a CUDA GPU (tested on an 8 GB VRAM RTX 5060 Laptop GPU; peak VRAM stays under 2.1 GB).
 
 ```bash
-uv sync                       # Python 3.13 + CUDA 12.8 PyTorch
-uv run pytest -q tests        # çekirdek testler + JS/Python parite testi (node gerekir)
+uv sync --dev
+uv run pytest -v
 ```
 
-NixOS notu: `nca/__init__.py`, `libcuda`'yı `/run/opengl-driver/lib`'den önceden yükler; başka
-bir dağıtımda bu adım sessizce atlanır.
+## Commands
 
-## Akış
+Train FC-NCA, Unconstrained NCA, and 2D U-Net across seeds `42, 43, 44` and calibrate `RuleBasedCA` on the validation split:
 
 ```bash
-uv run python targets/make_target.py            # hedef organizma (40x40 RGBA + bölge/eksen meta)
-bash experiments/train_all.sh core              # 4 rejim x 3 tohum (model başına ~15 dk, RTX 5060)
-bash experiments/train_all.sh ablations         # ablasyonlar (ABL_SEEDS="0 1 2" ile 3 tohum)
-uv run python -m nca.train_noise configs/noise.yaml   # Genişletme 2 (esnek)
-bash experiments/run_experiments.sh             # D1-D6, şekiller, demo dışa aktarımı
+uv run python -m src.train --config configs/default.yaml --models fc_nca unc_nca unet rule_ca --seeds 42 43 44
 ```
 
-Tek bir koşu: `uv run python -m nca.train configs/r3.yaml --seed 1 --set iterations=4000`.
-Her koşu `runs/<ad>_s<tohum>/` altına `config.yaml`, `log.csv`, `model.pt`, `growth.gif`,
-`summary.yaml` ve anlık görüntüler yazar; config dosyasıyla birebir tekrarlanabilir.
-
-## Demo
+Evaluate all five models across seeds on the held-out `64x64` test split (saves `outputs/eval_summary.{csv,json}`, `outputs/eval_horizons.csv`, and plots under `outputs/figures/`):
 
 ```bash
-uv run python export/export_weights.py   # demo/models.js üretir (R0-R3, tohum 0)
-xdg-open demo/index.html                 # sunucu gerekmez
+uv run python -m src.eval --config configs/default.yaml
 ```
 
-Araçlar: **Sil** (fırça), **Kes** (çizgi çiz; parçalar otomatik ayrılır), **Müdahale** (gizli kanal
-boyama; "Baş sinyali" prob kanallarını baş değerlerine ayarlar), **Tohum**. Model seçimi durumu
-korur; **Kaydet / Geri yükle** ile aynı kesme farklı modellerde denenir.
-
-## Yapı
-
-```
-configs/       base.yaml, r0-r3.yaml, ablations/, noise.yaml, smoke.yaml
-targets/       make_target.py, planaria.png/.npz
-nca/           model.py, train.py, damage.py, metrics.py, evaluate.py, train_noise.py, utils.py
-experiments/   d1-d6 betikleri, train_all.sh, run_experiments.sh, results/
-analysis/      plots.py -> figures/, summary.md
-export/        export_weights.py
-demo/          index.html, nca.js (çalışma zamanı), app.js (arayüz), models.js
-paper/         main.tex (IEEEtran), refs.bib
-tests/         test_core.py, test_js_parity.py
-```
-
-## Deneyler
-
-| Betik | Soru | Çıktı |
-|---|---|---|
-| `d1_reproduce.py` | Büyüme / dairesel onarım / 1000 adım kararlılığı | `results/d1.csv`, büyüme dizileri |
-| `d2_fragment_curve.py --mode inplace` | Parça boyutu yenilenmeyi nasıl etkiler? | `results/d2_inplace.csv` (ana şekil) |
-| `d2_fragment_curve.py --mode split` | Ayrılan iki parçanın ikisi de birey olur mu? | `results/d2_split.csv` |
-| `d3_cut_direction.py` | Baş/kuyruk/orta parça farkı | `results/d3.csv` |
-| `d4_probe.py` | Gizli kanallar eksen konumunu kodluyor mu? | `runs/*/probe.json`, `results/d4.csv` |
-| `d5_intervention.py` | Müdahaleyle iki baş; yeniden kesmede kalıcılık | `results/d5.csv` |
-| `d6_noise.py` | Gürültüden kaç birey çıkar? | `results/d6.csv` |
-
-Metrik tanımları `nca/metrics.py` içindedir. Onarım başarısı: hasardan 200 adım sonra IoU ≥ 0,9
-olan örneklerin oranı; onarım süresi IoU'nun 0,9'un üstünde kalıcı olarak kalmaya başladığı adım
-(planın "ilk kez geçtiği adım" tanımı geçici dokunuşları da başarı saydığı için sıkılaştırıldı).
-Değerlendirmede dairesel hasarın merkezi rastgele bir canlı hücredir, yarıçap 0,1–0,25
-(normalize; eğitimde Mordvintsev'deki gibi 0,1–0,4 ve düzgün dağılımlı merkez). Bölünme modunda parçalar başka konuma taşındığı için
-ağırlık merkezine hizalanmış IoU kullanılır.
-
-## Evrimsel ekosistem (yeni ana katkı)
-
-Tasarım ve sonuçlar: `docs/evrim_tasarim.md`. Yeni yön (planaryasız, canlıları ağ ve evrim yaratır):
-`docs/yasayan-ekosistem/tasarim.md`. Hedefli NCA (aşağıdaki çekirdek katman) taban
-çizgisi olarak kalır.
+Run the three multi-seed case-study experiments (zero-shot `64 -> 128 -> 256` scaling, mid-rollout firebreak width sweep `1, 2, 3`, and long-range spotting failure mode):
 
 ```bash
-uv run python targets/creature_space.py                    # ata canlı uzayı galerisi
-uv run python -m nca.train_ancestor configs/ancestor.yaml   # ata fiziği (~25 dk / 10k iterasyon)
-uv run python -m nca.train_ancestor configs/ancestor.yaml --set init_from=runs/ancestor_stage1_s0/model.pt iterations=20000 lr=1.0e-3 lr_drop_iter=12000 damage.start_iter=0
-uv run python experiments/e1_diversity.py --runs ancestor_s0          # E1/E4
-(cd experiments && uv run python e3_evolution.py --run ancestor_s0)   # E3 (~2 saat)
-(cd analysis && uv run python plots_evo.py)                           # şekiller + summary_evo.md
-uv run python export/export_evo.py runs/ancestor_s0                   # demo/evo_models.js
-xdg-open demo/evo.html                                                # ekosistem demosu
+uv run python -m src.experiments.case_studies --config configs/default.yaml
 ```
 
-- `nca/evo.py` — genom koşullu kural, yara potansiyeli V, kalıtım, mutasyon
-- `nca/world.py` — kaynak/enerji, alanla orantılı yırtıcı kesmeleri, kimlik etiketleri (bireyler
-  kaynaşmaz), aynı bireyle sınırlı genom homojenleşmesi, soy ağacı
-- `nca/train_ancestor.py`, `targets/creature_space.py` — ata eğitimi ve ata canlı uzayı
-- `nca/train_evo.py` — ilk, hedefsiz yaklaşım (karşılaştırma; çeşitliliği renge yazdı)
-- `demo/evo.html`, `evo.js`, `evo_gpu.js`, `evo_app.js` — tarayıcı ekosistemi. Kural WebGL2 ile GPU'da çalışır
-  (`#cpu` adresiyle veya GPU yoksa JS'te), kalan fizik JS'te (adım fiziği Python ile parite testli;
-  kesme demoda yumuşatıldı: kenar söner, parçalar adım adım ayrılır, kesilen doku altındaki kaynak
-  serbest kalır. Bunlar `nca/world.py`de yok, yani E3/E5 sonuçları demonun kesmesiyle üretilmedi)
-
-Özet: E1 ve E4 tuttu (görülmemiş genomların %100'ü yaşayabilir, hedefine IoU 0,967; kesilen
-canlıların %100'ü yenilenir, yara mutasyonu genomu kaydırır). E3 (evrimsel iyileşme) tutmadı:
-torunlar atalarıyla rekabette 0,50 ± 0,24 (n = 12). Tek-soy uygunluk testi (E5) kalıtsal fark
-buldu (H² = 0,72) ve popülasyon uygunluğu 30k adımda %30–40 artıyor. μ taramasında μ = 1,0
-uyumu hızlandırıyor (15k adımda 29,2'ye karşı mutasyonsuz 24,2). Mutasyonla doğan bir genom en iyi
-kurucuyu %20 aşıyor (31,3 ± 2,2'ye karşı 26,0 ± 1,9) ama anlamlı değil (p ≈ 0,08). Yani en iyi
-kurucunun ötesine geçen bir yenilik henüz kanıtlanmadı. Ayrıntılar: `docs/evrim_tasarim.md`.
+Launch the interactive web demo at `http://127.0.0.1:8000` (includes both the **Synthetic Simulator** tab and the lazy-loaded **NDWS Satellite** tab with presets `#915`, `#346`, `#1387`, `#1434`, chip selector `0..1688`, `K=1..8` playback, and live counterfactual firebreak painting):
 
 ```bash
-(cd experiments && bash mu_sweep.sh)                                       # μ taraması (~5 saat)
-(cd experiments && uv run python e5_fitness.py verify --reps 6)            # aday taraması
-(cd experiments && uv run python e5_fitness.py confirm --reps 24 --top 5)  # kesin test
+uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000
 ```
 
-## Yaşayan ekosistem demosu
+Run the 3-seed real-world satellite case study on Next Day Wildfire Spread (`TheRootOf3/next-day-wildfire-spread`, auto-downloaded to `data_cache/ndws/`):
 
 ```bash
-uv run python experiments/y_run.py --cond mu1 --seed 0 --name life2d --save_state 3000 100000  # demo durumları
-uv run python experiments/y_run.py --cond mu0 --seed 0 --name life2d --save_state 100000
-uv run python export/export_life.py   # demo/life_models.js, demo/life_states.js
-xdg-open demo/life.html               # sunucu gerekmez; #cpu kuralı işlemcide, #selftest GPU/CPU farkını yazar
+uv run python -m src.experiments.ndws_benchmark --config configs/ndws.yaml --seeds 42 43 44
 ```
 
-- `demo/life.js` — `nca/life.py` + `nca/life_world.py` fiziğinin JS kopyası (sarmal dünya, kütle korunumlu
-  taşınım, kimlik bariyeri, yeme, yara potansiyeli, mutasyon, soy izleme). Python ile adım, korunum (2000 adım)
-  ve izleme paritesi: `tests/test_life_js_parity.py`. Bilinçli farklar: otomatik dış kesme yok, kullanıcı
-  kesme/silmesinde besin aynı hücrede toprağa döner, mutasyon gürültüsü önceden üretilmiş gaussian tablosundan.
-- `demo/life_gpu.js` — kural WebGL2'de (GPU ile CPU farkı ~2e-6); GPU yoksa ya da bağlam kaybolursa JS'te.
-- `demo/life_app.js` — başlangıç seçimi (ata, evrimleşmiş, mutasyonsuz), görünümler (renk, soy, enerji, besin),
-  araçlar (izle, kes, sil, tohum), canlı grafik ve izlenen canlının paneli.
+## Benchmark Summary (3 Seeds: 42, 43, 44; RTX 5060 Laptop)
 
-## Sonuçlar (çekirdek katman)
+Physical violation rates use tolerance `eps = 1e-3` (`u_t < -1e-3` and `u_{t+1} - u_t > 1e-3`) to exclude sub-`1e-3` floating-point jitter; `mag` reports mean violation magnitude over violating entries.
 
-Güncel tablolar ve şekiller: `analysis/summary.md`, `analysis/figures/`. Tohum 3, model başına
-100 örnek. Özet:
+### Held-Out 64x64 Test Set (48 Episodes, 32 Steps)
 
-- Çekirdek: tüm rejimlerde büyüme IoU ≥ 0,99, 1000 adımda bozulma yok; R1–R3 dairesel onarım %100.
-- D2 (yerinde): R0 parça küçüldükçe hızla çöküyor; R1 kısmen genelleşiyor (%50 parçada 0,86,
-  %10'da 0,31 — H1); R2/R3 %20'ye kadar ≥ 0,96, %10'da keskin alt sınır (H2).
-- D2 (bölünme): kesme eğitimi almamış R1'de %30–50 kesmelerde iki parça da 0,92–0,95
-  oranında tam bireye dönüşüyor — bölünme dairesel onarım eğitiminden kendiliğinden çıkıyor.
-- D4: eksen konumu gizli kanallardan doğrusal olarak R² ≈ 0,76–0,79 ile okunuyor (H3'ün 0,8
-  eşiğinin hemen altı); 2. derece prob R² ≈ 0,97–0,99 — bilgi var ama doğrusal değil.
-- D5: Janus (iki uçta baş) hiçbir koşulda çıkmadı; yüksek güçlü müdahaleler yaradan bağlı
-  ikinci bir birey ("ikiz", %27–74) üretiyor. Baş dokusu içermeyen parça yeniden kesildiğinde
-  bu morfoloji çoğu koşulda korunmuyor (%0–8); tek istisna R1'de tüm gizli kanallara 30 adımlık
-  müdahale (%29). Janus olmadığı için H4 tutmuyor; kalıcılıkta zayıf, koşula bağlı bir iz var.
-- D6 (esnek): tutmadı. Sıfırdan eğitim ölüm minimumuna düştü; R3'ten ince ayar ise birey yerine
-  yarı saydam bulanık lekeler üretti (iyi birey 0). Karşılaştırma: gürültüyle hiç eğitilmemiş R3,
-  seyrek gürültüde her hücreyi tohum gibi büyütüyor (ortalama 3,9 bileşen, birey IoU 0,53) ama
-  bireyler çarpışıyor. Makalede gelecek çalışma (OpenAI-ES veya çarpışma cezası).
+| Model | Params | IoU | F1 | PR-AUC | Neg Fuel (% / mag) | Fuel Inc (% / mag) | Final Fuel Drift (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Persistence | 0 | 0.0113 ± 0.0000 | 0.0223 ± 0.0000 | 0.0695 ± 0.0000 | 0.00 / 0.0000 | 0.00 / 0.0000 | 42.36 |
+| Rule-Based CA (val-cal) | 0 | 0.7006 ± 0.0000 | 0.8239 ± 0.0000 | 0.8557 ± 0.0000 | 0.00 / 0.0000 | 0.00 / 0.0000 | 1.90 |
+| 2D U-Net (GroupNorm) | 266,690 | 0.7631 ± 0.0106 | 0.8656 ± 0.0068 | 0.9183 ± 0.0147 | 9.44 / 0.0295 | 21.26 / 0.0024 | 1.95 |
+| Unconstrained NCA | 15,048 | 0.8405 ± 0.0087 | 0.9133 ± 0.0051 | 0.9605 ± 0.0055 | 5.39 / 0.0266 | 28.05 / 0.0035 | 1.94 |
+| **FC-NCA (Ours)** | **15,048** | **0.8405 ± 0.0095** | **0.9133 ± 0.0056** | **0.9651 ± 0.0050** | **0.00 / 0.0000** | **0.00 / 0.0000** | **1.07** |
 
-## Plandan bilinçli sapmalar ve notlar
+### Case Study 1: Zero-Shot Spatial Generalization (Trained on 64x64, Tested on 256x256, 32 Steps)
 
-- Analiz notebook yerine `analysis/plots.py` betiği; aynı şekilleri tekrarlanabilir üretir.
-- Pool kapalı ablasyonunda her iterasyon tohumdan başladığı için hasar uygulanamaz; bu
-  ablasyon "onarım pool olmadan güvenilmez" bulgusunu test eder.
-- D5'te "baş değeri" D4 probunun baş bölgesinde ölçtüğü ortalama gizli kanal değerleridir;
-  açgözlü seçimde ilk k kanal kullanılır. Kesme orta gövde parçasıdır (canlı kütlenin dikey
-  %30–70 aralığı), Durant vd. (2017) gövde parçasına karşılık gelir.
-- D6'da birey sayısı sapma cezası türevlenebilir değildir; eksik bireyler için boş yere konan
-  "sanal" hedef pencereler türevlenebilir vekil olarak kullanılır. Sıfırdan eğitim (v1,
-  `runs/noise_v1_failed_s0`) her şeyi öldüren gradyansız yerel minimuma düştü; v2 R3
-  ağırlıklarından ince ayar yapar ve ölen havuz örneklerini yeniler. OpenAI-ES yedeği uygulanmadı.
-- D2 bölünme modunda parçalar toplam 44 piksel ayrılır: daha az ayırmada (24 px) enine kesilen
-  parçalar yeniden büyürken çarpışıp birleşiyor ve bölünme başarısı yapay olarak düşük ölçülüyordu.
-- D5 sonuç sınıflarına "ikiz" eklendi (iki baş + kuyruk: yaradan ikinci tam birey). Sobel
-  algılamalı kural yöne duyarlıdır; "başın altında gövde" sabit yönünü öğrenir, bu yüzden ters
-  dönmüş bir baş (Janus) yerine yaradan aynı yönlü yeni bir birey başlatır. Kalıcılık testinde
-  yeniden kesilen parça baş dokusu içermeyen gövde bölgesinden alınır; aksi halde parçada zaten
-  bulunan ikinci baş sahte bir "kalıcılık" üretir.
-- Yalnız Laplace (izotropik) ablasyonu sabit yönlü hedefi öğrenemez (IoU ≈ 0,42); izotropik
-  NCA döndürmeye duyarsız bir kayıp gerektirir (Mordvintsev vd. 2022) — kapsam dışı.
+| Model | 64x64 IoU | 128x128 IoU | 256x256 IoU | 256x256 PR-AUC | 256x256 Fuel Drift (%) | 256x256 Latency (ms/step) |
+|---|---:|---:|---:|---:|---:|---:|
+| Rule-Based CA (val-cal) | 0.7045 | 0.7035 | 0.6508 | 0.7905 | 0.37 | 0.731 |
+| 2D U-Net (GroupNorm) | 0.7468 ± 0.0297 | 0.7273 ± 0.0740 | 0.6367 ± 0.1551 | 0.7912 ± 0.1610 | 2.26 | 2.148 |
+| Unconstrained NCA | 0.8389 ± 0.0095 | 0.8494 ± 0.0148 | 0.8092 ± 0.0266 | 0.9242 ± 0.0281 | 2.98 | 1.051 |
+| **FC-NCA (Ours)** | **0.8482 ± 0.0076** | **0.8506 ± 0.0012** | **0.8360 ± 0.0071** | **0.9683 ± 0.0045** | **0.12** | **1.034** |
+
+### Case Study 2: Mid-Rollout Firebreak Width Sweep (Inserted at t=8)
+
+| Width | Model | Containment (%) | Bleed-Through Cells | Post-Firebreak IoU |
+|---:|---|---:|---:|---:|
+| 1 | **FC-NCA (Ours)** | **77.1 ± 3.6** | **62.3 ± 14.1** | **0.7801 ± 0.0077** |
+| 1 | Unconstrained NCA | 4.2 ± 3.6 | 406.2 ± 23.2 | 0.6196 ± 0.0139 |
+| 1 | 2D U-Net (GroupNorm) | 0.0 ± 0.0 | 408.2 ± 29.7 | 0.5615 ± 0.0274 |
+| 2 | **FC-NCA (Ours)** | **100.0 ± 0.0** | **0.0 ± 0.0** | **0.8191 ± 0.0112** |
+| 2 | Unconstrained NCA | 58.3 ± 25.3 | 88.7 ± 44.9 | 0.7780 ± 0.0368 |
+| 2 | 2D U-Net (GroupNorm) | 75.0 ± 12.5 | 61.7 ± 14.8 | 0.7136 ± 0.0420 |
+| 3 | **FC-NCA (Ours)** | **100.0 ± 0.0** | **0.0 ± 0.0** | **0.8191 ± 0.0113** |
+| 3 | Unconstrained NCA | 70.8 ± 19.1 | 30.1 ± 10.8 | 0.8082 ± 0.0186 |
+| 3 | 2D U-Net (GroupNorm) | 89.6 ± 13.0 | 9.8 ± 16.8 | 0.7338 ± 0.0526 |
+
+At width 1, FC-NCA's three uncontained cases stem from a faint sub-threshold leading halo (`1e-4 < f < 1e-2`) crossing the line position before `t=8`, whereas Unconstrained NCA and 2D U-Net bleed directly across the barrier across widths 1 to 3.
+
+### Case Study 3: Failure Mode (Long-Range Spotting, 5 to 10 Cell Downwind Jumps)
+
+Enabling non-local ember spotting drops FC-NCA IoU from `0.8438 ± 0.0038` to `0.4691 ± 0.0012` (`99.7 ± 0.2%` ember spot-fire miss rate), closely matching Unconstrained NCA (`0.8476 -> 0.4786`, `99.6%` miss) and 2D U-Net (`0.7745 -> 0.4552`, `98.8%` miss). Handling long-range spotting requires an explicit non-local transport or stochastic spotting layer.
+
+## Real-World Satellite Case Study: Next Day Wildfire Spread (NDWS)
+
+Evaluated on the official 64x64 daily splits (`14,979` train / `1,877` eval / `1,689` test) using all 11 standard NDWS static channels (`elevation, wx, wy, sph, erc, pdsi, tmmn, tmmx, pr, population, prev_valid_mask`), `f_0 = (PrevFireMask == 1)`, and `u_0 = norm(NDVI)` across 3 seeds (`42, 43, 44`). NCAs run `K = 8` internal local steps; 2D U-Net runs a standard single-step forward pass (`N/A` internal fuel rollout). Cloud/nodata pixels (`-1`) are strictly masked out of loss and metrics; thresholds are tuned on `eval`.
+
+| Model | Params | PR-AUC | F1 | IoU | Neg Fuel (% / mag) | Fuel Inc (% / mag) |
+|---|---:|---:|---:|---:|---:|---:|
+| Persistence | 0 | 0.1065 ± 0.0000 | 0.3093 ± 0.0000 | 0.1830 ± 0.0000 | N/A | N/A |
+| 2D U-Net (GroupNorm) | 268,177 | 0.2687 ± 0.0080 | 0.3540 ± 0.0074 | 0.2151 ± 0.0055 | N/A | N/A |
+| Unconstrained NCA (`K=8`) | 18,632 | 0.2349 ± 0.0042 | 0.3353 ± 0.0010 | 0.2015 ± 0.0007 | 96.51 / 1.5142 | 7.63 / 0.1899 |
+| **FC-NCA (`K=8`, Ours)** | **18,632** | **0.2465 ± 0.0011** | **0.3339 ± 0.0023** | **0.2004 ± 0.0017** | **0.00 / 0.0000** | **0.00 / 0.0000** |
+
+### NDWS Diagnostic Subset Breakdown (Test Split, 1,689 Chips; 100% Active `PrevFireMask`)
+
+- **Local spread (`<= 8 km`, 727 chips, 43.0%):** FC-NCA achieves `PR-AUC = 0.3411 ± 0.0012` vs. Unconstrained NCA `0.3242 ± 0.0073`, 2D U-Net `0.3625 ± 0.0099`, and Persistence `0.1701`.
+- **Non-local jumps (`> 8 km`, 760 chips, 45.0%):** PR-AUC drops across all models (`FC-NCA 0.1666`, `Unconstrained NCA 0.1617`, `2D U-Net 0.1933`), where U-Net's wider multi-scale receptive field retains an advantage over a strict 8-step local kernel.
+- **Clear-sky overnight extinction (157 chips, 9.3%):** FC-NCA false-positive pixel rate is `0.084%` vs. 2D U-Net `0.075%`, Persistence `0.096%`, and Unconstrained NCA `0.131%`.
+- **Heavy day-t cloud occlusion (`> 5%` masked, 99 chips, 5.9%):** FC-NCA `PR-AUC = 0.1259` vs. 2D U-Net `0.1619` and Unconstrained NCA `0.1213`, reflecting that day-t cloud gaps hide active fire seeds needed by the local ignition mask.
+
