@@ -3,433 +3,692 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FC-NCA Wildfire Spread Comparison</title>
+  <title>Fuel-Conserving NCA Wildfire Spread</title>
   <style>
     :root {
-      --bg: #121518;
-      --surface: #1a1f24;
-      --border: #2a313a;
-      --text: #e6eaee;
-      --muted: #8f9ba8;
-      --accent: #e06c2b;
-      --ok: #3ea862;
-      --warn: #00d2f0;
-      --badge-bg: #3b2d17;
-      --badge-border: #8a6427;
-      --badge-text: #f3c677;
+      --bg: #151719;
+      --surface: #1c1f23;
+      --surface-2: #24282e;
+      --border: #2f353d;
+      --border-strong: #454d58;
+      --text: #e5e8ec;
+      --muted: #8b949e;
+      --accent: #c85c28;
+      --warn: #00d4ee;
+      --notice-bg: #2a2214;
+      --notice-border: #7a5c24;
+      --notice-text: #e4c17a;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
-    body {
+
+    html, body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 0;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.4;
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.35;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      padding: 12px 20px;
-      border-bottom: 1px solid var(--border);
+
+    .hidden { display: none !important; }
+
+    .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==================== TOP BAR ==================== */
+    .topbar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      padding: 8px 16px;
       background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      min-height: 46px;
     }
-    header h1 {
-      margin: 0;
-      font-size: 16px;
+
+    .brand {
+      font-size: 14px;
       font-weight: 600;
       letter-spacing: -0.01em;
+      white-space: nowrap;
+      margin: 0;
     }
-    .sub {
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .tabs {
-      display: flex;
-      gap: 6px;
-    }
-    .tab-btn {
-      background: #13171b;
-      color: var(--muted);
+
+    .seg {
+      display: inline-flex;
       border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 6px 13px;
-      font-size: 13px;
+      border-radius: 3px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .seg button {
+      border: 0;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
+      white-space: nowrap;
     }
-    .tab-btn.active {
+
+    .seg button:last-child { border-right: 0; }
+    .seg button:hover { color: var(--text); background: var(--surface-2); }
+    .seg button.active {
       background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
+      color: #ffffff;
       font-weight: 600;
     }
-    .hidden { display: none !important; }
-    .controls {
-      padding: 11px 20px;
-      border-bottom: 1px solid var(--border);
+
+    .readout {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 148px;
+      text-align: right;
+    }
+
+    .readout strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* ==================== CONTROL BAR ==================== */
+    .toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 13px;
-      background: #161a1e;
+      gap: 8px 14px;
+      padding: 8px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
     }
-    .group {
-      display: flex;
+
+    .ctrl-group {
+      display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 7px;
-      font-size: 13px;
+      gap: 6px;
     }
-    .group label { color: var(--muted); }
+
+    .ctrl-label {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      flex: 0 0 1px;
+    }
+
     button, select, input[type="number"] {
-      background: var(--surface);
+      font-family: var(--sans);
+      font-size: 12.5px;
       color: var(--text);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 5px 10px;
-      font-size: 13px;
-      cursor: pointer;
+      border-radius: 3px;
+      padding: 4px 9px;
+      height: 28px;
     }
-    button:hover { border-color: #4b5563; }
+
+    button { cursor: pointer; }
+    button:hover { border-color: var(--border-strong); background: var(--surface-2); }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 1px solid var(--accent);
+      outline-offset: 1px;
+    }
+
     button.active {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: #ffffff;
       font-weight: 600;
     }
-    button.preset-btn {
-      font-size: 12px;
-      padding: 5px 9px;
+
+    input[type="number"] {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      width: 68px;
+      padding: 3px 6px;
     }
+
     input[type="range"] {
       accent-color: var(--accent);
-      width: 100px;
+      height: 16px;
+      width: 72px;
+      cursor: pointer;
     }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .check-label input[type="checkbox"] {
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+
     .wind-dial {
-      width: 28px;
-      height: 28px;
-      border: 1px solid var(--border);
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--border-strong);
       border-radius: 50%;
       position: relative;
       display: inline-block;
-      background: #101316;
+      background: var(--surface);
+      flex-shrink: 0;
     }
+
     .wind-arrow {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 10px;
+      width: 8px;
       height: 2px;
       background: var(--accent);
       transform-origin: 0 50%;
     }
-    main {
-      padding: 16px 20px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-      max-width: 1560px;
+
+    .status-strip {
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ==================== WORKSPACE GRID ==================== */
+    .workspace {
+      padding: 14px 16px 10px;
+      max-width: 1760px;
       margin: 0 auto;
     }
+
+    .panel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      overflow: hidden;
+      border-radius: 3px;
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
+
     .panel-head {
-      padding: 8px 11px;
+      padding: 7px 10px;
       border-bottom: 1px solid var(--border);
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
-      align-items: center;
       gap: 6px;
-      font-size: 13px;
     }
-    .panel-title { font-weight: 600; }
-    .panel-meta { color: var(--muted); font-size: 11.5px; }
-    .unperturbed-badge {
-      background: var(--badge-bg);
-      border: 1px solid var(--badge-border);
-      color: var(--badge-text);
+
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .panel-meta {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .notice-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: rgba(42, 34, 20, 0.92);
+      border-bottom: 1px solid var(--notice-border);
+      color: var(--notice-text);
       font-size: 11px;
       font-weight: 600;
       padding: 3px 8px;
       text-align: center;
-      border-bottom: 1px solid var(--badge-border);
     }
+
     .canvas-wrap {
       aspect-ratio: 1 / 1;
       width: 100%;
-      background: #0d1012;
+      background: #0e1012;
       position: relative;
     }
+
     canvas {
       width: 100%;
       height: 100%;
       display: block;
       image-rendering: pixelated;
+      image-rendering: crisp-edges;
       cursor: crosshair;
     }
+
     .panel-stats {
-      padding: 7px 11px;
+      padding: 6px 10px;
       border-top: 1px solid var(--border);
       display: flex;
+      align-items: center;
       justify-content: space-between;
+      gap: 6px;
       font-size: 11.5px;
       color: var(--muted);
-      gap: 6px;
+      flex-wrap: wrap;
     }
-    .stat-val { color: var(--text); font-weight: 600; }
-    .stat-warn { color: var(--warn); font-weight: 600; }
-    .legend {
-      padding: 0 20px 18px;
-      max-width: 1560px;
+
+    .stat {
+      white-space: nowrap;
+    }
+
+    .stat-val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .stat-warn {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    /* ==================== FOOTER LEGEND & KEYS ==================== */
+    .footer-bar {
+      max-width: 1760px;
       margin: 0 auto;
-      font-size: 12px;
-      color: var(--muted);
+      padding: 6px 16px 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
-    }
-    .swatch {
-      display: inline-block;
-      width: 11px;
-      height: 11px;
-      border-radius: 2px;
-      vertical-align: middle;
-      margin-right: 5px;
-    }
-    .status-bar {
-      padding: 6px 20px;
-      font-size: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 18px;
+      font-size: 11.5px;
       color: var(--muted);
-      background: #14181c;
-      border-bottom: 1px solid var(--border);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 1px;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .keys-hint {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    kbd {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 1px 4px;
+      margin-right: 2px;
+    }
+
+    @media (max-width: 1024px) {
+      .topbar { padding: 8px 12px; }
+      .toolbar { padding: 8px 12px; gap: 7px 10px; }
+      .workspace { padding: 12px 12px 8px; }
+      .footer-bar { padding: 6px 12px 12px; }
+      .sep { display: none; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Fuel-Conserving NCA Wildfire Spread</h1>
-      <div class="sub" id="headerSub">Click or drag on any canvas to ignite fires or paint zero-fuel firebreaks live across all models.</div>
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="topbar">
+    <h1 class="brand">FC-NCA Wildfire</h1>
+
+    <div class="seg" role="tablist" aria-label="Benchmark mode">
+      <button id="tabSynthetic" class="active" role="tab" aria-selected="true">Synthetic</button>
+      <button id="tabNdws" role="tab" aria-selected="false">NDWS 1km</button>
+      <button id="tabWsts" role="tab" aria-selected="false">WSTS 375m</button>
     </div>
-    <div class="tabs">
-      <button id="tabSynthetic" class="tab-btn active">Synthetic Simulator</button>
-      <button id="tabNdws" class="tab-btn">NDWS Satellite (Real Data)</button>
-    </div>
-    <div class="sub" id="stepCounterWrap">Step: <strong id="stepVal" style="color:var(--text)">0</strong></div>
+
+    <div class="readout" id="stepCounterWrap">Step <strong id="stepVal">0</strong></div>
   </header>
 
-  <!-- ==================== SYNTHETIC SIMULATOR MODE ==================== -->
-  <div id="viewSynthetic">
-    <section class="controls">
-      <div class="group">
-        <button id="playBtn">Play</button>
-        <button id="stepBtn">Step +1</button>
-        <button id="resetBtn">Reset</button>
-      </div>
+  <!-- ==================== SHARED + MODE CONTROLS ==================== -->
+  <section class="toolbar" aria-label="Simulation controls">
+    <!-- Playback -->
+    <div class="ctrl-group">
+      <button id="playBtn" title="Play or pause (Space)">Play</button>
+      <button id="stepBtn" title="Advance one step (Right Arrow)">Step +1</button>
+      <button id="runMaxBtn" class="hidden" title="Run remaining sub-steps to K=8">Run to K=8</button>
+      <button id="resetBtn" title="Reset state (R)">Reset</button>
+    </div>
 
-      <div class="group">
-        <label>Brush:</label>
-        <button id="toolIgnite" class="active">Ignite Fire</button>
-        <button id="toolFirebreak">Zero-Fuel Firebreak</button>
-        <label for="brushRadius">R</label>
-        <input id="brushRadius" type="range" min="1" max="5" value="2" style="width:65px" />
-      </div>
+    <span class="sep"></span>
 
-      <div class="group">
-        <label for="windAngle">Wind Dir</label>
-        <input id="windAngle" type="range" min="-180" max="180" value="0" />
-        <span class="wind-dial"><span id="windArrow" class="wind-arrow"></span></span>
-        <label for="windSpeed">Speed</label>
-        <input id="windSpeed" type="range" min="0" max="100" value="65" />
-        <span id="windSpeedLabel" class="sub">0.65</span>
+    <!-- Brush -->
+    <div class="ctrl-group">
+      <span class="ctrl-label">Brush</span>
+      <div class="seg" role="group" aria-label="Brush tool">
+        <button id="toolFirebreak" title="Paint zero-fuel firebreak (F)">Firebreak</button>
+        <button id="toolIgnite" class="active" title="Ignite active fire (I)">Ignite</button>
       </div>
+      <span class="ctrl-label">R</span>
+      <input id="brushRadius" type="range" min="1" max="5" value="2" style="width:58px" aria-label="Brush radius" />
+      <span id="brushRadiusVal" class="mono ctrl-label">2</span>
+    </div>
 
-      <div class="group">
-        <label for="gridSize">Grid</label>
-        <select id="gridSize">
-          <option value="64" selected>64x64</option>
-          <option value="128">128x128 (Zero-Shot)</option>
-        </select>
-        <label for="seedInput">Seed</label>
-        <input id="seedInput" type="number" value="42" style="width:72px" />
-        <label style="cursor:pointer">
-          <input id="spottingToggle" type="checkbox" /> Spotting (GT)
-        </label>
+    <span class="sep"></span>
+
+    <!-- Overlay toggle -->
+    <div class="ctrl-group">
+      <label class="check-label" title="Highlight negative fuel violations u < -1e-3 in cyan">
+        <input id="negFuelToggle" type="checkbox" checked />
+        Show negative fuel (u &lt; -1e-3)
+      </label>
+    </div>
+
+    <!-- Synthetic-specific controls -->
+    <div id="ctrlSynthetic" class="ctrl-group">
+      <span class="ctrl-label">Wind</span>
+      <input id="windAngle" type="range" min="-180" max="180" value="0" aria-label="Wind direction" />
+      <span class="wind-dial" title="Wind vector"><span id="windArrow" class="wind-arrow"></span></span>
+      <input id="windSpeed" type="range" min="0" max="100" value="65" style="width:62px" aria-label="Wind speed" />
+      <span id="windSpeedLabel" class="mono ctrl-label">0.65</span>
+      <select id="synGridSize" aria-label="Synthetic grid size">
+        <option value="64" selected>64x64</option>
+        <option value="128">128x128 Zero-Shot</option>
+      </select>
+      <span class="ctrl-label">Seed</span>
+      <input id="seedInput" type="number" value="42" aria-label="Random seed" />
+      <label class="check-label">
+        <input id="spottingToggle" type="checkbox" /> Spotting (GT)
+      </label>
+    </div>
+
+    <!-- NDWS-specific controls -->
+    <div id="ctrlNdws" class="ctrl-group hidden">
+      <button class="ndws-preset" data-chip="915">Local #915</button>
+      <button class="ndws-preset" data-chip="346">Jump #346</button>
+      <button class="ndws-preset" data-chip="1387">Extinction #1387</button>
+      <button class="ndws-preset" data-chip="1434">Cloud #1434</button>
+      <span class="ctrl-label">Chip</span>
+      <input id="ndwsChipInput" type="number" min="0" max="1688" value="915" aria-label="NDWS chip index" />
+      <button id="ndwsLoadBtn">Load</button>
+    </div>
+
+    <!-- WSTS-specific controls -->
+    <div id="ctrlWsts" class="ctrl-group hidden">
+      <div class="seg" role="group" aria-label="WSTS grid size">
+        <button id="wstsGrid64" data-grid="64">64x64</button>
+        <button id="wstsGrid128" class="active" data-grid="128">128x128 Zero-Shot</button>
       </div>
-    </section>
+      <button class="wsts-preset" data-window="71">Scaling #71</button>
+      <button class="wsts-preset" data-window="85">Spread #85</button>
+      <button class="wsts-preset" data-window="19">Extinction #19</button>
+      <span class="ctrl-label">Window</span>
+      <input id="wstsWindowInput" type="number" min="0" max="106" value="71" aria-label="WSTS window index" />
+      <button id="wstsLoadBtn">Load</button>
+    </div>
+  </section>
 
-    <main>
-      <div class="panel">
+  <div id="statusStrip" class="status-strip hidden"></div>
+
+  <!-- ==================== WORKSPACE ==================== -->
+  <main class="workspace">
+    <!-- Synthetic 4-panel grid -->
+    <div id="viewSynthetic" class="panel-grid">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">Ground Truth Simulator</span>
-          <span class="panel-meta">Rothermel local</span>
+          <span class="panel-title">Ground Truth</span>
+          <span class="panel-meta">Rothermel sim</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-gt" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-gt-act">0</span></span>
-          <span>Fuel: <span class="stat-val" id="st-gt-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-gt-neg">0</span></span>
+          <span class="stat">Active <span class="stat-val" id="st-gt-act">0</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-gt-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-gt-neg">0</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">FC-NCA (Ours)</span>
+          <span class="panel-title">FC-NCA</span>
           <span class="panel-meta" id="p-fc_nca">15,048 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-fc_nca" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-fc_nca-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-fc_nca-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-fc_nca-neg">0</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-fc_nca-iou">1.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-fc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-fc_nca-neg">0</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
           <span class="panel-title">Unconstrained NCA</span>
           <span class="panel-meta" id="p-unc_nca">15,048 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-unc_nca" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-unc_nca-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-unc_nca-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-unc_nca-neg">0</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-unc_nca-iou">1.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-unc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-unc_nca-neg">0</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">2D U-Net (GroupNorm)</span>
+          <span class="panel-title">2D U-Net</span>
           <span class="panel-meta" id="p-unet">266,690 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-unet" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-unet-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-unet-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-unet-neg">0</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-unet-iou">1.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-unet-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-unet-neg">0</span></span>
         </div>
-      </div>
-    </main>
-  </div>
+      </article>
+    </div>
 
-  <!-- ==================== NDWS SATELLITE MODE ==================== -->
-  <div id="viewNdws" class="hidden">
-    <div id="ndwsStatusBar" class="status-bar hidden">Loading NDWS test split (1,689 satellite chips) and seed 42 checkpoints...</div>
-    <section class="controls">
-      <div class="group">
-        <label>Presets:</label>
-        <button class="preset-btn" data-chip="915">Local #915</button>
-        <button class="preset-btn" data-chip="346">Jump #346</button>
-        <button class="preset-btn" data-chip="1387">Extinction #1387</button>
-        <button class="preset-btn" data-chip="1434">Cloud #1434</button>
-      </div>
-
-      <div class="group">
-        <label for="ndwsChipInput">Chip #</label>
-        <input id="ndwsChipInput" type="number" min="0" max="1688" value="915" style="width:76px" />
-        <button id="ndwsLoadBtn">Load</button>
-      </div>
-
-      <div class="group">
-        <button id="ndwsPlayBtn">Play (1..8)</button>
-        <button id="ndwsStepBtn">Step +1</button>
-        <button id="ndwsRunKBtn">Run to K=8</button>
-        <button id="ndwsResetBtn">Reset Chip</button>
-      </div>
-
-      <div class="group">
-        <label>Brush:</label>
-        <button id="ndwsToolFirebreak" class="active">Zero-Fuel Firebreak</button>
-        <button id="ndwsToolIgnite">Ignite Fire</button>
-        <label for="ndwsBrushRadius">R</label>
-        <input id="ndwsBrushRadius" type="range" min="1" max="5" value="2" style="width:65px" />
-      </div>
-    </section>
-
-    <main>
-      <div class="panel">
+    <!-- NDWS 5-panel grid -->
+    <div id="viewNdws" class="panel-grid hidden">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">Day t (PrevFireMask)</span>
-          <span class="panel-meta" id="ndwsChipMeta">Chip #915</span>
+          <span class="panel-title">Day t (Input)</span>
+          <span class="panel-meta" id="ndwsChipMeta">#915</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-ndws-prev" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-ndws-prev-act">0</span></span>
-          <span>Cloud (-1): <span class="stat-val" id="st-ndws-prev-cloud">0%</span></span>
+          <span class="stat">Active <span class="stat-val" id="st-ndws-prev-act">0</span></span>
+          <span class="stat">Cloud <span class="stat-val" id="st-ndws-prev-cloud">0.0%</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">Day t+1 (Ground Truth)</span>
-          <span class="panel-meta">Satellite target</span>
+          <span class="panel-title">Day t+1 (GT)</span>
+          <span class="panel-meta">1 km VIIRS</span>
         </div>
-        <div id="ndwsGtBadge" class="unperturbed-badge hidden">Historical Day t+1 (unperturbed)</div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-gt" width="64" height="64"></canvas></div>
+        <div class="canvas-wrap">
+          <div id="ndwsGtBadge" class="notice-bar hidden">Historical Day t+1 (unperturbed)</div>
+          <canvas id="cv-ndws-gt" width="64" height="64"></canvas>
+        </div>
         <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-ndws-gt-act">0</span></span>
-          <span>Cloud (-1): <span class="stat-val" id="st-ndws-gt-cloud">0%</span></span>
+          <span class="stat">Active <span class="stat-val" id="st-ndws-gt-act">0</span></span>
+          <span class="stat">Cloud <span class="stat-val" id="st-ndws-gt-cloud">0.0%</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">FC-NCA (Ours)</span>
+          <span class="panel-title">FC-NCA</span>
           <span class="panel-meta" id="p-ndws-fc_nca">18,632 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-ndws-fc_nca" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-fc_nca-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-ndws-fc_nca-fuel">0.00</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-fc_nca-neg">0</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-ndws-fc_nca-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-ndws-fc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-ndws-fc_nca-neg">0</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
           <span class="panel-title">Unconstrained NCA</span>
           <span class="panel-meta" id="p-ndws-unc_nca">18,632 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-ndws-unc_nca" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-unc_nca-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-ndws-unc_nca-fuel">0.00</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-unc_nca-neg">0</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-ndws-unc_nca-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-ndws-unc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-ndws-unc_nca-neg">0</span></span>
         </div>
-      </div>
+      </article>
 
-      <div class="panel">
+      <article class="panel">
         <div class="panel-head">
-          <span class="panel-title">2D U-Net (Single-Step)</span>
+          <span class="panel-title">2D U-Net (1-step)</span>
           <span class="panel-meta" id="p-ndws-unet">268,177 params</span>
         </div>
         <div class="canvas-wrap"><canvas id="cv-ndws-unet" width="64" height="64"></canvas></div>
         <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-unet-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val">N/A</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-unet-neg">N/A</span></span>
+          <span class="stat">IoU <span class="stat-val" id="st-ndws-unet-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val">N/A</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-ndws-unet-neg">N/A</span></span>
         </div>
-      </div>
-    </main>
-  </div>
+      </article>
+    </div>
 
-  <div class="legend">
-    <span><span class="swatch" style="background:#3d8d4a"></span>Unburned fuel / NDVI</span>
-    <span><span class="swatch" style="background:#f56a1c"></span>Active fire</span>
-    <span><span class="swatch" style="background:#262a2e"></span>Burned / depleted scar</span>
-    <span><span class="swatch" style="background:#b8bec8"></span>Zero-fuel firebreak</span>
-    <span><span class="swatch" style="background:#707d91"></span>Cloud / nodata (-1)</span>
-    <span><span class="swatch" style="background:#00dcf8"></span>Negative fuel violation (u &lt; -1e-3)</span>
-  </div>
+    <!-- WSTS 4-panel grid -->
+    <div id="viewWsts" class="panel-grid hidden">
+      <article class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Ground Truth</span>
+          <span class="panel-meta" id="wstsMeta">#71 (128x128)</span>
+        </div>
+        <div class="canvas-wrap">
+          <div id="wstsGtBadge" class="notice-bar hidden">Historical GT (unperturbed)</div>
+          <canvas id="cv-wsts-gt" width="128" height="128"></canvas>
+        </div>
+        <div class="panel-stats">
+          <span class="stat">Active <span class="stat-val" id="st-wsts-gt-act">0</span></span>
+          <span class="stat">Masked <span class="stat-val" id="st-wsts-gt-miss">0.0%</span></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <span class="panel-title">FC-NCA</span>
+          <span class="panel-meta" id="p-wsts-fc_nca">21,192 params</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="cv-wsts-fc_nca" width="128" height="128"></canvas></div>
+        <div class="panel-stats">
+          <span class="stat">IoU <span class="stat-val" id="st-wsts-fc_nca-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-wsts-fc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-wsts-fc_nca-neg">0</span></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Unconstrained NCA</span>
+          <span class="panel-meta" id="p-wsts-unc_nca">21,192 params</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="cv-wsts-unc_nca" width="128" height="128"></canvas></div>
+        <div class="panel-stats">
+          <span class="stat">IoU <span class="stat-val" id="st-wsts-unc_nca-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val" id="st-wsts-unc_nca-fuel">0.000</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-wsts-unc_nca-neg">0</span></span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <span class="panel-title">2D U-Net (AR)</span>
+          <span class="panel-meta" id="p-wsts-unet">269,257 params</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="cv-wsts-unet" width="128" height="128"></canvas></div>
+        <div class="panel-stats">
+          <span class="stat">IoU <span class="stat-val" id="st-wsts-unet-iou">0.000</span></span>
+          <span class="stat">Fuel <span class="stat-val">N/A</span></span>
+          <span class="stat">Neg <span class="stat-val" id="st-wsts-unet-neg">N/A</span></span>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <!-- ==================== UNIFIED FOOTER LEGEND ==================== -->
+  <footer class="footer-bar">
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:#3d8d4a"></span>Fuel / NDVI</span>
+      <span class="legend-item"><span class="swatch" style="background:#f56a1c"></span>Active fire</span>
+      <span class="legend-item"><span class="swatch" style="background:#262a2e"></span>Burned scar</span>
+      <span class="legend-item"><span class="swatch" style="background:#c4c8d0"></span>Firebreak</span>
+      <span id="legendCloud" class="legend-item hidden"><span class="swatch" style="background:#707d91"></span>Cloud / nodata (-1)</span>
+      <span class="legend-item"><span class="swatch" style="background:#00d4ee"></span>Neg fuel (u &lt; -1e-3)</span>
+    </div>
+    <div class="keys-hint">
+      <kbd>Space</kbd>Play
+      <kbd>&rarr;</kbd>Step
+      <kbd>R</kbd>Reset
+      <kbd>F</kbd>Firebreak
+      <kbd>I</kbd>Ignite
+    </div>
+  </footer>
 
   <script>
     function decodeBase64RGBA(b64) {
@@ -439,40 +698,197 @@
       return arr;
     }
 
-    // ==================== TAB SWITCHING ====================
-    let activeMode = "synthetic";
+    function wsUrl(path) {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      return `${proto}://${location.host}${path}`;
+    }
+
+    // ==================== GLOBAL WORKBENCH STATE ====================
+    let activeMode = "synthetic"; // "synthetic" | "ndws" | "wsts"
+    let brushMode = "ignite"; // default ignite in synthetic; switches to firebreak on satellite tabs
+    let brushRadius = 2;
+    let showNegFuel = true;
+    let playing = false;
+
     let ndwsInitialized = false;
+    let wstsInitialized = false;
+
+    const statusStrip = document.getElementById("statusStrip");
+    const stepCounterWrap = document.getElementById("stepCounterWrap");
+    const playBtn = document.getElementById("playBtn");
+    const stepBtn = document.getElementById("stepBtn");
+    const runMaxBtn = document.getElementById("runMaxBtn");
+
+    function setPlaying(val) {
+      playing = Boolean(val);
+      playBtn.textContent = playing ? "Pause" : "Play";
+      playBtn.classList.toggle("active", playing);
+    }
+
+    function setBrushMode(mode) {
+      brushMode = mode;
+      document.getElementById("toolFirebreak").classList.toggle("active", mode === "firebreak");
+      document.getElementById("toolIgnite").classList.toggle("active", mode === "ignite");
+    }
+
+    function updateReadout() {
+      if (activeMode === "synthetic") {
+        stepCounterWrap.innerHTML = `Step <strong id="stepVal">${synStepVal}</strong>`;
+      } else if (activeMode === "ndws") {
+        stepCounterWrap.innerHTML = `Sub-steps (24h): <strong id="ndwsKVal">${ndwsKStep}/${ndwsKMax}</strong>`;
+      } else {
+        stepCounterWrap.innerHTML = `Day <strong id="wstsDayVal">${wstsDay}/${wstsHorizon}</strong>`;
+      }
+    }
 
     function setMode(mode) {
+      if (activeMode === mode) return;
+      setPlaying(false);
       activeMode = mode;
-      const isSyn = mode === "synthetic";
-      document.getElementById("tabSynthetic").classList.toggle("active", isSyn);
-      document.getElementById("tabNdws").classList.toggle("active", !isSyn);
-      document.getElementById("viewSynthetic").classList.toggle("hidden", !isSyn);
-      document.getElementById("viewNdws").classList.toggle("hidden", isSyn);
 
-      if (isSyn) {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-        document.getElementById("headerSub").textContent =
-          "Click or drag on any canvas to ignite fires or paint zero-fuel firebreaks live across all models.";
-        document.getElementById("stepCounterWrap").innerHTML =
-          `Step: <strong id="stepVal" style="color:var(--text)">${synStepVal}</strong>`;
+      const isSyn = mode === "synthetic";
+      const isNdws = mode === "ndws";
+      const isWsts = mode === "wsts";
+
+      document.getElementById("tabSynthetic").classList.toggle("active", isSyn);
+      document.getElementById("tabNdws").classList.toggle("active", isNdws);
+      document.getElementById("tabWsts").classList.toggle("active", isWsts);
+      document.getElementById("tabSynthetic").setAttribute("aria-selected", String(isSyn));
+      document.getElementById("tabNdws").setAttribute("aria-selected", String(isNdws));
+      document.getElementById("tabWsts").setAttribute("aria-selected", String(isWsts));
+
+      document.getElementById("viewSynthetic").classList.toggle("hidden", !isSyn);
+      document.getElementById("viewNdws").classList.toggle("hidden", !isNdws);
+      document.getElementById("viewWsts").classList.toggle("hidden", !isWsts);
+
+      document.getElementById("ctrlSynthetic").classList.toggle("hidden", !isSyn);
+      document.getElementById("ctrlNdws").classList.toggle("hidden", !isNdws);
+      document.getElementById("ctrlWsts").classList.toggle("hidden", !isWsts);
+
+      runMaxBtn.classList.toggle("hidden", !isNdws);
+      stepBtn.textContent = isWsts ? "Step +1 Day" : "Step +1";
+      document.getElementById("legendCloud").classList.toggle("hidden", isSyn);
+
+      // Default to Firebreak on real satellite modes and Ignite on Synthetic.
+      setBrushMode(isSyn ? "ignite" : "firebreak");
+      statusStrip.classList.add("hidden");
+      updateReadout();
+
+      if (isNdws) {
+        if (!ndwsInitialized) initNdwsMode();
+        else sendNdws({ type: "overlay", show_neg_fuel: showNegFuel });
+      } else if (isWsts) {
+        if (!wstsInitialized) initWstsMode();
+        else sendWsts({ type: "overlay", show_neg_fuel: showNegFuel });
       } else {
-        synPlaying = false;
-        updateSynPlayBtn();
-        document.getElementById("headerSub").textContent =
-          "Real 64x64 NDWS satellite chips (1 km). Step K=1..8 for NCAs or paint zero-fuel counterfactual firebreaks.";
-        document.getElementById("stepCounterWrap").innerHTML =
-          `Internal K: <strong id="ndwsKVal" style="color:var(--text)">${ndwsKStep} / ${ndwsKMax}</strong>`;
-        if (!ndwsInitialized) {
-          initNdwsMode();
-        }
+        sendSyn({ type: "overlay", show_neg_fuel: showNegFuel });
       }
     }
 
     document.getElementById("tabSynthetic").onclick = () => setMode("synthetic");
     document.getElementById("tabNdws").onclick = () => setMode("ndws");
+    document.getElementById("tabWsts").onclick = () => setMode("wsts");
+
+    document.getElementById("toolFirebreak").onclick = () => setBrushMode("firebreak");
+    document.getElementById("toolIgnite").onclick = () => setBrushMode("ignite");
+
+    document.getElementById("brushRadius").oninput = (ev) => {
+      brushRadius = parseInt(ev.target.value, 10) || 2;
+      document.getElementById("brushRadiusVal").textContent = String(brushRadius);
+    };
+
+    document.getElementById("negFuelToggle").onchange = (ev) => {
+      showNegFuel = Boolean(ev.target.checked);
+      sendSyn({ type: "overlay", show_neg_fuel: showNegFuel });
+      sendNdws({ type: "overlay", show_neg_fuel: showNegFuel });
+      sendWsts({ type: "overlay", show_neg_fuel: showNegFuel });
+    };
+
+    function handlePlayToggle() {
+      if (activeMode === "ndws" && !playing && ndwsKStep >= ndwsKMax) {
+        sendNdws({ type: "reset", run_to_k: 0 });
+      } else if (activeMode === "wsts" && !playing && wstsDay >= wstsHorizon) {
+        sendWsts({ type: "reset", run_to_day: 0 });
+      }
+      setPlaying(!playing);
+    }
+
+    function handleStepOnce() {
+      if (activeMode === "synthetic") {
+        sendSyn({ type: "step", n: 1 });
+      } else if (activeMode === "ndws") {
+        sendNdws({ type: "step", n: 1 });
+      } else {
+        sendWsts({ type: "step", n: 1 });
+      }
+    }
+
+    function handleReset() {
+      setPlaying(false);
+      if (activeMode === "synthetic") {
+        sendSyn({
+          type: "reset",
+          seed: parseInt(document.getElementById("seedInput").value, 10) || 0,
+          grid_size: parseInt(document.getElementById("synGridSize").value, 10),
+          spotting: document.getElementById("spottingToggle").checked,
+        });
+      } else if (activeMode === "ndws") {
+        sendNdws({ type: "reset", run_to_k: 0 });
+      } else {
+        sendWsts({ type: "reset", run_to_day: 0 });
+      }
+    }
+
+    playBtn.onclick = handlePlayToggle;
+    stepBtn.onclick = handleStepOnce;
+    resetBtn.onclick = handleReset;
+    runMaxBtn.onclick = () => {
+      setPlaying(false);
+      sendNdws({ type: "run_to_k" });
+    };
+
+    // Keyboard shortcuts (ignored when typing inside inputs/selects)
+    window.addEventListener("keydown", (ev) => {
+      const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if (ev.code === "Space") {
+        ev.preventDefault();
+        handlePlayToggle();
+      } else if (ev.code === "ArrowRight") {
+        ev.preventDefault();
+        handleStepOnce();
+      } else if (ev.key === "r" || ev.key === "R") {
+        ev.preventDefault();
+        handleReset();
+      } else if (ev.key === "f" || ev.key === "F") {
+        ev.preventDefault();
+        setBrushMode("firebreak");
+      } else if (ev.key === "i" || ev.key === "I") {
+        ev.preventDefault();
+        setBrushMode("ignite");
+      }
+    });
+
+    function bindCanvasBrush(canvases, getGridSize, sendFn) {
+      let drawing = false;
+      const paintAt = (cv, ev) => {
+        const size = getGridSize();
+        const rect = cv.getBoundingClientRect();
+        const x = Math.max(0, Math.min(size - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * size)));
+        const y = Math.max(0, Math.min(size - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * size)));
+        sendFn({ type: "paint", mode: brushMode, x, y, radius: brushRadius });
+      };
+      for (const cv of Object.values(canvases)) {
+        cv.addEventListener("pointerdown", (ev) => {
+          drawing = true;
+          cv.setPointerCapture(ev.pointerId);
+          paintAt(cv, ev);
+        });
+        cv.addEventListener("pointermove", (ev) => { if (drawing) paintAt(cv, ev); });
+        cv.addEventListener("pointerup", () => { drawing = false; });
+        cv.addEventListener("pointercancel", () => { drawing = false; });
+      }
+    }
 
     // ==================== SYNTHETIC MODE ====================
     const SYN_KEYS = ["gt", "fc_nca", "unc_nca", "unet"];
@@ -480,43 +896,31 @@
     const synCtxs = Object.fromEntries(SYN_KEYS.map(k => [k, synCanvases[k].getContext("2d")]));
 
     let synWs = null;
-    let synPlaying = false;
     let synAwaiting = false;
-    let synBrushMode = "ignite";
-    let synDrawing = false;
     let synSize = 64;
     let synStepVal = 0;
 
-    function updateSynPlayBtn() {
-      const btn = document.getElementById("playBtn");
-      btn.textContent = synPlaying ? "Pause" : "Play";
-      btn.classList.toggle("active", synPlaying);
+    function sendSyn(payload) {
+      if (synWs && synWs.readyState === WebSocket.OPEN) synWs.send(JSON.stringify(payload));
     }
 
     function connectSynthetic() {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      synWs = new WebSocket(`${proto}://${location.host}/ws`);
+      synWs = new WebSocket(wsUrl("/ws"));
+      synWs.onopen = () => {
+        if (!showNegFuel) sendSyn({ type: "overlay", show_neg_fuel: false });
+      };
       synWs.onmessage = (ev) => {
         synAwaiting = false;
         renderSynSnapshot(JSON.parse(ev.data));
       };
-      synWs.onclose = () => {
-        synPlaying = false;
-        updateSynPlayBtn();
-      };
-    }
-
-    function sendSyn(payload) {
-      if (synWs && synWs.readyState === WebSocket.OPEN) {
-        synWs.send(JSON.stringify(payload));
-      }
+      synWs.onclose = () => { if (activeMode === "synthetic") setPlaying(false); };
     }
 
     function renderSynSnapshot(data) {
       synSize = data.grid_size;
       synStepVal = data.step;
-      const stepEl = document.getElementById("stepVal");
-      if (stepEl) stepEl.textContent = data.step;
+      if (activeMode === "synthetic") updateReadout();
+
       document.getElementById("windAngle").value = Math.round(data.wind_angle);
       document.getElementById("windSpeed").value = Math.round(data.wind_speed * 100);
       document.getElementById("windSpeedLabel").textContent = data.wind_speed.toFixed(2);
@@ -526,8 +930,7 @@
       for (const k of SYN_KEYS) {
         const cv = synCanvases[k];
         if (cv.width !== synSize) { cv.width = synSize; cv.height = synSize; }
-        const rgba = decodeBase64RGBA(data.panels[k]);
-        synCtxs[k].putImageData(new ImageData(rgba, synSize, synSize), 0, 0);
+        synCtxs[k].putImageData(new ImageData(decodeBase64RGBA(data.panels[k]), synSize, synSize), 0, 0);
 
         const m = data.metrics[k];
         if (k === "gt") {
@@ -542,46 +945,8 @@
       }
     }
 
-    function paintSynFromEvent(cv, ev) {
-      const rect = cv.getBoundingClientRect();
-      const x = Math.floor(((ev.clientX - rect.left) / rect.width) * synSize);
-      const y = Math.floor(((ev.clientY - rect.top) / rect.height) * synSize);
-      const radius = parseInt(document.getElementById("brushRadius").value, 10);
-      sendSyn({ type: "paint", mode: synBrushMode, x, y, radius });
-    }
-
-    for (const k of SYN_KEYS) {
-      const cv = synCanvases[k];
-      cv.addEventListener("pointerdown", (ev) => {
-        synDrawing = true;
-        cv.setPointerCapture(ev.pointerId);
-        paintSynFromEvent(cv, ev);
-      });
-      cv.addEventListener("pointermove", (ev) => { if (synDrawing) paintSynFromEvent(cv, ev); });
-      cv.addEventListener("pointerup", () => { synDrawing = false; });
-    }
-
-    document.getElementById("toolIgnite").onclick = () => {
-      synBrushMode = "ignite";
-      document.getElementById("toolIgnite").classList.add("active");
-      document.getElementById("toolFirebreak").classList.remove("active");
-    };
-    document.getElementById("toolFirebreak").onclick = () => {
-      synBrushMode = "firebreak";
-      document.getElementById("toolFirebreak").classList.add("active");
-      document.getElementById("toolIgnite").classList.remove("active");
-    };
-    document.getElementById("playBtn").onclick = () => { synPlaying = !synPlaying; updateSynPlayBtn(); };
-    document.getElementById("stepBtn").onclick = () => sendSyn({ type: "step", n: 1 });
-    document.getElementById("resetBtn").onclick = () => {
-      sendSyn({
-        type: "reset",
-        seed: parseInt(document.getElementById("seedInput").value, 10) || 0,
-        grid_size: parseInt(document.getElementById("gridSize").value, 10),
-        spotting: document.getElementById("spottingToggle").checked,
-      });
-    };
-    document.getElementById("gridSize").onchange = () => document.getElementById("resetBtn").click();
+    bindCanvasBrush(synCanvases, () => synSize, sendSyn);
+    document.getElementById("synGridSize").onchange = handleReset;
 
     function sendWind() {
       const angle = parseFloat(document.getElementById("windAngle").value);
@@ -594,35 +959,24 @@
     document.getElementById("windSpeed").oninput = sendWind;
     document.getElementById("spottingToggle").onchange = (ev) => sendSyn({ type: "spotting", enabled: ev.target.checked });
 
-    // ==================== NDWS SATELLITE MODE (LAZY) ====================
+    // ==================== NDWS 1KM MODE (LAZY) ====================
     const NDWS_KEYS = ["prev", "gt", "fc_nca", "unc_nca", "unet"];
     const ndwsCanvases = Object.fromEntries(NDWS_KEYS.map(k => [k, document.getElementById("cv-ndws-" + k)]));
     const ndwsCtxs = Object.fromEntries(NDWS_KEYS.map(k => [k, ndwsCanvases[k].getContext("2d")]));
 
     let ndwsWs = null;
-    let ndwsPlaying = false;
     let ndwsAwaiting = false;
-    let ndwsBrushMode = "firebreak";
-    let ndwsDrawing = false;
     let ndwsKStep = 0;
     let ndwsKMax = 8;
 
-    function updateNdwsPlayBtn() {
-      const btn = document.getElementById("ndwsPlayBtn");
-      btn.textContent = ndwsPlaying ? "Pause" : "Play (1..8)";
-      btn.classList.toggle("active", ndwsPlaying);
-    }
-
     function sendNdws(payload) {
-      if (ndwsWs && ndwsWs.readyState === WebSocket.OPEN) {
-        ndwsWs.send(JSON.stringify(payload));
-      }
+      if (ndwsWs && ndwsWs.readyState === WebSocket.OPEN) ndwsWs.send(JSON.stringify(payload));
     }
 
     function initNdwsMode() {
       ndwsInitialized = true;
-      const bar = document.getElementById("ndwsStatusBar");
-      bar.classList.remove("hidden");
+      statusStrip.textContent = "Loading NDWS test split and seed 42 checkpoints...";
+      statusStrip.classList.remove("hidden");
 
       fetch("/api/ndws/info").then(r => r.json()).then(info => {
         if (info.params) {
@@ -631,41 +985,38 @@
             if (el) el.textContent = v.toLocaleString() + " params";
           }
         }
-        if (info.total_chips) {
-          document.getElementById("ndwsChipInput").max = info.total_chips - 1;
-        }
+        if (info.total_chips) document.getElementById("ndwsChipInput").max = info.total_chips - 1;
       }).catch(() => {});
 
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      ndwsWs = new WebSocket(`${proto}://${location.host}/ws/ndws`);
+      ndwsWs = new WebSocket(wsUrl("/ws/ndws"));
+      ndwsWs.onopen = () => {
+        if (!showNegFuel) sendNdws({ type: "overlay", show_neg_fuel: false });
+      };
       ndwsWs.onmessage = (ev) => {
-        bar.classList.add("hidden");
+        if (activeMode === "ndws") statusStrip.classList.add("hidden");
         ndwsAwaiting = false;
         renderNdwsSnapshot(JSON.parse(ev.data));
       };
-      ndwsWs.onclose = () => {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-      };
+      ndwsWs.onclose = () => { if (activeMode === "ndws") setPlaying(false); };
     }
 
     function renderNdwsSnapshot(data) {
       ndwsKStep = data.k_step;
       ndwsKMax = data.k_max;
-      const kEl = document.getElementById("ndwsKVal");
-      if (kEl) kEl.textContent = `${data.k_step} / ${data.k_max}`;
+      if (activeMode === "ndws") updateReadout();
+
       document.getElementById("ndwsChipInput").value = data.chip_idx;
-      document.getElementById("ndwsChipMeta").textContent = `Chip #${data.chip_idx} / ${data.total_chips - 1}`;
+      document.getElementById("ndwsChipMeta").textContent = `#${data.chip_idx}`;
       document.getElementById("ndwsGtBadge").classList.toggle("hidden", !data.perturbed);
 
-      if (ndwsPlaying && ndwsKStep >= ndwsKMax) {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-      }
+      document.querySelectorAll(".ndws-preset").forEach(btn => {
+        btn.classList.toggle("active", parseInt(btn.dataset.chip, 10) === data.chip_idx);
+      });
+
+      if (activeMode === "ndws" && playing && ndwsKStep >= ndwsKMax) setPlaying(false);
 
       for (const k of NDWS_KEYS) {
-        const rgba = decodeBase64RGBA(data.panels[k]);
-        ndwsCtxs[k].putImageData(new ImageData(rgba, 64, 64), 0, 0);
+        ndwsCtxs[k].putImageData(new ImageData(decodeBase64RGBA(data.panels[k]), 64, 64), 0, 0);
       }
 
       const m = data.metrics;
@@ -687,82 +1038,152 @@
         m.unet.neg_fuel_cells === null ? "N/A" : String(m.unet.neg_fuel_cells);
     }
 
-    function paintNdwsFromEvent(cv, ev) {
-      const rect = cv.getBoundingClientRect();
-      const x = Math.floor(((ev.clientX - rect.left) / rect.width) * 64);
-      const y = Math.floor(((ev.clientY - rect.top) / rect.height) * 64);
-      const radius = parseInt(document.getElementById("ndwsBrushRadius").value, 10);
-      sendNdws({ type: "paint", mode: ndwsBrushMode, x, y, radius });
-    }
+    bindCanvasBrush(ndwsCanvases, () => 64, sendNdws);
 
-    for (const k of NDWS_KEYS) {
-      const cv = ndwsCanvases[k];
-      cv.addEventListener("pointerdown", (ev) => {
-        ndwsDrawing = true;
-        cv.setPointerCapture(ev.pointerId);
-        paintNdwsFromEvent(cv, ev);
-      });
-      cv.addEventListener("pointermove", (ev) => { if (ndwsDrawing) paintNdwsFromEvent(cv, ev); });
-      cv.addEventListener("pointerup", () => { ndwsDrawing = false; });
-    }
-
-    document.querySelectorAll(".preset-btn").forEach(btn => {
+    document.querySelectorAll(".ndws-preset").forEach(btn => {
       btn.onclick = () => {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
+        setPlaying(false);
         sendNdws({ type: "load", chip_idx: parseInt(btn.dataset.chip, 10), run_to_k: ndwsKMax });
       };
     });
 
     document.getElementById("ndwsLoadBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
+      setPlaying(false);
       const idx = parseInt(document.getElementById("ndwsChipInput").value, 10) || 0;
       sendNdws({ type: "load", chip_idx: idx, run_to_k: ndwsKMax });
     };
 
-    document.getElementById("ndwsPlayBtn").onclick = () => {
-      if (!ndwsPlaying && ndwsKStep >= ndwsKMax) {
-        sendNdws({ type: "reset", run_to_k: 0 });
+    // ==================== WSTS 375M MODE (LAZY) ====================
+    const WSTS_KEYS = ["gt", "fc_nca", "unc_nca", "unet"];
+    const wstsCanvases = Object.fromEntries(WSTS_KEYS.map(k => [k, document.getElementById("cv-wsts-" + k)]));
+    const wstsCtxs = Object.fromEntries(WSTS_KEYS.map(k => [k, wstsCanvases[k].getContext("2d")]));
+
+    let wstsWs = null;
+    let wstsAwaiting = false;
+    let wstsSize = 128;
+    let wstsDay = 0;
+    let wstsHorizon = 5;
+
+    function sendWsts(payload) {
+      if (wstsWs && wstsWs.readyState === WebSocket.OPEN) wstsWs.send(JSON.stringify(payload));
+    }
+
+    function initWstsMode() {
+      wstsInitialized = true;
+      statusStrip.textContent = "Loading WildfireSpreadTS 2020 test split and seed 42 checkpoints...";
+      statusStrip.classList.remove("hidden");
+
+      fetch("/api/wsts/info").then(r => r.json()).then(info => {
+        if (info.params) {
+          for (const [k, v] of Object.entries(info.params)) {
+            const el = document.getElementById("p-wsts-" + k);
+            if (el) el.textContent = v.toLocaleString() + " params";
+          }
+        }
+        if (info.total_windows) document.getElementById("wstsWindowInput").max = info.total_windows - 1;
+        if (info.horizon) wstsHorizon = info.horizon;
+      }).catch(() => {});
+
+      wstsWs = new WebSocket(wsUrl("/ws/wsts"));
+      wstsWs.onopen = () => {
+        if (!showNegFuel) sendWsts({ type: "overlay", show_neg_fuel: false });
+      };
+      wstsWs.onmessage = (ev) => {
+        if (activeMode === "wsts") statusStrip.classList.add("hidden");
+        wstsAwaiting = false;
+        renderWstsSnapshot(JSON.parse(ev.data));
+      };
+      wstsWs.onclose = () => { if (activeMode === "wsts") setPlaying(false); };
+    }
+
+    function renderWstsSnapshot(data) {
+      wstsSize = data.grid_size;
+      wstsDay = data.day;
+      wstsHorizon = data.horizon;
+      if (activeMode === "wsts") updateReadout();
+
+      document.getElementById("wstsWindowInput").value = data.window_idx;
+      document.getElementById("wstsMeta").textContent = `#${data.window_idx} (${wstsSize}x${wstsSize})`;
+      document.getElementById("wstsGtBadge").classList.toggle("hidden", !data.perturbed);
+
+      document.getElementById("wstsGrid64").classList.toggle("active", wstsSize === 64);
+      document.getElementById("wstsGrid128").classList.toggle("active", wstsSize === 128);
+      document.querySelectorAll(".wsts-preset").forEach(btn => {
+        btn.classList.toggle("active", parseInt(btn.dataset.window, 10) === data.window_idx);
+      });
+
+      if (activeMode === "wsts" && playing && wstsDay >= wstsHorizon) setPlaying(false);
+
+      for (const k of WSTS_KEYS) {
+        const cv = wstsCanvases[k];
+        if (cv.width !== wstsSize) { cv.width = wstsSize; cv.height = wstsSize; }
+        wstsCtxs[k].putImageData(new ImageData(decodeBase64RGBA(data.panels[k]), wstsSize, wstsSize), 0, 0);
       }
-      ndwsPlaying = !ndwsPlaying;
-      updateNdwsPlayBtn();
+
+      const m = data.metrics;
+      document.getElementById("st-wsts-gt-act").textContent = m.gt.active_cells;
+      document.getElementById("st-wsts-gt-miss").textContent = m.gt.missing_pct.toFixed(1) + "%";
+
+      for (const k of ["fc_nca", "unc_nca"]) {
+        document.getElementById(`st-wsts-${k}-iou`).textContent = m[k].iou.toFixed(3);
+        document.getElementById(`st-wsts-${k}-fuel`).textContent = m[k].mean_fuel.toFixed(3);
+        const negEl = document.getElementById(`st-wsts-${k}-neg`);
+        negEl.textContent = m[k].neg_fuel_cells;
+        negEl.className = m[k].neg_fuel_cells > 0 ? "stat-warn" : "stat-val";
+      }
+
+      document.getElementById("st-wsts-unet-iou").textContent = m.unet.iou.toFixed(3);
+      document.getElementById("st-wsts-unet-neg").textContent =
+        m.unet.neg_fuel_cells === null ? "N/A" : String(m.unet.neg_fuel_cells);
+    }
+
+    bindCanvasBrush(wstsCanvases, () => wstsSize, sendWsts);
+
+    document.getElementById("wstsGrid64").onclick = () => {
+      setPlaying(false);
+      sendWsts({ type: "grid_size", grid_size: 64, run_to_day: Math.max(1, wstsDay) });
     };
-    document.getElementById("ndwsStepBtn").onclick = () => sendNdws({ type: "step", n: 1 });
-    document.getElementById("ndwsRunKBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
-      sendNdws({ type: "run_to_k" });
-    };
-    document.getElementById("ndwsResetBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
-      sendNdws({ type: "reset", run_to_k: 0 });
+    document.getElementById("wstsGrid128").onclick = () => {
+      setPlaying(false);
+      sendWsts({ type: "grid_size", grid_size: 128, run_to_day: Math.max(1, wstsDay) });
     };
 
-    document.getElementById("ndwsToolFirebreak").onclick = () => {
-      ndwsBrushMode = "firebreak";
-      document.getElementById("ndwsToolFirebreak").classList.add("active");
-      document.getElementById("ndwsToolIgnite").classList.remove("active");
-    };
-    document.getElementById("ndwsToolIgnite").onclick = () => {
-      ndwsBrushMode = "ignite";
-      document.getElementById("ndwsToolIgnite").classList.add("active");
-      document.getElementById("ndwsToolFirebreak").classList.remove("active");
+    document.querySelectorAll(".wsts-preset").forEach(btn => {
+      btn.onclick = () => {
+        setPlaying(false);
+        sendWsts({ type: "load", window_idx: parseInt(btn.dataset.window, 10), grid_size: wstsSize, run_to_day: 1 });
+      };
+    });
+
+    document.getElementById("wstsLoadBtn").onclick = () => {
+      setPlaying(false);
+      const idx = parseInt(document.getElementById("wstsWindowInput").value, 10) || 0;
+      sendWsts({ type: "load", window_idx: idx, grid_size: wstsSize, run_to_day: 1 });
     };
 
-    // ==================== SHARED ANIMATION TICK ====================
+    // ==================== PLAYBACK SCHEDULER ====================
+    let lastWstsTick = 0;
     setInterval(() => {
-      if (activeMode === "synthetic" && synPlaying && !synAwaiting && synWs && synWs.readyState === WebSocket.OPEN) {
+      if (!playing) return;
+      if (activeMode === "synthetic" && !synAwaiting && synWs && synWs.readyState === WebSocket.OPEN) {
         synAwaiting = true;
         sendSyn({ type: "step", n: 1 });
-      } else if (activeMode === "ndws" && ndwsPlaying && !ndwsAwaiting && ndwsWs && ndwsWs.readyState === WebSocket.OPEN) {
+      } else if (activeMode === "ndws" && !ndwsAwaiting && ndwsWs && ndwsWs.readyState === WebSocket.OPEN) {
         if (ndwsKStep < ndwsKMax) {
           ndwsAwaiting = true;
           sendNdws({ type: "step", n: 1 });
         } else {
-          ndwsPlaying = false;
-          updateNdwsPlayBtn();
+          setPlaying(false);
+        }
+      } else if (activeMode === "wsts" && !wstsAwaiting && wstsWs && wstsWs.readyState === WebSocket.OPEN) {
+        const now = performance.now();
+        if (now - lastWstsTick < 650) return;
+        lastWstsTick = now;
+        if (wstsDay < wstsHorizon) {
+          wstsAwaiting = true;
+          sendWsts({ type: "step", n: 1 });
+        } else {
+          setPlaying(false);
         }
       }
     }, 110);

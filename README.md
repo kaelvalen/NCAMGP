@@ -27,8 +27,8 @@ src/
   experiments/ndws_benchmark.py  # 3-seed NDWS satellite benchmark, subset breakdown, and visual failure analysis
   experiments/wsts_benchmark.py  # 3-seed WSTS multi-day (T=5) & zero-shot 64->128 real-satellite benchmark
   demo/
-    server.py                    # FastAPI + WebSocket backend for Synthetic Mode and lazy-loaded NDWS Satellite Mode
-    static/index.html            # Tabbed HTML5 Canvas UI (synthetic sim + real NDWS chips, live firebreaks & K=1..8)
+    server.py                    # FastAPI + WebSocket backend for Synthetic, lazy NDWS 1km, and lazy WSTS 375m
+    static/index.html            # Minimal 3-mode scientific workbench (Synthetic, NDWS 1km, WSTS 375m 64/128)
 tests/                           # Unit tests for physics invariants, scaling, VRAM budget, NDWS, WSTS, pipeline, demo
 ```
 
@@ -71,7 +71,7 @@ Run the three multi-seed case-study experiments (zero-shot `64 -> 128 -> 256` sc
 uv run python -m src.experiments.case_studies --config configs/default.yaml
 ```
 
-Launch the interactive web demo at `http://127.0.0.1:8000` (includes both the **Synthetic Simulator** tab and the lazy-loaded **NDWS Satellite** tab with presets `#915`, `#346`, `#1387`, `#1434`, chip selector `0..1688`, `K=1..8` playback, and live counterfactual firebreak painting):
+Launch the interactive 3-mode web workbench at `http://127.0.0.1:8000` (Synthetic Simulator, lazy-loaded NDWS 1km with presets `#915`, `#346`, `#1387`, `#1434`, and lazy-loaded WSTS 375m 5-day rollout with live `64x64` / `128x128 Zero-Shot` grid toggle, presets `#71`, `#85`, `#19`, counterfactual firebreak painting, negative-fuel overlay toggle, and keyboard shortcuts):
 
 ```bash
 uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000
