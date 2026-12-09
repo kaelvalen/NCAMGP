@@ -39,6 +39,7 @@ from src.experiments.ndws_benchmark import (
     tune_threshold_on_val,
 )
 from src.models import FuelConservingNCA, WildfireUNet
+from src.experiments.significance import group_metrics, significance_rows
 from src.train import set_seed
 
 
@@ -659,6 +660,8 @@ def main() -> None:
 
     per_grid_model_runs: Dict[Tuple[int, str], List[dict]] = {}
     per_grid_day_runs: Dict[Tuple[int, str, int], List[dict]] = {}
+    # Per-seed scores pooled per test fire (independent samples) and per window (secondary).
+    level_scores: Dict[Tuple[int, str, str], List[dict]] = {}
     seed0_preds_128: Dict[str, torch.Tensor] = {}
 
     for name in all_models:
@@ -707,6 +710,11 @@ def main() -> None:
                     **phys,
                 }
                 per_grid_model_runs.setdefault((gsize, name), []).append(rec)
+                if name in neural_models:
+                    level_scores.setdefault((gsize, name, "fire"), []).append(
+                        group_metrics(preds, tgts, valids, tds.fire_idx, threshold=tau))
+                    level_scores.setdefault((gsize, name, "window"), []).append(
+                        group_metrics(preds, tgts, valids, np.arange(len(tds)), threshold=tau))
 
                 for d in range(horizon):
                     dm = compute_masked_binary_metrics(
@@ -804,6 +812,24 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(horizon_rows)
 
+    sig_rows: List[dict] = []
+    for gsize, _ in eval_grids:
+        for level in ("fire", "window"):
+            scores = {m: level_scores[(gsize, m, level)] for m in neural_models}
+            for r in significance_rows(scores, [("fc_nca", "unet"), ("fc_nca", "unc_nca")], ["pr_auc", "f1", "iou"]):
+                sig_rows.append({"grid_size": gsize, "level": level, "n_seeds": len(seeds), **r})
+    print("\n--- Paired FC-NCA minus baseline (scores averaged over seeds first) ---")
+    for r in sig_rows:
+        print(
+            f"{r['grid_size']:3d} {r['level']:6s} n={r['n']:3d} vs {r['baseline']:7s} {r['metric']:6s} "
+            f"diff={r['mean_diff']:+.4f} CI95=[{r['ci95_lo']:+.4f}, {r['ci95_hi']:+.4f}] "
+            f"p={r['wilcoxon_p']:.4g} wins={r['wins']}/{r['n']}"
+        )
+    with open(out_dir / "wsts_significance.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(sig_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(sig_rows)
+
     plot_wsts_horizons_and_scaling(
         horizon_rows,
         summary_rows,
@@ -831,6 +857,7 @@ def main() -> None:
                 "summary": summary_rows,
                 "horizons": horizon_rows,
                 "per_seed": {f"{g}_{m}": v for (g, m), v in per_grid_model_runs.items()},
+                "significance": sig_rows,
                 "qualitative_chip_idx": qual_idx,
             },
             f,

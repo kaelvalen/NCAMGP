@@ -25,7 +25,10 @@ src/
   eval.py                        # Multi-seed (mean ± std) evaluation, CSV/JSON summaries, and figures
   experiments/case_studies.py    # Zero-shot scaling (64->128->256), firebreak width sweep (1-3), spotting failure
   experiments/ndws_benchmark.py  # 3-seed NDWS satellite benchmark, subset breakdown, and visual failure analysis
-  experiments/wsts_benchmark.py  # 3-seed WSTS multi-day (T=5) & zero-shot 64->128 real-satellite benchmark
+  experiments/wsts_benchmark.py  # 5-seed WSTS multi-day (T=5) & zero-shot 64->128 benchmark with paired significance
+  experiments/significance.py    # Per-fire pooling, paired Wilcoxon signed-rank, paired bootstrap CIs
+  experiments/clamp_ablation.py  # Post-hoc clamp(0, 1) ablation of the unconstrained baselines
+  experiments/diagnose_step1.py  # Synthetic step-1 IoU diagnosis (per-step confusion, learned rates)
   demo/
     server.py                    # FastAPI + WebSocket backend for Synthetic, lazy NDWS 1km, and lazy WSTS 375m
     static/index.html            # Map workbench: error map, fuel-below-zero ledger as timeline, all-models view
@@ -83,10 +86,17 @@ Run the 3-seed real-world satellite case study on Next Day Wildfire Spread (`The
 uv run python -m src.experiments.ndws_benchmark --config configs/ndws.yaml --seeds 42 43 44
 ```
 
-Run the 3-seed multi-day (375 m VIIRS, `T = 5` days) benchmark on WildfireSpreadTS (`isp-uv-es/wildfirespreadts-taco`, ~1 GB HTTP byte-range subset cached to `data_cache/wsts/`):
+Run the 5-seed multi-day (375 m VIIRS, `T = 5` days) benchmark on WildfireSpreadTS (`isp-uv-es/wildfirespreadts-taco`, ~1 GB HTTP byte-range subset cached to `data_cache/wsts/`):
 
 ```bash
-uv run python -m src.experiments.wsts_benchmark --config configs/wsts.yaml --seeds 42 43 44
+uv run python -m src.experiments.wsts_benchmark --config configs/wsts.yaml --seeds 42 43 44 45 46 --skip-existing
+```
+
+Run the synthetic validation ablations on the existing 3-seed checkpoints (outputs under `outputs/ablations/`):
+
+```bash
+uv run python -m src.experiments.clamp_ablation
+uv run python -m src.experiments.diagnose_step1
 ```
 
 ## Benchmark Summary (3 Seeds: 42, 43, 44; RTX 5060 Laptop)
@@ -132,6 +142,24 @@ At width 1, FC-NCA's three uncontained cases stem from a faint sub-threshold lea
 
 Enabling non-local ember spotting drops FC-NCA IoU from `0.8438 ± 0.0038` to `0.4691 ± 0.0012` (`99.7 ± 0.2%` ember spot-fire miss rate), closely matching Unconstrained NCA (`0.8476 -> 0.4786`, `99.6%` miss) and 2D U-Net (`0.7745 -> 0.4552`, `98.8%` miss). Handling long-range spotting requires an explicit non-local transport or stochastic spotting layer.
 
+### Ablation: Post-Hoc `clamp(0, 1)` on the Baselines
+
+Clamping fire and fuel to `[0, 1]` after every rollout step removes negative fuel by construction, but it does not stop fuel from being created or fire from crossing a break. Fuel regrowth counts cells inside the zero-fuel break whose fuel rises above `1e-3` after the break is cut.
+
+| Model | 64x64 IoU | 64x64 Fuel Inc (%) | 256x256 Fuel Inc (%) | Containment w=1 / 2 / 3 (%) | Fuel Regrowth in Break w=2 (%) |
+|---|---:|---:|---:|---:|---:|
+| **FC-NCA (Ours)** | **0.841 ± 0.010** | **0.00** | **0.00** | **77 / 100 / 100** | **0.0** |
+| Unconstrained NCA | 0.841 ± 0.009 | 28.0 ± 4.6 | 27.5 ± 9.4 | 4 / 58 / 71 | 63.8 ± 7.2 |
+| Unconstrained NCA + clamp | 0.833 ± 0.009 | 26.0 ± 4.8 | 27.0 ± 9.4 | 4 / 31 / 67 | 70.9 ± 5.6 |
+| 2D U-Net (GroupNorm) | 0.763 ± 0.011 | 21.3 ± 5.9 | 19.7 ± 23.6 | 0 / 75 / 90 | 51.8 ± 22.1 |
+| 2D U-Net + clamp | 0.755 ± 0.025 | 18.8 ± 4.9 | 13.9 ± 14.4 | 0 / 69 / 88 | 57.0 ± 20.9 |
+
+Ground truth contains every firebreak at all three widths. Clamping leaves IoU and containment unchanged or lower; the guarantee has to come from the update rule, not from the output range.
+
+### Diagnostic: Synthetic Step-1 IoU
+
+FC-NCA's IoU at `t=1` is `0.711 ± 0.005` against `0.937` (Unconstrained NCA) and `0.950` (2D U-Net), while it matches or beats both from `t=3` onward. The gap is pure under-prediction: precision `0.998`, recall `0.712`, about `10.4` missed cells per episode, all on the newly ignited front and `96%` of them with predicted intensity in `[0.075, 0.15)`, just below the `0.15` threshold. No ground-truth ignition falls outside the `m_t` mask. The cause is a regime the training windows rarely sample: windows start at a random `t0`, so the `t=0` ignition state (full fuel under a hot spot, `u = 0.76`, `f = 0.49` on active cells versus `u = 0.15`, `f = 0.31` mid-rollout) appears in roughly 1 of 25 windows, and the learned front burn rate is `27%` below the simulator there (`0.098` vs. `0.134`) compared with `10%` mid-rollout. Started from the ground-truth state at `t0 = 8`, FC-NCA's one-step IoU is `0.938`, equal to Unconstrained NCA. Lowering only the prediction cut to `0.10` lifts FC-NCA's `t=1` IoU to `0.840`. A clean fix is to start a fixed share of training windows at `t0 = 0`; the reported checkpoints have not been retrained with it.
+
 ## Real-World Satellite Case Study: Next Day Wildfire Spread (NDWS)
 
 Evaluated on the official 64x64 daily splits (`14,979` train / `1,877` eval / `1,689` test) using all 11 standard NDWS static channels (`elevation, wx, wy, sph, erc, pdsi, tmmn, tmmx, pr, population, prev_valid_mask`), `f_0 = (PrevFireMask == 1)`, and `u_0 = norm(NDVI)` across 3 seeds (`42, 43, 44`). NCAs run `K = 8` internal local steps; 2D U-Net runs a standard single-step forward pass (`N/A` internal fuel rollout). Cloud/nodata pixels (`-1`) are strictly masked out of loss and metrics; thresholds are tuned on `eval`.
@@ -152,18 +180,31 @@ Evaluated on the official 64x64 daily splits (`14,979` train / `1,877` eval / `1
 
 ## Multi-Day Satellite Benchmark: WildfireSpreadTS (375 m VIIRS, `T = 5` Days)
 
-Evaluated on a deterministic 125-fire subset pinned in `configs/wsts_manifest.json` with strict leave-one-year-out splits (`2018 + 2019` train: 632 windows / `2021` val: 129 windows / `2020` test: 107 windows) using 16 calibrated channels (7 SRTM terrain + MODIS IGBP fuel-group static channels and 9 daily gridMET observed meteorology + drought + `day_valid` channels; uncalibrated GFS forecast wind direction and inconsistent GFS forecast precipitation are excluded). All models train on `64x64` crops over a `T = 5` day autoregressive rollout (`K = 6` internal NCA steps/day = 30 total steps; 2D U-Net autoregressive `T = 5` daily steps) across 3 seeds (`42, 43, 44`) and are evaluated on both `64x64` and zero-shot `128x128` test chips using the `2021` validation-tuned threshold.
+Evaluated on a deterministic 125-fire subset pinned in `configs/wsts_manifest.json` with strict leave-one-year-out splits (`2018 + 2019` train: 632 windows / `2021` val: 129 windows / `2020` test: 107 windows) using 16 calibrated channels (7 SRTM terrain + MODIS IGBP fuel-group static channels and 9 daily gridMET observed meteorology + drought + `day_valid` channels; uncalibrated GFS forecast wind direction and inconsistent GFS forecast precipitation are excluded). All models train on `64x64` crops over a `T = 5` day autoregressive rollout (`K = 6` internal NCA steps/day = 30 total steps; 2D U-Net autoregressive `T = 5` daily steps) across 5 seeds (`42` to `46`) and are evaluated on both `64x64` and zero-shot `128x128` test chips using the `2021` validation-tuned threshold.
 
 | Grid | Model | Params | PR-AUC | F1 | IoU | Re-burn FP (%) | Neg Fuel (% / mag) | Fuel Inc (% / mag) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | `64x64` | Persistence | 0 | 0.0670 ± 0.0000 | 0.2139 ± 0.0000 | 0.1198 ± 0.0000 | 54.47 ± 0.00 | N/A | N/A |
-| `64x64` | 2D U-Net (AR) | 269,257 | 0.1886 ± 0.0112 | 0.2653 ± 0.0106 | 0.1530 ± 0.0070 | **25.75 ± 2.86** | N/A | N/A |
-| `64x64` | Unconstrained NCA | 21,192 | 0.1650 ± 0.0059 | 0.2554 ± 0.0037 | 0.1464 ± 0.0024 | 42.00 ± 6.25 | 44.78 / 0.3847 | 20.99 / 0.0350 |
-| `64x64` | **FC-NCA (Ours)** | **21,192** | **0.1928 ± 0.0118** | **0.2758 ± 0.0068** | **0.1600 ± 0.0046** | 40.12 ± 1.38 | **0.00 / 0.0000** | **0.00 / 0.0000** |
+| `64x64` | 2D U-Net (AR) | 269,257 | 0.1836 ± 0.0117 | 0.2576 ± 0.0139 | 0.1479 ± 0.0092 | **24.09 ± 3.13** | N/A | N/A |
+| `64x64` | Unconstrained NCA | 21,192 | 0.1675 ± 0.0054 | 0.2566 ± 0.0035 | 0.1472 ± 0.0023 | 42.63 ± 4.52 | 38.40 / 0.3530 | 25.25 / 0.0323 |
+| `64x64` | **FC-NCA (Ours)** | **21,192** | **0.1935 ± 0.0086** | **0.2735 ± 0.0072** | **0.1584 ± 0.0048** | 41.30 ± 1.89 | **0.00 / 0.0000** | **0.00 / 0.0000** |
 | `128x128` | Persistence | 0 | 0.0537 ± 0.0000 | 0.2091 ± 0.0000 | 0.1167 ± 0.0000 | 53.94 ± 0.00 | N/A | N/A |
-| `128x128` | 2D U-Net (AR) | 269,257 | 0.1529 ± 0.0097 | 0.2101 ± 0.0086 | 0.1174 ± 0.0053 | **32.93 ± 3.14** | N/A | N/A |
-| `128x128` | Unconstrained NCA | 21,192 | 0.1454 ± 0.0069 | 0.2483 ± 0.0036 | 0.1417 ± 0.0023 | 42.80 ± 6.08 | 45.22 / 0.3794 | 19.24 / 0.0324 |
-| `128x128` | **FC-NCA (Ours)** | **21,192** | **0.1705 ± 0.0102** | **0.2612 ± 0.0050** | **0.1502 ± 0.0033** | 39.16 ± 1.58 | **0.00 / 0.0000** | **0.00 / 0.0000** |
+| `128x128` | 2D U-Net (AR) | 269,257 | 0.1468 ± 0.0108 | 0.2068 ± 0.0085 | 0.1153 ± 0.0053 | **30.57 ± 3.94** | N/A | N/A |
+| `128x128` | Unconstrained NCA | 21,192 | 0.1482 ± 0.0062 | 0.2488 ± 0.0026 | 0.1420 ± 0.0017 | 43.41 ± 4.40 | 38.65 / 0.3464 | 23.67 / 0.0293 |
+| `128x128` | **FC-NCA (Ours)** | **21,192** | **0.1714 ± 0.0074** | **0.2597 ± 0.0048** | **0.1492 ± 0.0032** | 40.32 ± 1.95 | **0.00 / 0.0000** | **0.00 / 0.0000** |
 
-On zero-shot `64x64 -> 128x128` scaling, 2D U-Net loses `20.8%` F1 (`0.2653 -> 0.2101`, nearly matching Persistence), while FC-NCA retains `PR-AUC = 0.1705` (`+11.5%` relative over U-Net) and `IoU = 0.1502` (`+27.9%` relative over U-Net) with `12.7x` fewer parameters and `0.00%` internal fuel violations. FC-NCA lowers multi-day re-burn FP relative to Persistence and Unconstrained NCA (`39.2%` vs. `42.8%` at `128x128`), while U-Net's lower binary re-burn rate reflects faster probability decay and lower recall on `128x128`.
+On zero-shot `64x64 -> 128x128` scaling, 2D U-Net loses `19.7%` F1 (`0.2576 -> 0.2068`, close to Persistence), while FC-NCA retains `PR-AUC = 0.1714` (`+16.8%` relative over U-Net) and `IoU = 0.1492` (`+29.4%` relative over U-Net) with `12.7x` fewer parameters and `0.00%` internal fuel violations. FC-NCA lowers multi-day re-burn FP relative to Persistence and Unconstrained NCA (`40.3%` vs. `43.4%` at `128x128`), while U-Net's lower binary re-burn rate reflects faster probability decay and lower recall on `128x128`.
+
+### Paired Significance (FC-NCA minus Baseline, Fire Level)
+
+Scores are pooled per test fire (`N = 25` independent fires, 107 overlapping windows) and averaged over the 5 seeds before pairing. Each cell gives the mean difference, the 10,000-resample paired bootstrap 95% CI, and the two-sided Wilcoxon signed-rank p-value. Window-level results (`N = 107`) are in `outputs/wsts/wsts_significance.csv` as a secondary reference.
+
+| Grid | Baseline | PR-AUC | F1 | IoU |
+|---|---|---:|---:|---:|
+| `64x64` | 2D U-Net (AR) | +0.005 [-0.006, +0.019], p = 0.61 | +0.013 [-0.002, +0.029], p = 0.09 | +0.008 [-0.001, +0.017], p = 0.11 |
+| `64x64` | Unconstrained NCA | **+0.013 [+0.003, +0.026], p = 0.006** | +0.002 [-0.008, +0.014], p = 0.93 | +0.001 [-0.006, +0.008], p = 0.96 |
+| `128x128` | 2D U-Net (AR) | +0.010 [+0.000, +0.022], p = 0.10 | **+0.026 [+0.003, +0.049], p = 0.037** | **+0.017 [+0.003, +0.031], p = 0.040** |
+| `128x128` | Unconstrained NCA | **+0.016 [+0.004, +0.029], p = 0.024** | -0.006 [-0.025, +0.012], p = 0.80 | -0.003 [-0.014, +0.007], p = 0.78 |
+
+At the training size FC-NCA is not separable from 2D U-Net at the fire level. Under zero-shot scaling its F1 and IoU gains over U-Net are significant at the 0.05 level, and its PR-AUC gain over Unconstrained NCA is significant on both grids. These p-values are not corrected for the 12 comparisons; under Holm correction none stays below 0.05 (smallest adjusted p = 0.067, for the `64x64` PR-AUC gain over Unconstrained NCA), so the fire-level evidence is suggestive rather than conclusive.
 

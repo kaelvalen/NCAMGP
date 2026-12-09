@@ -1,5 +1,5 @@
 seed: 42
-seeds: [42, 43, 44]
+seeds: [42, 43, 44, 45, 46]
 data_dir: data_cache/wsts
 manifest_path: configs/wsts_manifest.json
 output_dir: outputs/wsts
