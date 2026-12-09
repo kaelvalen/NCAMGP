@@ -375,9 +375,12 @@ function ingest(s, d) {
     elev: dec(f.elev), relief: smooth(dec(f.elev), N, Math.max(2, N >> 5)), valid: dec(f.valid), firebreak: dec(f.firebreak), ground: dec(f.ground),
     prevFire: f.prev_fire ? dec(f.prev_fire) : null,
   };
+  delete d.fields; // decoded above; the base64 copy would only cost memory
   // Anything after this step was computed from an older state.
   s.hist.length = Math.min(s.hist.length, step);
   s.hist[step] = e;
+  // shortcut: keep the newest 256 steps, the same cap as the server history (LiveSession.history_cap); raise both for longer runs.
+  if (step >= 256) s.hist[step - 256] = undefined;
   s.live = step;
   s.view = step;
   if (s.cfg.maxKey) s.max = d[s.cfg.maxKey];

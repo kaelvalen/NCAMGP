@@ -143,8 +143,9 @@ class LiveSession:
             "static": self.static.clone(),
             "firebreak": self.firebreak_mask.clone(),
             "wind": (self.wind_angle_deg, self.wind_speed),
+            # Kept on the CPU so long runs on big grids don't fill the GPU.
             "states": {
-                k: {n: (t.clone() if t is not None else None) for n, t in st.items()}
+                k: {n: (t.to("cpu", copy=True) if t is not None else None) for n, t in st.items()}
                 for k, st in self.states.items()
             },
         }
@@ -164,7 +165,7 @@ class LiveSession:
         self.firebreak_mask = e["firebreak"].clone()
         self.wind_angle_deg, self.wind_speed = e["wind"]
         self.states = {
-            k: {n: (t.clone() if t is not None else None) for n, t in st.items()}
+            k: {n: (t.to(self.device, copy=True) if t is not None else None) for n, t in st.items()}
             for k, st in e["states"].items()
         }
 
