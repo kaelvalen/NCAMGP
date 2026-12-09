@@ -22,22 +22,28 @@
     --scar: #b9aca2;
     --below: #1f8fb0;
     --break: #f7f4ec;
-    /* The map shrinks on short screens so the fuel ledger stays in view without scrolling. */
-    --map: clamp(320px, calc(100vh - 290px), 512px);
+    /* One composition: a square map as large as the window allows, a fixed rail, and the
+       ledger underneath at the same width. fit() measures the free space and sets --side
+       and --inline; these are only the first-paint values. */
+    --cap: 48px;
+    --rail: 400px;
+    --gap: 28px;
+    --side: 512px;
+    --inline: 20px;
     --font: "Overpass", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; background: #e6e9e2; color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; background: var(--sheet); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
   .num { font-variant-numeric: tabular-nums; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-  .app { max-width: 1240px; margin: 8px auto; background: var(--sheet); border: 1px solid #b9bfb5; }
+  .app { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 
   /* Top bar */
-  .bar { display: flex; align-items: center; gap: 20px; padding: 10px 18px; border-bottom: 1px solid var(--rule); }
+  .bar { display: flex; align-items: center; gap: 20px; min-height: 50px; padding: 8px var(--inline); border-bottom: 1px solid var(--rule); }
   .bar h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.005em; white-space: nowrap; }
   .seg { display: flex; gap: 2px; }
   .seg button { border: 0; background: none; padding: 4px 11px 2px; border-radius: 3px; color: var(--muted); }
@@ -47,49 +53,50 @@
   .status.warn { color: #8e2418; }
 
   /* Body */
-  .body { display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .stage { padding: 14px 18px 8px; border-right: 1px solid var(--rule); }
-  .mapwrap { position: relative; width: var(--map); height: var(--map); border: 1px solid #b0a89e; background: var(--paper); }
+  .body { display: grid; grid-template-columns: var(--side) var(--rail); gap: var(--gap); padding: 16px var(--inline) 12px; overflow: hidden; align-content: start; }
+  .stage { min-width: 0; }
+  .mapwrap { position: relative; width: var(--side); height: var(--side); border: 1px solid #b0a89e; background: var(--paper); }
   .mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
   #brushLayer { cursor: crosshair; touch-action: none; }
   .mapnote { position: absolute; background: rgba(241, 243, 238, 0.86); padding: 3px 7px 1px; font-size: 13px; pointer-events: none; }
   .north { top: 10px; left: 10px; font-weight: 700; text-align: center; line-height: 1.1; }
   .north::before { content: ""; display: block; margin: 0 auto 2px; width: 0; height: 0; border: 5px solid transparent; border-bottom: 9px solid var(--ink); border-top: 0; }
-  .wind { top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; }
+  .wind { bottom: 10px; right: 10px; display: flex; align-items: center; gap: 6px; }
   .wind svg { display: block; }
   .scale { bottom: 10px; left: 10px; display: flex; align-items: center; gap: 7px; }
   .scale i { display: block; height: 5px; border: 1.5px solid var(--ink); border-top: 0; }
-  .tools { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; background: rgba(241, 243, 238, 0.92); border: 1px solid #b0a89e; border-radius: 4px; font-size: 13.5px; }
+  .tools { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; background: rgba(241, 243, 238, 0.92); border: 1px solid #b0a89e; border-radius: 4px; font-size: 13.5px; }
   .tools button { border: 0; background: none; border-radius: 3px; padding: 3px 9px 1px; color: var(--muted); }
   .tools button:hover { color: var(--ink); background: var(--wash); }
   .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
   .tools label { margin: 0 4px 0 8px; color: var(--muted); }
   .tools input { width: 64px; accent-color: var(--ink); margin-right: 4px; }
   .placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; color: var(--muted); }
-  .caption { margin: 8px 0 0; max-width: var(--map); font-size: 14.5px; min-height: 2.9em; }
+  .caption { margin: 8px 0 0; max-width: var(--side); font-size: 14.5px; min-height: 2.9em; }
 
-  .grid { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 16px 18px; grid-column: 1 / -1; }
-  .grid figure { margin: 0; cursor: pointer; }
-  .grid figcaption { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+  /* All models: four maps in the same square the single map uses, so nothing else moves. */
+  .grid { --panel: calc((var(--side) - 14px) / 2 - 24px); display: none; width: var(--side); height: var(--side); grid-template-columns: 1fr 1fr; gap: 14px; align-content: space-between; }
+  .grid figure { margin: 0; cursor: pointer; justify-self: center; }
+  .grid figcaption { display: flex; justify-content: space-between; gap: 8px; width: var(--panel); height: 24px; font-weight: 600; }
   .grid figcaption span { font-weight: 400; color: var(--muted); }
-  .grid canvas { display: block; width: 100%; aspect-ratio: 1; border: 1px solid #b0a89e; image-rendering: pixelated; }
+  .grid canvas { display: block; width: var(--panel); height: var(--panel); border: 1px solid #b0a89e; image-rendering: pixelated; }
   .grid figure:hover canvas { border-color: var(--ink); }
-  .app.gridview .stage, .app.gridview .rail { display: none; }
+  .app.gridview .mapwrap { display: none; }
   .app.gridview .grid { display: grid; }
 
   /* Rail */
-  .rail { padding: 14px 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; max-height: calc(var(--map) + 76px); overflow-y: auto; }
+  .rail { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: calc(var(--side) + var(--cap)); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
   .rail h2, .timeline h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
   .models { list-style: none; margin: 0; padding: 0; }
-  .models button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 7px 10px 5px; }
+  .models button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 5px 10px 3px; }
   .models button:hover { background: var(--wash); }
   .models button[aria-pressed="true"] { background: var(--wash); border-left-color: var(--fire); }
-  .models .name { font-size: 16px; font-weight: 600; }
-  .models .score { font-size: 16px; }
-  .models .sub { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); }
+  .models .name { font-size: 15.5px; font-weight: 600; }
+  .models .score { font-size: 15.5px; }
+  .models .sub { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
   .models .sub.bad { color: #1b6f8a; }
 
-  .key { display: grid; grid-template-columns: 16px 1fr 16px 1fr; gap: 4px 9px; margin: 0; font-size: 14px; align-items: center; }
+  .key { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px minmax(0, 1fr); gap: 2px 9px; margin: 0; font-size: 14px; align-items: center; }
   .key dt { width: 16px; height: 11px; }
   .key dd { margin: 0; }
   .sw-fire { background: var(--fire); }
@@ -101,42 +108,63 @@
   .sw-edge { height: 0 !important; border-top: 2px solid var(--ink); }
   .sw-nodata { background: repeating-linear-gradient(135deg, #969ea5 0 2px, #d6dadd 2px 5px); }
 
-  .field { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 6px 10px; font-size: 14.5px; }
+  .field { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 4px 10px; font-size: 14.5px; }
   .field label { color: var(--muted); }
   .field input[type="number"], .field select { width: 100%; padding: 3px 6px 1px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
   .field input[type="range"] { width: 100%; accent-color: var(--ink); }
-  .check { display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; margin-top: 8px; }
-  .row { display: flex; gap: 8px; align-items: center; }
-  .hint { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); max-width: 46ch; }
-  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
-  .presets button { text-align: left; background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 5px 9px 3px; }
+  .check { display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; margin-top: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; font-size: 14.5px; }
+  .row label { color: var(--muted); }
+  .row input[type="number"] { width: 76px; padding: 3px 6px 1px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .hint { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); max-width: 46ch; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .presets.three { grid-template-columns: 1fr 1fr 1fr; }
+  .presets button { display: flex; justify-content: space-between; gap: 6px; text-align: left; background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 4px 9px 2px; white-space: nowrap; }
   .presets button:hover { border-color: var(--ink); }
   .presets button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--fire); }
-  .presets small { display: block; color: var(--muted); font-size: 12.5px; }
+  .presets small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .btn { border: 1.5px solid var(--ink); background: none; border-radius: 3px; padding: 3px 12px 1px; font-weight: 600; }
   .btn:hover { background: var(--wash); }
   .btn[aria-pressed="false"] { border-color: var(--rule); color: var(--muted); font-weight: 400; }
 
   /* Timeline */
-  .timeline { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 0 18px; border-top: 1px solid var(--rule); padding: 10px 18px 8px; }
+  .timeline { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 0 18px; border-top: 1px solid var(--rule); padding: 12px var(--inline) 6px; }
   .transport { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; padding-top: 22px; }
   .transport .btn { min-width: 76px; }
   .clock { flex-basis: 100%; margin: 6px 0 0; font-size: 18px; font-weight: 700; }
-  .timeline h2 { color: var(--ink); }
+  .timeline h2 { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .timeline h2 span { font-weight: 400; color: var(--muted); }
   #ledger { display: block; width: 100%; height: 140px; cursor: pointer; touch-action: none; }
-  .keys { margin: 0; padding: 0 18px 8px; font-size: 13px; color: var(--muted); }
+  .keys { flex-basis: 100%; margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
   kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: #fff; }
 
-  @media (max-width: 1000px) {
-    .app { margin: 0; border: 0; }
+  /* Short windows (laptops, projectors): a lower ledger buys the map and rail more room. */
+  @media (max-height: 820px) {
+    #ledger { height: 104px; }
+    .timeline { padding-top: 8px; }
+    .transport { padding-top: 18px; }
+    .keys { display: none; }
+  }
+
+  /* Projector heights (720p): drop the one-line hints and tighten spacing so the rail fits. */
+  @media (max-height: 760px) {
+    #ledger { height: 92px; }
+    .rail { gap: 10px; }
+    .rail h2 { margin-bottom: 3px; }
+    .hint { display: none; }
+    .key { font-size: 13px; row-gap: 0; }
+    .models .sub { font-size: 12.5px; }
+    .models button { padding: 4px 10px 2px; }
+    .presets { margin-bottom: 6px; }
+  }
+
+  /* Narrow windows: stack the map, the rail and the ledger. */
+  @media (max-width: 900px) {
+    .app { height: auto; }
+    .body { overflow: visible; }
     .bar { flex-wrap: wrap; }
-    .body { grid-template-columns: 1fr; }
-    .stage { border-right: 0; border-bottom: 1px solid var(--rule); }
-    .mapwrap { width: min(512px, 100%); height: auto; aspect-ratio: 1; }
+    .body { grid-template-columns: var(--side); }
     .rail { max-height: none; }
-    .key { grid-template-columns: 16px 1fr; }
-    .grid { grid-template-columns: 1fr 1fr; }
     .timeline { grid-template-columns: 1fr; }
     .transport { padding-top: 0; margin-bottom: 10px; }
   }
@@ -174,10 +202,9 @@
         </div>
         <div class="placeholder" id="mapPlaceholder" hidden></div>
       </div>
+      <section class="grid" id="grid" aria-label="All models at this step"></section>
       <p class="caption" id="caption"></p>
     </section>
-
-    <section class="grid" id="grid" aria-label="All models at this step"></section>
 
     <aside class="rail">
       <section>
@@ -212,34 +239,35 @@
           <label for="windAngle">Wind toward</label><input id="windAngle" type="range" min="-180" max="180" step="5" value="0">
           <label for="windSpeed">Wind strength</label><input id="windSpeed" type="range" min="0" max="100" value="65">
         </div>
-        <label class="check"><input id="spotting" type="checkbox"> Embers jump ahead of the fire (simulator only, the models never saw this)</label>
+        <label class="check" title="Only the simulator does this; the models never saw it in training."><input id="spotting" type="checkbox"> Embers jump ahead (simulator only)</label>
       </section>
 
       <section data-panel="ndws" hidden>
         <h2>Fire from the NDWS test set</h2>
         <div class="presets" id="ndwsPresets">
-          <button data-chip="915">Stays in place<small>chip 915</small></button>
-          <button data-chip="346">Jumps ahead<small>chip 346</small></button>
-          <button data-chip="1387">Dies out<small>chip 1387</small></button>
-          <button data-chip="1434">Under cloud<small>chip 1434</small></button>
+          <button data-chip="915">Stays in place <small>915</small></button>
+          <button data-chip="346">Jumps ahead <small>346</small></button>
+          <button data-chip="1387">Dies out <small>1387</small></button>
+          <button data-chip="1434">Under cloud <small>1434</small></button>
         </div>
-        <div class="row"><label for="chip" class="hint" style="margin:0">Chip</label><input id="chip" class="num" type="number" min="0" value="915" style="width:90px"><button class="btn" id="chipLoad">Load</button></div>
-        <p class="hint">One real day, from the fire seen on day t to day t+1, cut into 8 model steps. The U-Net jumps to the next day in one go.</p>
+        <div class="row"><label for="chip">Chip</label><input id="chip" class="num" type="number" min="0" value="915"><button class="btn" id="chipLoad">Load</button></div>
+        <p class="hint">One real day in 8 model steps. The U-Net jumps to the next day at once.</p>
       </section>
 
       <section data-panel="wsts" hidden>
         <h2>Fire from the WSTS 2020 test year</h2>
-        <div class="presets" id="wstsPresets">
-          <button data-window="71">Large fire<small>window 71</small></button>
-          <button data-window="85">Spreads for days<small>window 85</small></button>
-          <button data-window="19">Burns out<small>window 19</small></button>
+        <div class="presets three" id="wstsPresets">
+          <button data-window="71">Large fire <small>71</small></button>
+          <button data-window="85">Spreads <small>85</small></button>
+          <button data-window="19">Burns out <small>19</small></button>
         </div>
-        <div class="row"><label for="win" class="hint" style="margin:0">Window</label><input id="win" class="num" type="number" min="0" value="71" style="width:90px"><button class="btn" id="winLoad">Load</button></div>
-        <div class="seg" id="wstsGrid" role="group" aria-label="Grid size" style="margin-top:10px">
-          <button data-grid="64" aria-pressed="false">64 × 64, trained</button>
-          <button data-grid="128" aria-pressed="true">128 × 128, never seen</button>
+        <div class="row"><label for="win">Window</label><input id="win" class="num" type="number" min="0" value="71"><button class="btn" id="winLoad">Load</button>
+          <div class="seg" id="wstsGrid" role="group" aria-label="Grid size" style="margin-left:auto">
+            <button data-grid="64" aria-pressed="false" title="The size the models were trained on">64</button>
+            <button data-grid="128" aria-pressed="true" title="Never seen in training">128, unseen</button>
+          </div>
         </div>
-        <p class="hint">Five observed days at 375 m. The NCAs take 6 small steps per day; the U-Net predicts one day at a time.</p>
+        <p class="hint">Five observed days. The NCAs take 6 steps a day.</p>
       </section>
 
     </aside>
@@ -252,13 +280,13 @@
       <button class="btn" id="fwd">Forward</button>
       <button class="btn" id="reset">Reset</button>
       <p class="clock num" id="clock">Step 0</p>
+      <p class="keys"><kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>R</kbd> resets, <kbd>F</kbd> <kbd>I</kbd> pick the brush, <kbd>G</kbd> shows all models.</p>
     </div>
     <div>
-      <h2>Fuel below zero <span id="ledgerNote">Cells per model at each step. A model that respects the physics stays on the zero line. Click or drag to move in time.</span></h2>
+      <h2>Fuel below zero <span id="ledgerNote"></span></h2>
       <canvas id="ledger" aria-label="Fuel below zero over time"></canvas>
     </div>
   </footer>
-  <p class="keys">Keyboard: <kbd>Space</kbd> plays and pauses, <kbd>←</kbd> and <kbd>→</kbd> step, <kbd>R</kbd> resets, <kbd>F</kbd> and <kbd>I</kbd> pick the brush, <kbd>G</kbd> switches between the map and all models.</p>
 </div>
 
 <script>
@@ -270,7 +298,7 @@ const ORDER = ["gt", "fc_nca", "unc_nca", "unet"];
 const CFG = {
   synthetic: {
     path: "/ws", stepKey: "step", maxKey: null, tick: 130, isoEvery: 4, kmPerCell: null,
-    truth: "Simulator", truthSub: "The rule-based simulator the models learned from",
+    truth: "Simulator", truthSub: "Rule-based, what the models learned from",
     vs: "Compared with the simulator", edgeKey: "Fire edge every 4 steps",
     clock: (n) => `Step ${n}`,
     unetSub: "266,690 parameters",
@@ -624,7 +652,7 @@ function render() {
   if (!e.models[selected]) selected = "fc_nca";
 
   if (view === "map") {
-    const cell = Math.max(2, Math.floor(512 / e.N));
+    const cell = Math.max(2, Math.floor(mapCv.parentElement.clientWidth * (window.devicePixelRatio || 1) / e.N));
     drawMap(mapCv, s, e, selected, cell, true);
     brushCv.width = mapCv.width; brushCv.height = mapCv.height;
     $("caption").textContent = captionFor(s, e, selected);
@@ -698,13 +726,13 @@ function renderGrid(s, e) {
       grid.appendChild(fig);
     }
   }
-  const cell = Math.max(2, Math.floor(272 / e.N));
+  $("caption").textContent = `All models, ${s.cfg.clock(e.step, s.max).toLowerCase()}. Click a map to open it on its own.`;
   keys.forEach((k, j) => {
     const fig = grid.children[j], m = e.d.metrics[k];
     fig.querySelector(".t").textContent = k === "gt" ? s.cfg.truth : NAMES[k];
     fig.querySelector(".v").textContent = k === "gt" ? "" : `IoU ${fmtIoU(m.iou)}`;
     const cv = fig.querySelector("canvas");
-    drawMap(cv, s, e, k, cell, false);
+    drawMap(cv, s, e, k, Math.max(2, Math.floor(cv.clientWidth * (window.devicePixelRatio || 1) / e.N)), false);
     cv.setAttribute("aria-label", captionFor(s, e, k));
   });
 }
@@ -774,8 +802,8 @@ function renderLedger(s) {
   ctx.beginPath(); ctx.moveTo(X(s.view), T); ctx.lineTo(X(s.view), cssH - B); ctx.stroke();
 
   const note = s.mode === "synthetic"
-    ? "Cells per model at each step. A model that respects the physics stays on the zero line. Click or drag to move in time."
-    : "Cells per model at each step. The U-Net doesn't track fuel, so it has no line. Click or drag to move in time.";
+    ? "in cells, per model and step. Physics keeps a model on zero. Click or drag to move in time."
+    : "in cells, per model and step. The U-Net doesn't track fuel. Click or drag to move in time.";
   $("ledgerNote").textContent = note;
 }
 
@@ -956,7 +984,30 @@ window.addEventListener("keydown", (ev) => {
   const fn = actions[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key];
   if (fn) { ev.preventDefault(); fn(); }
 });
-window.addEventListener("resize", () => render());
+// Size the composition to the space actually free between the bar and the ledger.
+const bodyEl = document.querySelector(".body");
+function fit() {
+  const root = document.documentElement, W = root.clientWidth;
+  if (W <= 900) {
+    root.style.setProperty("--side", `${Math.min(W - 40, 600)}px`);
+    root.style.setProperty("--inline", "20px");
+    return;
+  }
+  const rail = 400, gap = 28, cap = 48;
+  const free = bodyEl.clientHeight - 28 - cap;
+  const side = Math.floor(Math.max(300, Math.min(900, free, W - rail - gap - 40)));
+  root.style.setProperty("--side", `${side}px`);
+  root.style.setProperty("--inline", `${Math.max(20, Math.floor((W - side - gap - rail) / 2))}px`);
+}
+let lastSize = "";
+new ResizeObserver(() => {
+  const size = `${bodyEl.clientWidth}x${bodyEl.clientHeight}`;
+  if (size === lastSize) return;
+  lastSize = size;
+  fit();
+  render();
+}).observe(bodyEl);
+fit();
 document.fonts && document.fonts.ready.then(() => render());
 
 // ---------- Start ----------
