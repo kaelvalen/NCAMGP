@@ -23,10 +23,12 @@ from src.sim.wildfire import SimulatorConfig, WildfireSimulator
 class WildfireEpisode:
     """Single spatiotemporal wildfire trajectory."""
 
-    static: torch.Tensor  # (4, H, W)
+    static: torch.Tensor  # (C_s, H, W)
     fire: torch.Tensor  # (T+1, 1, H, W)
     fuel: torch.Tensor  # (T+1, 1, H, W)
     seed: int
+    dynamic_forcing: Optional[torch.Tensor] = None  # optional (T, C_d, H, W) daily/hourly forcing
+    valid_mask: Optional[torch.Tensor] = None  # optional (T+1, 1, H, W) bool valid-observation mask
 
 
 class WildfireEpisodeSource(ABC):

@@ -31,12 +31,15 @@ class _RolloutMixin:
         u = u0
         fires = []
         fuels = []
+        is_time_varying = static.ndim == 5
+        n_forcing = int(static.shape[1]) if is_time_varying else 1
         for t in range(steps):
             if firebreak_at is not None and t == firebreak_at[0]:
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            f, u = self.step(static, f, u)
+            st_t = static[:, min(t, n_forcing - 1)] if is_time_varying else static
+            f, u = self.step(st_t, f, u)
             fires.append(f)
             fuels.append(u)
         return torch.stack(fires, dim=1), torch.stack(fuels, dim=1)
@@ -234,6 +237,27 @@ class WildfireUNet(_RolloutMixin, nn.Module):
         """Single-step fire probability prediction in (0, 1) for NDWS next-day forecasting."""
         logits = self.forward_logits(static, fire, fuel)
         return torch.sigmoid(logits[:, 0:1])
+
+    def rollout_fire_probs(
+        self,
+        forcing: torch.Tensor,
+        f0: torch.Tensor,
+        u0: torch.Tensor,
+        steps: int,
+    ) -> torch.Tensor:
+        """Autoregressive multi-day fire probability rollout returning (B, steps, 1, H, W).
+
+        Accepts either 4D static `(B, C, H, W)` or 5D time-varying `(B, T, C, H, W)` forcing.
+        """
+        f = f0
+        preds = []
+        is_time_varying = forcing.ndim == 5
+        n_forcing = int(forcing.shape[1]) if is_time_varying else 1
+        for d in range(steps):
+            st_d = forcing[:, min(d, n_forcing - 1)] if is_time_varying else forcing
+            f = self.predict_fire_prob(st_d, f, u0)
+            preds.append(f)
+        return torch.stack(preds, dim=1)
 
     def step(
         self,
