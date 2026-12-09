@@ -31,16 +31,42 @@ from src.experiments.case_studies import _place_downwind_firebreak
 from src.metrics import compute_fire_mask_metrics, evaluate_rollout_horizons
 from src.sim.wildfire import SimulatorConfig, WildfireSimulator
 
-VARIANTS = ("fc_nca", "unc_nca", "unc_nca+clamp", "unet", "unet+clamp")
+VARIANTS = (
+    "fc_nca",
+    "unc_nca",
+    "unc_nca+clamp",
+    "unc_nca+mono_clamp",
+    "unet",
+    "unet+clamp",
+    "unet+mono_clamp",
+)
 DISPLAY = {
     "fc_nca": "FC-NCA",
     "unc_nca": "Unconstrained NCA",
     "unc_nca+clamp": "Unconstrained NCA + clamp",
+    "unc_nca+mono_clamp": "Unconstrained NCA + mono. clamp",
     "unet": "2D U-Net",
     "unet+clamp": "2D U-Net + clamp",
+    "unet+mono_clamp": "2D U-Net + mono. clamp",
 }
-SHORT = {"fc_nca": "FC-NCA", "unc_nca": "Unc. NCA", "unc_nca+clamp": "Unc. NCA\n+ clamp", "unet": "U-Net", "unet+clamp": "U-Net\n+ clamp"}
-COLORS = {"fc_nca": "#d4401f", "unc_nca": "#2b2622", "unc_nca+clamp": "#6f6a66", "unet": "#4f7f5a", "unet+clamp": "#9cc3a4"}
+SHORT = {
+    "fc_nca": "FC-NCA",
+    "unc_nca": "Unc. NCA",
+    "unc_nca+clamp": "Unc. NCA\n+ clamp",
+    "unc_nca+mono_clamp": "Unc. NCA\n+ mono",
+    "unet": "U-Net",
+    "unet+clamp": "U-Net\n+ clamp",
+    "unet+mono_clamp": "U-Net\n+ mono",
+}
+COLORS = {
+    "fc_nca": "#D94826",
+    "unc_nca": "#2B2B2B",
+    "unc_nca+clamp": "#6E6E6E",
+    "unc_nca+mono_clamp": "#A8A8A8",
+    "unet": "#2E6F95",
+    "unet+clamp": "#6BA3C2",
+    "unet+mono_clamp": "#A8CCE0",
+}
 
 
 class PostHocClamp(nn.Module):
@@ -78,9 +104,51 @@ class PostHocClamp(nn.Module):
         return torch.stack(fires, dim=1), torch.stack(fuels, dim=1)
 
 
+class PostHocMonotonicClamp(nn.Module):
+    """Clamp fire to [0, 1] and fuel monotonically to [0, u_prev] after every step."""
+
+    def __init__(self, inner: nn.Module) -> None:
+        super().__init__()
+        self.inner = inner
+
+    @torch.no_grad()
+    def rollout(
+        self,
+        static: torch.Tensor,
+        f0: torch.Tensor,
+        u0: torch.Tensor,
+        steps: int,
+        firebreak_at: Optional[Tuple[int, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        has_hidden = hasattr(self.inner, "init_hidden")
+        f, u = f0, u0.clamp(0.0, 1.0)
+        c = self.inner.init_hidden(f0) if has_hidden else None
+        fires, fuels = [], []
+        for t in range(steps):
+            if firebreak_at is not None and t == firebreak_at[0]:
+                mask = firebreak_at[1].to(device=u.device)
+                u = torch.where(mask, torch.zeros_like(u), u)
+                f = torch.where(mask, torch.zeros_like(f), f)
+            u_prev = u
+            if has_hidden:
+                f, u, c = self.inner.step(static, f, u, c)
+            else:
+                f, u = self.inner.step(static, f, u)
+            f = f.clamp(0.0, 1.0)
+            u = torch.minimum(u, u_prev).clamp_min(0.0)
+            fires.append(f)
+            fuels.append(u)
+        return torch.stack(fires, dim=1), torch.stack(fuels, dim=1)
+
+
 def variant_model(models: Dict[str, nn.Module], variant: str) -> nn.Module:
-    base = variant.replace("+clamp", "")
-    return PostHocClamp(models[base]).eval() if variant.endswith("+clamp") else models[base]
+    if variant.endswith("+mono_clamp"):
+        base = variant[: -len("+mono_clamp")]
+        return PostHocMonotonicClamp(models[base]).eval()
+    if variant.endswith("+clamp"):
+        base = variant[: -len("+clamp")]
+        return PostHocClamp(models[base]).eval()
+    return models[variant]
 
 
 def mean_std(vals: List[float]) -> Tuple[float, float]:
@@ -216,29 +284,37 @@ def main() -> None:
         ("firebreak", "break_regrowth_pct", "Fuel regrown inside the break (%)"),
         ("test64", "neg_fuel_pct", "Negative fuel (% cells), 64×64"),
     ]
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8))
+    fig, axes = plt.subplots(2, 3, figsize=(16, 8.5))
+    n_var = len(VARIANTS)
     for ax, (regime, key, title) in zip(axes.ravel(), panels):
         if regime == "firebreak":
             x = np.arange(len(widths))
-            bw = 0.16
+            bw = 0.80 / n_var
             for j, v in enumerate(VARIANTS):
                 r = [next(rr for rr in rows if rr["regime"] == f"firebreak_w{w}" and rr["variant"] == v) for w in widths]
-                ax.bar(x + (j - 2) * bw, [q[f"{key}_mean"] for q in r], bw, yerr=[q[f"{key}_std"] for q in r],
+                ms = np.array([q[f"{key}_mean"] for q in r], dtype=np.float64)
+                sd = np.array([q[f"{key}_std"] for q in r], dtype=np.float64)
+                yerr = np.vstack([np.minimum(ms, sd), sd])
+                ax.bar(x + (j - (n_var - 1) / 2.0) * bw, ms, bw, yerr=yerr,
                        color=COLORS[v], label=DISPLAY[v], capsize=2)
             ax.set_xticks(x)
             ax.set_xticklabels([f"width {w}" for w in widths])
         else:
             r = [next(rr for rr in rows if rr["regime"] == regime and rr["variant"] == v) for v in VARIANTS]
-            ax.bar(range(len(VARIANTS)), [q[f"{key}_mean"] for q in r], yerr=[q[f"{key}_std"] for q in r],
+            ms = np.array([q[f"{key}_mean"] for q in r], dtype=np.float64)
+            sd = np.array([q[f"{key}_std"] for q in r], dtype=np.float64)
+            yerr = np.vstack([np.minimum(ms, sd), sd])
+            ax.bar(range(n_var), ms, yerr=yerr,
                    color=[COLORS[v] for v in VARIANTS], capsize=3)
-            ax.set_xticks(range(len(VARIANTS)))
-            ax.set_xticklabels([SHORT[v] for v in VARIANTS], fontsize=8.5)
+            ax.set_xticks(range(n_var))
+            ax.set_xticklabels([SHORT[v] for v in VARIANTS], fontsize=8)
+        ax.set_ylim(bottom=0.0)
         ax.set_title(title, fontsize=10)
         ax.grid(axis="y", alpha=0.25)
     handles, labels = axes[1, 0].get_legend_handles_labels()
-    fig.suptitle(f"Post-hoc clamp(0, 1) ablation, mean ± std over {len(seeds)} seeds", fontsize=12)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
-    fig.legend(handles, labels, loc="lower center", ncol=len(VARIANTS), frameon=False, fontsize=9)
+    fig.suptitle(f"Post-hoc clamp(0, 1) and monotonic clamp ablation, mean ± std over {len(seeds)} seeds", fontsize=12)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=8.5)
     fig.savefig(out / "clamp_ablation.png", dpi=170)
 
     for r in rows:
