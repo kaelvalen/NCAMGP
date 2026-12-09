@@ -13,7 +13,6 @@ import math
 from pathlib import Path
 from typing import Dict, Optional
 
-import numpy as np
 import torch
 import yaml
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -44,6 +43,17 @@ WSTS_PRESETS = [
 ]
 
 
+def _b64(x: torch.Tensor, scale: float = 255.0) -> str:
+    """Pack a [0, 1] field (scale=255) or a boolean mask (scale=1) as base64 uint8 bytes."""
+    a = (x.detach().float().clamp(0.0, 1.0) * scale).round().to(torch.uint8).cpu().numpy()
+    return base64.b64encode(a.tobytes()).decode("ascii")
+
+
+def _unit(x: torch.Tensor) -> torch.Tensor:
+    lo, hi = x.min(), x.max()
+    return (x - lo) / (hi - lo).clamp_min(1.0e-6)
+
+
 class LiveSession:
     """Synchronized four-way synthetic simulation session (GT, FC-NCA, Unconstrained NCA, U-Net)."""
 
@@ -61,7 +71,6 @@ class LiveSession:
         self.seed = 42
         self.step_idx = 0
         self.spotting = False
-        self.show_neg_fuel = True
         self.wind_angle_deg = 0.0
         self.wind_speed = 0.65
 
@@ -70,6 +79,9 @@ class LiveSession:
         self.base_gust_y: Optional[torch.Tensor] = None
         self.states: Dict[str, Dict[str, Optional[torch.Tensor]]] = {}
         self.firebreak_mask: Optional[torch.Tensor] = None
+        # One entry per step so the client can scrub back and paint from there.
+        self.history: list = []
+        self.history_cap = 256
         self.reset(seed=self.seed, grid_size=self.grid_size)
 
     def reset(
@@ -83,6 +95,7 @@ class LiveSession:
         self.seed = int(seed)
         self.grid_size = int(grid_size)
         self.step_idx = 0
+        self.history = []
         if spotting is not None:
             self.spotting = bool(spotting)
 
@@ -120,6 +133,40 @@ class LiveSession:
                 "fuel": init.fuel.clone(),
                 "hidden": c_init,
             }
+        self._save()
+
+    def _save(self) -> None:
+        """Record the current step; repeated saves at one step (paint, wind) replace it."""
+        assert self.static is not None and self.firebreak_mask is not None
+        entry = {
+            "step": self.step_idx,
+            "static": self.static.clone(),
+            "firebreak": self.firebreak_mask.clone(),
+            "wind": (self.wind_angle_deg, self.wind_speed),
+            "states": {
+                k: {n: (t.clone() if t is not None else None) for n, t in st.items()}
+                for k, st in self.states.items()
+            },
+        }
+        if self.history and self.history[-1]["step"] == self.step_idx:
+            self.history[-1] = entry
+        else:
+            self.history.append(entry)
+            del self.history[: -self.history_cap]
+
+    def rewind(self, to: int) -> None:
+        """Restore step `to` (clamped to the oldest kept step) and forget every later step."""
+        target = max(int(to), self.history[0]["step"])
+        self.history = [e for e in self.history if e["step"] <= target]
+        e = self.history[-1]
+        self.step_idx = e["step"]
+        self.static = e["static"].clone()
+        self.firebreak_mask = e["firebreak"].clone()
+        self.wind_angle_deg, self.wind_speed = e["wind"]
+        self.states = {
+            k: {n: (t.clone() if t is not None else None) for n, t in st.items()}
+            for k, st in e["states"].items()
+        }
 
     def set_wind(self, angle_deg: float, speed: float) -> None:
         self.wind_angle_deg = float(angle_deg)
@@ -130,6 +177,8 @@ class LiveSession:
         wx = (self.wind_speed * math.cos(rad) + self.base_gust_x).clamp(-1.0, 1.0)
         wy = (self.wind_speed * math.sin(rad) + self.base_gust_y).clamp(-1.0, 1.0)
         self.static = torch.cat([self.static[:, 0:1], wx, wy, self.static[:, 3:4]], dim=1)
+        if self.history:
+            self._save()
 
     def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
         """Apply live ignition or zero-fuel firebreak brush identically to all 4 models."""
@@ -160,6 +209,7 @@ class LiveSession:
                     brush, torch.maximum(self.states[k]["fire"], spot), self.states[k]["fire"]
                 )
             self.firebreak_mask = self.firebreak_mask & (~brush)
+        self._save()
 
     @torch.no_grad()
     def step(self, n: int = 1) -> None:
@@ -191,54 +241,14 @@ class LiveSession:
                 self.states[k]["fuel"] = u_n
 
             self.step_idx += 1
-
-    def _encode_panel(self, key: str) -> str:
-        assert self.static is not None and self.firebreak_mask is not None
-        f = self.states[key]["fire"][0, 0].detach().float().cpu().numpy()
-        u = self.states[key]["fuel"][0, 0].detach().float().cpu().numpy()
-        z = self.static[0, 0].detach().float().cpu().numpy()
-        fb = self.firebreak_mask[0, 0].detach().cpu().numpy()
-
-        H, W = f.shape
-        rgba = np.empty((H, W, 4), dtype=np.uint8)
-        u_c = np.clip(u, 0.0, 1.0)
-        r = 0.11 + 0.14 * u_c + 0.08 * z
-        g = 0.12 + 0.43 * u_c + 0.05 * z
-        b = 0.10 + 0.07 * u_c + 0.06 * z
-
-        r[fb] = 0.72
-        g[fb] = 0.74
-        b[fb] = 0.78
-
-        # Negative fuel violation highlighted in cyan (synced with metrics.py violation_eps)
-        if self.show_neg_fuel:
-            neg = u < -self.violation_eps
-            r[neg] = 0.0
-            g[neg] = 0.86
-            b[neg] = 1.0
-
-        fc = np.clip(f, 0.0, 1.0)
-        alpha = np.clip(fc * 1.45, 0.0, 1.0)
-        fr = np.clip(0.97 + 0.03 * fc, 0.0, 1.0)
-        fg = np.clip(0.22 + 0.76 * fc, 0.0, 1.0)
-        fb_c = np.clip(0.04 + 0.30 * (fc * fc), 0.0, 1.0)
-
-        r = (1.0 - alpha) * r + alpha * fr
-        g = (1.0 - alpha) * g + alpha * fg
-        b = (1.0 - alpha) * b + alpha * fb_c
-
-        rgba[..., 0] = np.clip(r * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 1] = np.clip(g * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 2] = np.clip(b * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 3] = 255
-        return base64.b64encode(rgba.tobytes()).decode("ascii")
+            self._save()
 
     def snapshot(self) -> dict:
+        assert self.static is not None and self.firebreak_mask is not None
         gt_f = self.states["gt"]["fire"]
-        panels = {}
+        models = {}
         metrics = {}
         for k in self.MODEL_KEYS:
-            panels[k] = self._encode_panel(k)
             u_cur = self.states[k]["fuel"]
             f_cur = self.states[k]["fire"]
             neg_cells = int((u_cur < -self.violation_eps).sum().item())
@@ -253,6 +263,11 @@ class LiveSession:
                 "active_cells": active_cells,
                 "neg_fuel_cells": neg_cells,
                 "mean_fuel": round(float(u_cur.mean().item()), 4),
+                "threshold": self.fire_threshold,
+            }
+            models[k] = {
+                "fire": _b64(f_cur[0, 0]),
+                "neg": _b64(u_cur[0, 0] < -self.violation_eps, 1.0),
             }
 
         return {
@@ -262,8 +277,13 @@ class LiveSession:
             "wind_angle": round(self.wind_angle_deg, 1),
             "wind_speed": round(self.wind_speed, 2),
             "spotting": self.spotting,
-            "show_neg_fuel": self.show_neg_fuel,
-            "panels": panels,
+            "fields": {
+                "elev": _b64(_unit(self.static[0, 0])),
+                "valid": _b64(torch.ones_like(gt_f[0, 0]), 1.0),
+                "firebreak": _b64(self.firebreak_mask[0, 0], 1.0),
+                "ground": _b64(self.states["gt"]["fuel"][0, 0]),
+                "models": models,
+            },
             "metrics": metrics,
         }
 
@@ -342,7 +362,6 @@ class NDWSSession:
         self.chip_idx = 0
         self.k_step = 0
         self.perturbed = False
-        self.show_neg_fuel = True
 
         self.static: Optional[torch.Tensor] = None
         self.f0_base: Optional[torch.Tensor] = None
@@ -414,6 +433,13 @@ class NDWSSession:
             self.k_step += 1
 
     @torch.no_grad()
+    def rewind(self, to: int) -> None:
+        """Restart the rollout from the (possibly painted) initial state and run to sub-step `to`."""
+        self._reset_rollouts()
+        if int(to) > 0:
+            self.step(min(int(to), self.internal_steps))
+
+    @torch.no_grad()
     def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
         """Apply counterfactual zero-fuel firebreak or ignition brush on the NDWS chip."""
         assert self.f0_eff is not None and self.u0_eff is not None and self.firebreak_mask is not None
@@ -439,65 +465,6 @@ class NDWSSession:
         if target_k > 0:
             self.step(target_k)
 
-    def _encode_ndws_panel(
-        self,
-        fire: torch.Tensor,
-        fuel: torch.Tensor,
-        valid_mask: torch.Tensor,
-        show_neg_fuel: bool,
-        show_firebreak: bool,
-        is_binary_gt: bool = False,
-    ) -> str:
-        assert self.firebreak_mask is not None
-        f = fire[0, 0].detach().float().cpu().numpy()
-        u = fuel[0, 0].detach().float().cpu().numpy()
-        vm = valid_mask[0, 0].detach().cpu().numpy().astype(bool)
-        fb = self.firebreak_mask[0, 0].detach().cpu().numpy().astype(bool)
-
-        H, W = f.shape
-        rgba = np.empty((H, W, 4), dtype=np.uint8)
-        u_c = np.clip(u, 0.0, 1.0)
-        r = 0.13 + 0.14 * u_c
-        g = 0.14 + 0.43 * u_c
-        b = 0.12 + 0.08 * u_c
-
-        if show_firebreak:
-            r[fb] = 0.78
-            g[fb] = 0.80
-            b[fb] = 0.84
-
-        # Cloud / nodata (-1) pixels rendered in distinct muted slate gray (not green fuel).
-        cloud = ~vm
-        r[cloud] = 0.44
-        g[cloud] = 0.49
-        b[cloud] = 0.57
-
-        # Cyan negative-fuel overlay synced with metrics.py (u < -1e-3) on valid pixels.
-        if show_neg_fuel:
-            neg = (u < -self.violation_eps) & vm
-            r[neg] = 0.0
-            g[neg] = 0.86
-            b[neg] = 1.0
-
-        fc = np.clip(f, 0.0, 1.0)
-        if is_binary_gt:
-            alpha = (fc >= 0.5).astype(np.float32) * 0.94 * vm.astype(np.float32)
-        else:
-            alpha = np.clip(fc * 1.5, 0.0, 1.0) * vm.astype(np.float32)
-        fr = np.clip(0.97 + 0.03 * fc, 0.0, 1.0)
-        fg = np.clip(0.24 + 0.74 * fc, 0.0, 1.0)
-        fb_c = np.clip(0.05 + 0.25 * (fc * fc), 0.0, 1.0)
-
-        r = (1.0 - alpha) * r + alpha * fr
-        g = (1.0 - alpha) * g + alpha * fg
-        b = (1.0 - alpha) * b + alpha * fb_c
-
-        rgba[..., 0] = np.clip(r * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 1] = np.clip(g * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 2] = np.clip(b * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 3] = 255
-        return base64.b64encode(rgba.tobytes()).decode("ascii")
-
     def snapshot(self) -> dict:
         assert (
             self.f0_eff is not None
@@ -507,32 +474,15 @@ class NDWSSession:
             and self.prev_valid is not None
             and self.target_valid is not None
             and self.unet_prob is not None
+            and self.static is not None
+            and self.firebreak_mask is not None
         )
 
-        panels = {
-            "prev": self._encode_ndws_panel(
-                self.f0_eff, self.u0_eff, self.prev_valid,
-                show_neg_fuel=False, show_firebreak=True, is_binary_gt=True,
-            ),
-            "gt": self._encode_ndws_panel(
-                self.target_fire, self.u0_base, self.target_valid,
-                show_neg_fuel=False, show_firebreak=False, is_binary_gt=True,
-            ),
-            "fc_nca": self._encode_ndws_panel(
-                self.nca_states["fc_nca"]["fire"], self.nca_states["fc_nca"]["fuel"], self.target_valid,
-                show_neg_fuel=self.show_neg_fuel, show_firebreak=True, is_binary_gt=False,
-            ),
-            "unc_nca": self._encode_ndws_panel(
-                self.nca_states["unc_nca"]["fire"], self.nca_states["unc_nca"]["fuel"], self.target_valid,
-                show_neg_fuel=self.show_neg_fuel, show_firebreak=True, is_binary_gt=False,
-            ),
-            "unet": self._encode_ndws_panel(
-                self.unet_prob, self.u0_eff, self.target_valid,
-                show_neg_fuel=False, show_firebreak=True, is_binary_gt=False,
-            ),
-        }
-
         vm = self.target_valid
+        models: Dict[str, dict] = {
+            "gt": {"fire": _b64(self.target_fire[0, 0])},
+            "unet": {"fire": _b64(self.unet_prob[0, 0])},
+        }
         gt_active = int(((self.target_fire >= 0.5) & vm).sum().item())
         prev_active = int(((self.f0_eff >= 0.5) & self.prev_valid).sum().item())
         cloud_pct = round(float((~vm).float().mean().item() * 100.0), 1)
@@ -564,6 +514,10 @@ class NDWSSession:
                 "mean_fuel": round(float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4),
                 "threshold": round(tau, 2),
             }
+            models[name] = {
+                "fire": _b64(f_cur[0, 0]),
+                "neg": _b64(((u_cur < -self.violation_eps) & vm)[0, 0], 1.0),
+            }
 
         tau_u = self.runtime.thresholds["unet"]
         m_u = compute_masked_binary_metrics(self.unet_prob, self.target_fire, vm, threshold=tau_u)
@@ -584,8 +538,14 @@ class NDWSSession:
             "k_max": self.internal_steps,
             "grid_size": 64,
             "perturbed": self.perturbed,
-            "show_neg_fuel": self.show_neg_fuel,
-            "panels": panels,
+            "fields": {
+                "elev": _b64(_unit(self.static[0, 0])),
+                "valid": _b64(vm[0, 0], 1.0),
+                "firebreak": _b64(self.firebreak_mask[0, 0], 1.0),
+                "ground": _b64(self.u0_eff[0, 0]),
+                "prev_fire": _b64(((self.f0_eff >= 0.5) & self.prev_valid)[0, 0], 1.0),
+                "models": models,
+            },
             "metrics": metrics,
         }
 
@@ -668,7 +628,6 @@ class WSTSSession:
         self.window_idx = 0
         self.day_idx = 0
         self.perturbed = False
-        self.show_neg_fuel = True
 
         self.forcing: Optional[torch.Tensor] = None  # (1, T, 16, H, W)
         self.f0_base: Optional[torch.Tensor] = None  # (1, 1, H, W)
@@ -751,6 +710,13 @@ class WSTSSession:
             self.day_idx += 1
 
     @torch.no_grad()
+    def rewind(self, to: int) -> None:
+        """Restart the rollout from the (possibly painted) day-0 state and run to day `to`."""
+        self._reset_rollouts()
+        if int(to) > 0:
+            self.step(min(int(to), self.horizon))
+
+    @torch.no_grad()
     def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
         """Apply counterfactual zero-fuel firebreak or ignition brush on day-0 WSTS state."""
         assert self.f0_eff is not None and self.u0_eff is not None and self.firebreak_mask is not None
@@ -776,63 +742,6 @@ class WSTSSession:
         if target_day > 0:
             self.step(target_day)
 
-    def _encode_wsts_panel(
-        self,
-        fire: torch.Tensor,
-        fuel: torch.Tensor,
-        valid_mask: torch.Tensor,
-        show_neg_fuel: bool,
-        show_firebreak: bool,
-        is_binary_gt: bool = False,
-    ) -> str:
-        assert self.firebreak_mask is not None
-        f = fire[0, 0].detach().float().cpu().numpy()
-        u = fuel[0, 0].detach().float().cpu().numpy()
-        vm = valid_mask[0, 0].detach().cpu().numpy().astype(bool)
-        fb = self.firebreak_mask[0, 0].detach().cpu().numpy().astype(bool)
-
-        H, W = f.shape
-        rgba = np.empty((H, W, 4), dtype=np.uint8)
-        u_c = np.clip(u, 0.0, 1.0)
-        r = 0.13 + 0.14 * u_c
-        g = 0.14 + 0.43 * u_c
-        b = 0.12 + 0.08 * u_c
-
-        if show_firebreak:
-            r[fb] = 0.78
-            g[fb] = 0.80
-            b[fb] = 0.84
-
-        missing = ~vm
-        r[missing] = 0.44
-        g[missing] = 0.49
-        b[missing] = 0.57
-
-        if show_neg_fuel:
-            neg = (u < -self.violation_eps) & vm
-            r[neg] = 0.0
-            g[neg] = 0.86
-            b[neg] = 1.0
-
-        fc = np.clip(f, 0.0, 1.0)
-        if is_binary_gt:
-            alpha = (fc >= 0.5).astype(np.float32) * 0.94 * vm.astype(np.float32)
-        else:
-            alpha = np.clip(fc * 1.45, 0.0, 1.0) * vm.astype(np.float32)
-        fr = np.clip(0.97 + 0.03 * fc, 0.0, 1.0)
-        fg = np.clip(0.24 + 0.74 * fc, 0.0, 1.0)
-        fb_c = np.clip(0.05 + 0.25 * (fc * fc), 0.0, 1.0)
-
-        r = (1.0 - alpha) * r + alpha * fr
-        g = (1.0 - alpha) * g + alpha * fg
-        b = (1.0 - alpha) * b + alpha * fb_c
-
-        rgba[..., 0] = np.clip(r * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 1] = np.clip(g * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 2] = np.clip(b * 255.0, 0, 255).astype(np.uint8)
-        rgba[..., 3] = 255
-        return base64.b64encode(rgba.tobytes()).decode("ascii")
-
     def snapshot(self) -> dict:
         assert (
             self.f0_base is not None
@@ -842,6 +751,8 @@ class WSTSSession:
             and self.prev_valid is not None
             and self.target_valid is not None
             and self.unet_fire is not None
+            and self.forcing is not None
+            and self.firebreak_mask is not None
         )
 
         if self.day_idx == 0:
@@ -851,25 +762,10 @@ class WSTSSession:
             gt_fire = self.target_fire[:, self.day_idx - 1]
             vm = self.target_valid[:, self.day_idx - 1]
 
-        panels = {
-            "gt": self._encode_wsts_panel(
-                gt_fire, self.u0_base, vm,
-                show_neg_fuel=False, show_firebreak=False, is_binary_gt=True,
-            ),
-            "fc_nca": self._encode_wsts_panel(
-                self.nca_states["fc_nca"]["fire"], self.nca_states["fc_nca"]["fuel"], vm,
-                show_neg_fuel=self.show_neg_fuel, show_firebreak=True, is_binary_gt=(self.day_idx == 0),
-            ),
-            "unc_nca": self._encode_wsts_panel(
-                self.nca_states["unc_nca"]["fire"], self.nca_states["unc_nca"]["fuel"], vm,
-                show_neg_fuel=self.show_neg_fuel, show_firebreak=True, is_binary_gt=(self.day_idx == 0),
-            ),
-            "unet": self._encode_wsts_panel(
-                self.unet_fire, self.u0_eff, vm,
-                show_neg_fuel=False, show_firebreak=True, is_binary_gt=(self.day_idx == 0),
-            ),
+        models: Dict[str, dict] = {
+            "gt": {"fire": _b64(gt_fire[0, 0])},
+            "unet": {"fire": _b64(self.unet_fire[0, 0])},
         }
-
         gt_active = int(((gt_fire >= 0.5) & vm).sum().item())
         missing_pct = round(float((~vm).float().mean().item() * 100.0), 1)
 
@@ -895,6 +791,10 @@ class WSTSSession:
                 "mean_fuel": round(float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4),
                 "threshold": round(tau, 2),
             }
+            models[name] = {
+                "fire": _b64(f_cur[0, 0]),
+                "neg": _b64(((u_cur < -self.violation_eps) & vm)[0, 0], 1.0),
+            }
 
         tau_u = 0.5 if self.day_idx == 0 else self.runtime.thresholds["unet"]
         m_u = compute_masked_binary_metrics(self.unet_fire, gt_fire, vm, threshold=tau_u)
@@ -916,8 +816,14 @@ class WSTSSession:
             "steps_per_day": self.steps_per_day,
             "grid_size": self.grid_size,
             "perturbed": self.perturbed,
-            "show_neg_fuel": self.show_neg_fuel,
-            "panels": panels,
+            "fields": {
+                # Topography leads the 16 forcing channels; channel 0 is elevation.
+                "elev": _b64(_unit(self.forcing[0, 0, 0])),
+                "valid": _b64(vm[0, 0], 1.0),
+                "firebreak": _b64(self.firebreak_mask[0, 0], 1.0),
+                "ground": _b64(self.u0_eff[0, 0]),
+                "models": models,
+            },
             "metrics": metrics,
         }
 
@@ -1049,8 +955,8 @@ def create_app(
                     )
                 elif cmd == "spotting":
                     session.spotting = bool(msg.get("enabled", False))
-                elif cmd == "overlay":
-                    session.show_neg_fuel = bool(msg.get("show_neg_fuel", True))
+                elif cmd == "rewind":
+                    session.rewind(int(msg.get("to", 0)))
                 await ws.send_json(session.snapshot())
         except WebSocketDisconnect:
             return
@@ -1090,8 +996,8 @@ def create_app(
                         y=int(msg.get("y", 0)),
                         radius=int(msg.get("radius", 2)),
                     )
-                elif cmd == "overlay":
-                    session.show_neg_fuel = bool(msg.get("show_neg_fuel", True))
+                elif cmd == "rewind":
+                    session.rewind(int(msg.get("to", 0)))
                 await ws.send_json(session.snapshot())
         except WebSocketDisconnect:
             return
@@ -1132,8 +1038,8 @@ def create_app(
                         y=int(msg.get("y", 0)),
                         radius=int(msg.get("radius", 2)),
                     )
-                elif cmd == "overlay":
-                    session.show_neg_fuel = bool(msg.get("show_neg_fuel", True))
+                elif cmd == "rewind":
+                    session.rewind(int(msg.get("to", 0)))
                 await ws.send_json(session.snapshot())
         except WebSocketDisconnect:
             return
