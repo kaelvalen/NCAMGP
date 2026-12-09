@@ -28,7 +28,7 @@ src/
   experiments/wsts_benchmark.py  # 3-seed WSTS multi-day (T=5) & zero-shot 64->128 real-satellite benchmark
   demo/
     server.py                    # FastAPI + WebSocket backend for Synthetic, lazy NDWS 1km, and lazy WSTS 375m
-    static/index.html            # Minimal 3-mode scientific workbench (Synthetic, NDWS 1km, WSTS 375m 64/128)
+    static/index.html            # Map workbench: error map, fuel-below-zero ledger as timeline, all-models view
 tests/                           # Unit tests for physics invariants, scaling, VRAM budget, NDWS, WSTS, pipeline, demo
 ```
 
@@ -71,7 +71,7 @@ Run the three multi-seed case-study experiments (zero-shot `64 -> 128 -> 256` sc
 uv run python -m src.experiments.case_studies --config configs/default.yaml
 ```
 
-Launch the interactive 3-mode web workbench at `http://127.0.0.1:8000` (Synthetic Simulator, lazy-loaded NDWS 1km with presets `#915`, `#346`, `#1387`, `#1434`, and lazy-loaded WSTS 375m 5-day rollout with live `64x64` / `128x128 Zero-Shot` grid toggle, presets `#71`, `#85`, `#19`, counterfactual firebreak painting, negative-fuel overlay toggle, and keyboard shortcuts):
+Launch the workbench at `http://127.0.0.1:8000`. It has three data modes (simulated, NDWS 1 km with chips 915, 346, 1387 and 1434, WSTS 375 m with windows 71, 85 and 19 at 64 or 128 cells). The map colours each model's fire against the truth, the chart underneath counts cells with fuel below zero at every step and doubles as the timeline, and you can step back, paint a firebreak or ignition, and let the run continue from there. NDWS and WSTS load only when their tab is opened:
 
 ```bash
 uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000

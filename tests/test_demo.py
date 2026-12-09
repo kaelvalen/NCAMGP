@@ -60,11 +60,10 @@ def test_demo_health_and_websocket_flow(tmp_path):
 
     r_index = client.get("/")
     assert r_index.status_code == 200
-    assert "Fuel-Conserving NCA Wildfire Spread" in r_index.text
-    assert "u &lt; -1e-3" in r_index.text
-    assert "Cloud / nodata (-1)" in r_index.text
-    assert "Historical Day t+1 (unperturbed)" in r_index.text
-    assert "Historical GT (unperturbed)" in r_index.text
+    assert "Fire spread workbench" in r_index.text
+    assert "Fuel below zero" in r_index.text
+    assert "No satellite data" in r_index.text
+    assert "fonts.googleapis.com/css2?family=Overpass" in r_index.text
     for preset_id in ("915", "346", "1387", "1434"):
         assert f'data-chip="{preset_id}"' in r_index.text
     for wsts_id in ("71", "85", "19"):
