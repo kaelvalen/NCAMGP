@@ -45,7 +45,7 @@ HATCHES = {
 
 DISPLAY_NAMES = {
     "fc_nca": "FC-NCA (Proposed)",
-    "fc_nca_t0": "FC-NCA (p_t0 = 0.25)",
+    "fc_nca_t0": r"FC-NCA ($p_{t_0} = 0.25$)",
     "unc_nca": "Unconstrained NCA",
     "unc_nca+clamp": "Unconstrained NCA + clamp",
     "unc_nca+mono_clamp": "Unconstrained NCA + mono. clamp",
@@ -71,6 +71,7 @@ def _setup_rc() -> None:
     plt.rcParams.update(
         {
             "font.family": "DejaVu Sans",
+            "mathtext.fontset": "dejavusans",
             "font.size": 9.5,
             "axes.titlesize": 10.5,
             "axes.titleweight": "bold",
@@ -189,7 +190,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
 
     handles, labels = axes[1, 0].get_legend_handles_labels()
     fig.suptitle(
-        "Post-hoc clamp(0, 1) and monotonic clamp(0, u_t) ablation (3 seeds, mean ± std)",
+        r"Post-hoc clamp(0, 1) and monotonic clamp(0, $u_t$) ablation (3 seeds, mean ± std)",
         fontsize=12.0,
         fontweight="bold",
         y=0.985,
@@ -293,7 +294,7 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
         ax.xaxis.set_major_locator(FixedLocator(step_ticks))
         ax.xaxis.set_major_formatter(FixedFormatter([str(t) for t in step_ticks]))
         ax.xaxis.set_minor_locator(FixedLocator([]))
-        ax.set_xlabel("Rollout step t")
+        ax.set_xlabel(r"Rollout step $t$")
 
     axes[0].set_ylabel("IoU")
     axes[0].set_ylim(0.60, 0.99)
@@ -304,14 +305,14 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
     axes[1].set_title("Per-step recall and precision", pad=6)
 
     axes[2].set_xticks([0, 1, 2, 4, 8, 16])
-    axes[2].set_xlabel("Start time t0 (hidden state c0 = 0)")
+    axes[2].set_xlabel(r"Start time $t_0$ (hidden state $c_0 = 0$)")
     axes[2].set_ylabel("One-step IoU")
     axes[2].set_ylim(0.68, 1.01)
-    axes[2].set_title("One-step IoU by starting time t0", pad=6)
+    axes[2].set_title(r"One-step IoU by starting time $t_0$", pad=6)
 
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(
-        "Synthetic step-1 (t = 1) diagnosis and p_t0 = 0.25 verification (3 seeds, mean ± std)",
+        r"Synthetic step-1 ($t = 1$) diagnosis and $p_{t_0} = 0.25$ verification (3 seeds, mean ± std)",
         fontsize=11.5,
         fontweight="bold",
         y=0.99,
@@ -351,7 +352,7 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     ax0.set_xticklabels([lbl for _, lbl in metrics])
     ax0.set_ylim(0.0, 0.44)
     ax0.set_ylabel("Score (valid pixels)")
-    ax0.set_title("Overall NDWS test performance (N = 1,689)", pad=6)
+    ax0.set_title(r"Overall NDWS test performance ($N = 1{,}689$)", pad=6)
     ax0.grid(axis="x", visible=False)
 
     ax1 = axes[1]
@@ -359,7 +360,7 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     sub_specs = [
         ("local_within_K", "Local spread\n(≤ 8 km, 43.0%)"),
         ("nonlocal_beyond_K", "Non-local jump\n(> 8 km, 45.0%)"),
-        ("heavy_prev_cloud", "Cloudy day t\n(> 5% cloud, 5.9%)"),
+        ("heavy_prev_cloud", "Cloudy day $t$\n(> 5% cloud, 5.9%)"),
     ]
     x1 = np.arange(len(sub_specs))
     bw1 = 0.19
@@ -382,14 +383,14 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     ax1.set_xticklabels([lbl for _, lbl in sub_specs], fontsize=8.0)
     ax1.set_ylim(0.0, 0.44)
     ax1.set_ylabel("PR-AUC (valid pixels)")
-    ax1.set_title("PR-AUC by subset (K = 8 internal substeps)", pad=6)
+    ax1.set_title(r"PR-AUC by subset ($K = 8$ internal substeps)", pad=6)
     ax1.grid(axis="x", visible=False)
 
     ax2 = axes[2]
     ax2.set_axisbelow(True)
     v_specs = [
-        ("neg_fuel_rate", "Negative fuel\n(u < −10⁻³)"),
-        ("fuel_increase_rate", "Fuel increase\n(Δu > 10⁻³)"),
+        ("neg_fuel_rate", "Negative fuel\n" + r"($u < -10^{-3}$)"),
+        ("fuel_increase_rate", "Fuel increase\n" + r"($\Delta u > 10^{-3}$)"),
     ]
     x2 = np.arange(len(v_specs))
     bw2 = 0.30
@@ -422,7 +423,7 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     ax2.set_yticks([0, 20, 40, 60, 80, 100])
     ax2.set_ylim(0.0, 106.0)
     ax2.set_ylabel("Violation rate (%)")
-    ax2.set_title("Internal K = 8 fuel violations (U-Net: N/A)", pad=6)
+    ax2.set_title(r"Internal $K = 8$ fuel violations (U-Net: N/A)", pad=6)
     ax2.grid(axis="x", visible=False)
 
     handles, labels = ax0.get_legend_handles_labels()
