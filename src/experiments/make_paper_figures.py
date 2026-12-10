@@ -1,5 +1,5 @@
 """Generate publication-grade 300-DPI English figures for paper/figures/ with a single
-locked color palette, zero redundant figure suptitles, and Round 1-2 findings integrated:
+locked color palette, zero redundant figure suptitles, and Round 1-4 findings integrated:
   1. paper/figures/fig1_clamp_ablation.png
   2. paper/figures/fig2_step1_diagnosis.png
   3. paper/figures/fig3_ndws_benchmark.png
@@ -15,27 +15,30 @@ from typing import List, Sequence
 import matplotlib
 
 matplotlib.use("Agg")
+from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedFormatter, FixedLocator
 import numpy as np
 
 # Single locked palette across all manuscript figures
 PALETTE = {
-    "fc_nca": "#D94826",              # vermilion (primary FC-NCA)
-    "fc_nca_tau": "#9E2A12",          # deep vermilion (tau = 1e-2 / Weak Fuel)
-    "fc_nca_weak": "#9E2A12",         # deep vermilion (Weak Fuel lambda_dep = 1.0)
+    "fc_nca": "#D94826",              # vermilion (FC-NCA Final / primary)
+    "fc_nca_base": "#F28B66",         # light vermilion (FC-NCA Baseline / ablation)
+    "fc_nca_weak": "#D94826",         # vermilion (FC-NCA Final on WSTS)
     "fc_nca_t0": "#F28B66",           # light vermilion (p_t0 = 0.25)
     "fc_nca_k8": "#F28B66",           # light vermilion (K = 8)
     "fc_nca_k16": "#D94826",          # vermilion (K = 16)
     "fc_nca_k32": "#9E2A12",          # deep vermilion (K = 32)
-    "fc_nca_hybrid": "#9E2A12",       # deep vermilion (Scar-Gated Hybrid)
+    "fc_nca_hybrid": "#9E2A12",       # deep vermilion (Agnostic Scar-Gated Hybrid)
     "unc_nca": "#2B2B2B",             # charcoal
     "unc_nca_k32": "#6E6E6E",         # charcoal tint (Unc. NCA K = 32)
+    "unc_nca_reach": "#7A7A7A",       # charcoal tint (Unc. NCA + Reach. Mask)
     "unc_nca_pinn": "#595959",        # charcoal tint (Soft-Penalty)
     "unc_nca+clamp": "#7A7A7A",       # charcoal tint 1
     "unc_nca+mono_clamp": "#AEAEAE",  # charcoal tint 2
-    "unet": "#2E6F95",                # steel blue
-    "unet_nonorm": "#16425B",         # deep navy (No-Norm U-Net)
+    "unet": "#2E6F95",                # steel blue (2D U-Net GN)
+    "unet_nonorm": "#16425B",         # deep navy (2D U-Net No-Norm)
+    "unet_nonorm_reach": "#4A89AA",   # medium steel blue (No-Norm + Reach. Mask)
     "unet_native128": "#7EB2CC",      # soft steel blue (Native 128 GN U-Net)
     "unet_tiled": "#5E98B8",          # steel blue tint (Tiled Cosine)
     "unet+clamp": "#6CA4C4",          # steel blue tint 1
@@ -47,16 +50,18 @@ PALETTE = {
 
 HATCHES = {
     "fc_nca": None,
-    "fc_nca_tau": "//",
-    "fc_nca_weak": "//",
+    "fc_nca_base": "--",
+    "fc_nca_weak": None,
     "fc_nca_hybrid": "//",
     "unc_nca": None,
     "unc_nca_k32": "//",
+    "unc_nca_reach": "..",
     "unc_nca_pinn": "xx",
     "unc_nca+clamp": "//",
     "unc_nca+mono_clamp": "..",
     "unet": None,
     "unet_nonorm": "\\\\",
+    "unet_nonorm_reach": "//",
     "unet_native128": "..",
     "unet_tiled": "//",
     "unet+clamp": "//",
@@ -66,16 +71,18 @@ HATCHES = {
 }
 
 DISPLAY_NAMES = {
-    "fc_nca": "FC-NCA (Proposed)",
-    "fc_nca_tau": r"FC-NCA ($\tau = 10^{-2}$)",
-    "fc_nca_weak": r"FC-NCA + Weak Fuel ($\lambda_{\mathrm{dep}} = 1.0$)",
+    "fc_nca": "FC-NCA (Final)",
+    "fc_nca_base": "FC-NCA (Baseline)",
+    "fc_nca_weak": "FC-NCA (Final)",
     "fc_nca_t0": r"FC-NCA ($p_{t_0} = 0.25$)",
     "unc_nca": "Unconstrained NCA",
+    "unc_nca_reach": "Unc. NCA + Reach. Mask",
     "unc_nca_pinn": r"Unc. NCA + Soft-Penalty ($\lambda_{\mathrm{phys}} = 1.0$)",
     "unc_nca+clamp": "Unc. NCA + clamp",
     "unc_nca+mono_clamp": "Unc. NCA + mono. clamp",
     "unet": "2D U-Net (GN)",
     "unet_nonorm": "2D U-Net (No-Norm)",
+    "unet_nonorm_reach": "No-Norm U-Net + Reach. Mask",
     "unet_native128": "2D U-Net (GN, Native 128)",
     "unet_tiled": "2D U-Net (Tiled Cosine)",
     "unet+clamp": "2D U-Net + clamp",
@@ -91,13 +98,13 @@ def _setup_rc() -> None:
         {
             "font.family": "DejaVu Sans",
             "mathtext.fontset": "dejavusans",
-            "font.size": 9.3,
-            "axes.titlesize": 10.2,
+            "font.size": 9.2,
+            "axes.titlesize": 10.1,
             "axes.titleweight": "bold",
-            "axes.labelsize": 9.3,
-            "xtick.labelsize": 8.2,
+            "axes.labelsize": 9.2,
+            "xtick.labelsize": 7.9,
             "ytick.labelsize": 8.4,
-            "legend.fontsize": 8.2,
+            "legend.fontsize": 8.1,
             "axes.spines.top": False,
             "axes.spines.right": False,
             "axes.grid": True,
@@ -127,13 +134,14 @@ def _bounded_yerr(
 
 
 def make_fig1_clamp_ablation(out_dir: Path) -> None:
-    """2x3 synthetic ablation overview: scaling, misspecification, violations, and firebreaks."""
+    """2x3 synthetic ablation overview integrating Round 4 No-Norm U-Net, Reach. Mask, and Regimes A/B."""
     clamp = _read_csv(Path("outputs/ablations/clamp_ablation.csv"))
     pinn = _read_csv(Path("outputs/ablations/pinn_ablation.csv"))
     norm = _read_csv(Path("outputs/ablations/unet_norm_ablation.csv"))
     tiled = _read_csv(Path("outputs/rebuttal/tiled_unet_synthetic.csv"))
-    tau = _read_csv(Path("outputs/rebuttal/tau_ablation.csv"))
-    misspec = _read_csv(Path("outputs/rebuttal/misspecification_ablation.csv"))
+    syn_v3 = _read_csv(Path("outputs/rebuttal_v3/synthetic_nonorm_unet.csv"))
+    reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
+    hyb_v3 = _read_csv(Path("outputs/rebuttal_v3/hybrid_agnostic_misspec.csv"))
 
     def c_row(reg: str, var: str) -> dict:
         return next(r for r in clamp if r["regime"] == reg and r["variant"] == var)
@@ -144,98 +152,103 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     def n_row(reg: str) -> dict:
         return next(r for r in norm if r["regime"] == reg and r["model"] == "unet_pixel_ln")
 
-    t_ret = next(r for r in tau if r["mode"] == "retrained")
+    def s3_row(reg: str, model: str) -> dict:
+        return next(r for r in syn_v3 if r["regime"] == reg and r["model"] == model)
+
+    def r3_row(model: str) -> dict:
+        return next(
+            r for r in reach
+            if r["benchmark"] == "Synthetic" and r["model"] == model and abs(float(r["tau"]) - 0.01) < 1e-9
+        )
+
     t_cos = next(r for r in tiled if r["variant"] == "unet_tiled_cosine")
+    fc_fin_64 = s3_row("test64", "fc_nca_final")
+    fc_fin_256 = s3_row("zeroshot256", "fc_nca_final")
+    nn_64 = s3_row("test64", "unet_nonorm")
+    nn_256 = s3_row("zeroshot256", "unet_nonorm")
+    nn_reach = r3_row("unet_nonorm")
 
-    fig, axes = plt.subplots(2, 3, figsize=(15.5, 8.0))
+    fig, axes = plt.subplots(2, 3, figsize=(15.8, 8.2))
 
-    # --- Panel (a): Zero-shot 256x256 IoU across scaling & normalization baselines ---
+    # --- Panel (a): Zero-shot 256x256 IoU across scaling, normalization & reachability baselines ---
     ax = axes[0, 0]
     ax.set_axisbelow(True)
     scale_items = [
-        ("FC-NCA\n" + r"($\tau = 10^{-4}$)", float(c_row("zeroshot256", "fc_nca")["iou_mean"]), float(c_row("zeroshot256", "fc_nca")["iou_std"]), "fc_nca"),
-        ("FC-NCA\n" + r"($\tau = 10^{-2}$)", float(t_ret["iou_256_mean"]), float(t_ret["iou_256_std"]), "fc_nca_tau"),
-        ("Unc. NCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
+        ("FC-NCA\n(Final)", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
+        ("Unc.\nNCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
         ("Soft-\nPenalty", float(p_row("zeroshot256")["iou_mean"]), float(p_row("zeroshot256")["iou_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
         ("U-Net\n(Tiled)", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
         ("U-Net\n(LN)", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
+        ("U-Net\n(No-Norm)", float(nn_256["iou_mean"]), float(nn_256["iou_std"]), "unet_nonorm"),
+        ("No-Norm\n+ Reach.", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
     ]
     xs = np.arange(len(scale_items))
     for j, (lbl, m, s, key) in enumerate(scale_items):
         ye = _bounded_yerr([m], [s], lo=0.0, hi=1.0)
         ax.bar(
-            xs[j], m, width=0.70, yerr=ye, color=PALETTE[key], hatch=HATCHES[key],
+            xs[j], m, width=0.72, yerr=ye, color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            capsize=2.3, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xs)
-    ax.set_xticklabels([x[0] for x in scale_items], fontsize=7.6)
-    ax.set_ylim(0.0, 0.96)
+    ax.set_xticklabels([x[0] for x in scale_items], fontsize=7.1)
+    ax.set_ylim(0.0, 0.98)
     ax.set_ylabel("IoU")
     ax.set_title("(a) Zero-shot 256×256 scaling IoU", pad=6)
     ax.grid(axis="x", visible=False)
 
-    # --- Panel (b): Clean vs. Misspecified 64x64 IoU (+ Scar-Gated Hybrid) ---
+    # --- Panel (b): Model misspecification Regimes A & B (64x64 IoU, Agnostic Hybrid) ---
     ax = axes[0, 1]
     ax.set_axisbelow(True)
-    hybrid_mis = _read_csv(Path("outputs/rebuttal_v2/hybrid_misspec.csv"))
-    hyb_r = next(r for r in hybrid_mis if r["model"] == "fc_nca_hybrid")
     mis_models = [
-        ("FC-NCA\n(Strict)", "fc_nca", float(c_row("test64", "fc_nca")["iou_mean"]), float(c_row("test64", "fc_nca")["iou_std"])),
-        ("Hybrid\nFC-NCA", "fc_nca_hybrid", None, None),
-        ("Unc. NCA", "unc_nca", float(c_row("test64", "unc_nca")["iou_mean"]), float(c_row("test64", "unc_nca")["iou_std"])),
-        ("Soft-\nPenalty", "unc_nca_pinn", float(p_row("test64")["iou_mean"]), float(p_row("test64")["iou_std"])),
-        ("U-Net\n(GN)", "unet", float(c_row("test64", "unet")["iou_mean"]), float(c_row("test64", "unet")["iou_std"])),
+        ("FC-NCA\n(Strict)", "fc_nca_strict", "fc_nca"),
+        ("Agnostic\nHybrid", "fc_nca_agnostic_hybrid", "fc_nca_hybrid"),
+        ("Unc.\nNCA", "unc_nca", "unc_nca"),
+        ("Soft-\nPenalty", "unc_nca_pinn", "unc_nca_pinn"),
+        ("U-Net\n(GN)", "unet_gn", "unet"),
     ]
     xm = np.arange(len(mis_models))
     bwm = 0.36
-    for j, (lbl, mkey, cm, cs) in enumerate(mis_models):
-        if mkey == "fc_nca_hybrid":
-            mm, ms = float(hyb_r["iou_64_mean"]), float(hyb_r["iou_64_std"])
-            ax.bar(
-                xm[j], mm, width=bwm * 1.10, yerr=_bounded_yerr([mm], [ms], lo=0.0, hi=1.0),
-                color=PALETTE[mkey], alpha=0.72, hatch="//", edgecolor="#1F1F1F", linewidth=0.5,
-                capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
-            )
-            continue
-        mr = next(r for r in misspec if r["train_regime"] == "trained_on_misspec" and r["model"] == mkey)
-        mm, ms = float(mr["iou_mean"]), float(mr["iou_std"])
+    for j, (lbl, mkey, pkey) in enumerate(mis_models):
+        ra = next(r for r in hyb_v3 if r["regime"] == "regime_a" and r["model"] == mkey)
+        rb = next(r for r in hyb_v3 if r["regime"] == "regime_b" and r["model"] == mkey)
+        ma, sa = float(ra["iou_64_mean"]), float(ra["iou_64_std"])
+        mb, sb = float(rb["iou_64_mean"]), float(rb["iou_64_std"])
         ax.bar(
-            xm[j] - bwm / 2, cm, width=bwm * 0.92, yerr=_bounded_yerr([cm], [cs], lo=0.0, hi=1.0),
-            color=PALETTE[mkey], capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xm[j] - bwm / 2, ma, width=bwm * 0.92, yerr=_bounded_yerr([ma], [sa], lo=0.0, hi=1.0),
+            color=PALETTE[pkey], capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
         ax.bar(
-            xm[j] + bwm / 2, mm, width=bwm * 0.92, yerr=_bounded_yerr([mm], [ms], lo=0.0, hi=1.0),
-            color=PALETTE[mkey], alpha=0.45, hatch="//", edgecolor="#1F1F1F", linewidth=0.5,
-            capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xm[j] + bwm / 2, mb, width=bwm * 0.92, yerr=_bounded_yerr([mb], [sb], lo=0.0, hi=1.0),
+            color=PALETTE[pkey], alpha=0.50, hatch="//", edgecolor="#1F1F1F", linewidth=0.5,
+            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
-    from matplotlib.patches import Patch
     ax.legend(
         handles=[
-            Patch(facecolor="#555555", edgecolor="none", label="Clean simulator"),
-            Patch(facecolor="#555555", alpha=0.45, hatch="//", edgecolor="#1F1F1F", label="Misspecified (smoldering)"),
+            Patch(facecolor="#555555", edgecolor="none", label="Regime A (7.3% GT fuel inc.)"),
+            Patch(facecolor="#555555", alpha=0.50, hatch="//", edgecolor="#1F1F1F", label="Regime B (12.7% GT fuel inc.)"),
         ],
-        frameon=False, loc="upper right", fontsize=7.8, ncol=1,
+        frameon=False, loc="upper left", fontsize=7.6, ncol=1,
     )
     ax.set_xticks(xm)
-    ax.set_xticklabels([x[0] for x in mis_models], fontsize=7.6)
-    ax.set_ylim(0.0, 1.12)
+    ax.set_xticklabels([x[0] for x in mis_models], fontsize=7.5)
+    ax.set_ylim(0.0, 1.06)
     ax.set_ylabel("IoU (64×64)")
-    ax.set_title("(b) Clean vs. misspecified physics", pad=6)
+    ax.set_title("(b) Misspecification regimes A & B", pad=6)
     ax.grid(axis="x", visible=False)
 
     # --- Panel (c): 64x64 Fuel Increase (%) ---
     ax = axes[0, 2]
     ax.set_axisbelow(True)
     inc_items = [
-        ("FC-NCA", float(c_row("test64", "fc_nca")["fuel_inc_pct_mean"]), float(c_row("test64", "fc_nca")["fuel_inc_pct_std"]), "fc_nca"),
+        ("FC-NCA\n(Final)", float(fc_fin_64["fuel_inc_pct_mean"]), float(fc_fin_64["fuel_inc_pct_std"]), "fc_nca"),
         ("Unc.\nNCA", float(c_row("test64", "unc_nca")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca")["fuel_inc_pct_std"]), "unc_nca"),
-        ("Unc.\n+ clamp", float(c_row("test64", "unc_nca+clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca+clamp")["fuel_inc_pct_std"]), "unc_nca+clamp"),
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["fuel_inc_pct_mean"]), float(p_row("test64")["fuel_inc_pct_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("test64", "unet")["fuel_inc_pct_mean"]), float(c_row("test64", "unet")["fuel_inc_pct_std"]), "unet"),
-        ("U-Net\n+ mono", float(c_row("test64", "unet+mono_clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unet+mono_clamp")["fuel_inc_pct_std"]), "unet+mono_clamp"),
+        ("U-Net\n(No-Norm)", float(nn_64["fuel_inc_pct_mean"]), float(nn_64["fuel_inc_pct_std"]), "unet_nonorm"),
+        ("No-Norm\n+ Reach.", float(nn_reach["inc_64_mean"]), float(nn_reach["inc_64_std"]), "unet_nonorm_reach"),
     ]
     xi = np.arange(len(inc_items))
     for j, (lbl, m, s, key) in enumerate(inc_items):
@@ -243,35 +256,45 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             xi[j], m, width=0.70, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
             color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xi)
-    ax.set_xticklabels([x[0] for x in inc_items], fontsize=7.6)
-    ax.set_ylim(0.0, 38.0)
+    ax.set_xticklabels([x[0] for x in inc_items], fontsize=7.2)
+    ax.set_ylim(0.0, 36.0)
     ax.set_ylabel("Cell-steps (%)")
     ax.set_title("(c) Fuel increase (64×64 test)", pad=6)
     ax.grid(axis="x", visible=False)
 
     # --- Panels (d) & (e): Firebreak containment (%) and strip regrowth (%) ---
     fb_variants = (
-        ("fc_nca", "FC-NCA (" + r"$\tau = 10^{-4}$)"),
-        ("fc_nca_tau", "FC-NCA (" + r"$\tau = 10^{-2}$)"),
+        ("fc_nca", "FC-NCA (Final)"),
         ("unc_nca", "Unconstrained NCA"),
         ("unc_nca+mono_clamp", "Unc. NCA + mono. clamp"),
         ("unc_nca_pinn", "Unc. NCA + Soft-Penalty"),
         ("unet", "2D U-Net (GN)"),
-        ("unet+mono_clamp", "2D U-Net + mono. clamp"),
+        ("unet_nonorm", "2D U-Net (No-Norm)"),
+        ("unet_nonorm_reach", "No-Norm U-Net + Reach. Mask"),
     )
     widths = (1, 2, 3)
 
     def _fb_vals(var: str, metric: str) -> tuple[list[float], list[float]]:
         ms, sd = [], []
         for w in widths:
-            if var == "fc_nca_tau":
-                k_m = f"fb_w{w}_contain_mean" if metric == "containment_pct" else f"fb_w{w}_regrow_mean"
-                k_s = f"fb_w{w}_contain_std" if metric == "containment_pct" else f"fb_w{w}_regrow_std"
-                ms.append(float(t_ret[k_m]))
-                sd.append(float(t_ret[k_s]))
+            if var == "fc_nca":
+                r = s3_row(f"firebreak_w{w}", "fc_nca_final")
+                ms.append(float(r[f"{metric}_mean"]))
+                sd.append(float(r[f"{metric}_std"]))
+            elif var == "unet_nonorm":
+                r = s3_row(f"firebreak_w{w}", "unet_nonorm")
+                ms.append(float(r[f"{metric}_mean"]))
+                sd.append(float(r[f"{metric}_std"]))
+            elif var == "unet_nonorm_reach":
+                if metric == "containment_pct":
+                    ms.append(float(nn_reach[f"contain_w{w}_mean"]))
+                    sd.append(float(nn_reach[f"contain_w{w}_std"]))
+                else:
+                    ms.append(0.0)
+                    sd.append(0.0)
             elif var == "unc_nca_pinn":
                 r = p_row(f"firebreak_w{w}")
                 ms.append(float(r[f"{metric}_mean"]))
@@ -311,13 +334,13 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[1, 2]
     ax.set_axisbelow(True)
     neg_items = [
-        ("FC-NCA", float(c_row("test64", "fc_nca")["neg_fuel_pct_mean"]), float(c_row("test64", "fc_nca")["neg_fuel_pct_std"]), "fc_nca"),
+        ("FC-NCA\n(Final)", float(fc_fin_64["neg_fuel_pct_mean"]), float(fc_fin_64["neg_fuel_pct_std"]), "fc_nca"),
         ("Unc.\nNCA", float(c_row("test64", "unc_nca")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca")["neg_fuel_pct_std"]), "unc_nca"),
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["neg_fuel_pct_mean"]), float(p_row("test64")["neg_fuel_pct_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("test64", "unet")["neg_fuel_pct_mean"]), float(c_row("test64", "unet")["neg_fuel_pct_std"]), "unet"),
-        ("U-Net\n(LN)", float(n_row("test64")["neg_fuel_pct_mean"]), float(n_row("test64")["neg_fuel_pct_std"]), "unet_ln"),
-        ("U-Net\n+ mono", float(c_row("test64", "unet+mono_clamp")["neg_fuel_pct_mean"]), float(c_row("test64", "unet+mono_clamp")["neg_fuel_pct_std"]), "unet+mono_clamp"),
+        ("U-Net\n(No-Norm)", float(nn_64["neg_fuel_pct_mean"]), float(nn_64["neg_fuel_pct_std"]), "unet_nonorm"),
+        ("No-Norm\n+ Reach.", float(nn_reach["neg_64_mean"]), float(nn_reach["neg_64_std"]), "unet_nonorm_reach"),
     ]
     xn = np.arange(len(neg_items))
     for j, (lbl, m, s, key) in enumerate(neg_items):
@@ -325,10 +348,10 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             xn[j], m, width=0.70, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
             color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xn)
-    ax.set_xticklabels([x[0] for x in neg_items], fontsize=7.6)
+    ax.set_xticklabels([x[0] for x in neg_items], fontsize=7.2)
     ax.set_ylim(0.0, 11.5)
     ax.set_ylabel("Cells (%)")
     ax.set_title("(f) Negative fuel (64×64 test)", pad=6)
@@ -336,10 +359,10 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
 
     handles, labels = axes[1, 0].get_legend_handles_labels()
     fig.legend(
-        handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005),
-        ncol=4, frameon=False, columnspacing=1.4, fontsize=8.4,
+        handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.006),
+        ncol=4, frameon=False, columnspacing=1.3, fontsize=8.3,
     )
-    fig.tight_layout(rect=(0.0, 0.08, 1.0, 1.0))
+    fig.tight_layout(rect=(0.0, 0.085, 1.0, 1.0))
     fig.savefig(out_dir / "fig1_clamp_ablation.png", dpi=300)
     plt.close(fig)
 
@@ -354,6 +377,12 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
     all_fs = base_fs + t0_fs
 
     models = ["fc_nca", "fc_nca_t0", "unc_nca", "unet"]
+    legend_map = {
+        "fc_nca": r"FC-NCA ($p_{t_0} = 0$)",
+        "fc_nca_t0": r"FC-NCA ($p_{t_0} = 0.25$)",
+        "unc_nca": "Unconstrained NCA",
+        "unet": "2D U-Net (GN)",
+    }
     step_ticks = [1, 2, 3, 4, 5, 8, 16, 32]
 
     fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.2))
@@ -370,7 +399,7 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
         axes[0].errorbar(
             xs, y_iou, yerr=_bounded_yerr(y_iou, s_iou, lo=0.0, hi=1.0),
             color=col, linestyle=ls_main, marker=mk, markersize=5.2,
-            linewidth=lw, capsize=2.2, label=DISPLAY_NAMES[m],
+            linewidth=lw, capsize=2.2, label=legend_map[m],
         )
 
         y_rec = [float(r["recall_mean"]) for r in sub]
@@ -428,38 +457,50 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     summary = {r["model"]: r for r in _read_csv(Path("outputs/ndws/ndws_summary.csv"))}
     k_ab = _read_csv(Path("outputs/rebuttal/ndws_k_ablation.csv"))
     u_bands = {r["subset"]: r for r in _read_csv(Path("outputs/rebuttal/ndws_unet_bands.csv"))}
+    unc_k32 = _read_csv(Path("outputs/rebuttal_v2/ndws_unc_k32.csv"))
+    tau_cb = _read_csv(Path("outputs/rebuttal_v2/cross_benchmark_tau.csv"))
+    reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
 
-    order = ("fc_nca", "unc_nca", "unet", "persistence")
-    fig, axes = plt.subplots(1, 3, figsize=(15.4, 4.3))
+    fc_fin_ndws = next(r for r in tau_cb if r["benchmark"] == "NDWS_K8" and abs(float(r["tau"]) - 0.01) < 1e-9)
+    unc_reach_k8 = next(r for r in reach if r["benchmark"] == "NDWS" and r["model"] == "unc_nca_k8")
 
-    # --- Panel (a): Overall NDWS performance ---
+    fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.4))
+
+    # --- Panel (a): Overall NDWS performance (including Unc. NCA + Reach. Mask) ---
     ax0 = axes[0]
     ax0.set_axisbelow(True)
     metrics = [("pr_auc", "PR-AUC"), ("f1", "F1"), ("iou", "IoU")]
     x0 = np.arange(len(metrics))
-    bw0 = 0.19
-    for j, m in enumerate(order):
-        ms = [float(summary[m][f"{mk}_mean"]) for mk, _ in metrics]
-        sd = [float(summary[m][f"{mk}_std"]) for mk, _ in metrics]
+    series_a = [
+        ("fc_nca", r"FC-NCA (Final, $K = 8$)", fc_fin_ndws),
+        ("unc_nca", "Unconstrained NCA", summary["unc_nca"]),
+        ("unc_nca_reach", "Unc. NCA + Reach. Mask", unc_reach_k8),
+        ("unet", "2D U-Net (GN)", summary["unet"]),
+        ("persistence", "Persistence", summary["persistence"]),
+    ]
+    bw0 = 0.16
+    for j, (pkey, lbl, rec) in enumerate(series_a):
+        ms = [float(rec[f"{mk}_mean"]) for mk, _ in metrics]
+        sd = [float(rec[f"{mk}_std"]) for mk, _ in metrics]
         ax0.bar(
-            x0 + (j - 1.5) * bw0, ms, width=bw0 * 0.92,
+            x0 + (j - 2.0) * bw0, ms, width=bw0 * 0.90,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=1.0),
-            color=PALETTE[m], capsize=2.2,
-            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
-            label=DISPLAY_NAMES[m] if m != "fc_nca" else r"FC-NCA ($K = 8$)",
+            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
+            capsize=1.9, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            label=lbl,
         )
     ax0.set_xticks(x0)
     ax0.set_xticklabels([lbl for _, lbl in metrics])
-    ax0.set_ylim(0.0, 0.44)
+    ax0.set_ylim(0.0, 0.45)
     ax0.set_ylabel("Score (valid pixels)")
     ax0.set_title(r"(a) Overall NDWS test ($N = 1{,}689$)", pad=6)
-    ax0.legend(frameon=False, loc="upper right", fontsize=7.6)
+    ax0.legend(frameon=False, loc="upper right", fontsize=7.2)
     ax0.grid(axis="x", visible=False)
 
     # --- Panel (b): K-substep reach ablation across Chebyshev distance bands (+ Unc. NCA K=32) ---
     ax1 = axes[1]
     ax1.set_axisbelow(True)
-    unc_k32 = _read_csv(Path("outputs/rebuttal_v2/ndws_unc_k32.csv"))
     band_specs = [
         ("overall", "All\n(1,689)"),
         ("local_le_8", "≤ 8 km\n(727)"),
@@ -497,11 +538,11 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
             label=lbl,
         )
     ax1.set_xticks(x1)
-    ax1.set_xticklabels([lbl for _, lbl in band_specs], fontsize=7.6)
-    ax1.set_ylim(0.0, 0.44)
+    ax1.set_xticklabels([lbl for _, lbl in band_specs], fontsize=7.5)
+    ax1.set_ylim(0.0, 0.45)
     ax1.set_ylabel("PR-AUC (valid pixels)")
     ax1.set_title(r"(b) $K$-substep reach by Chebyshev ($L_\infty$) band", pad=6)
-    ax1.legend(frameon=False, loc="upper right", fontsize=7.3)
+    ax1.legend(frameon=False, loc="upper right", fontsize=7.2)
     ax1.grid(axis="x", visible=False)
 
     # --- Panel (c): Internal K = 8 fuel violations ---
@@ -521,7 +562,7 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
             x2 + (j - 0.5) * bw2, ms, width=bw2 * 0.90, yerr=yerr,
             color=PALETTE[m], capsize=2.8,
             error_kw={"elinewidth": 1.0, "ecolor": "#222222"},
-            label=DISPLAY_NAMES[m],
+            label="FC-NCA (Final)" if m == "fc_nca" else DISPLAY_NAMES[m],
         )
         for bar, val, up in zip(bars, ms, yerr[1]):
             label_y = min(val + up + 1.8, 99.0) if val > 0.1 else 2.0
@@ -572,7 +613,8 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
             )
             ms = np.array([float(r["pr_auc_mean"]) for r in sub])
             sd = np.array([float(r["pr_auc_std"]) for r in sub])
-            lw = 2.2 if m.startswith("fc_nca") else 1.7
+            lw = 2.2 if m == "fc_nca_weak" else 1.7
+            pkey = "fc_nca_base" if m == "fc_nca" else m
             if m in ("persistence", "fc_nca"):
                 ls = "--"
             elif m == "unet_nonorm":
@@ -581,13 +623,13 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
                 ls = ":"
             else:
                 ls = "-"
-            lbl = DISPLAY_NAMES[m] if m != "fc_nca" else "FC-NCA (Baseline)"
+            lbl = "FC-NCA (Final)" if m == "fc_nca_weak" else ("FC-NCA (Baseline)" if m == "fc_nca" else DISPLAY_NAMES[m])
             ax.plot(
                 days, ms, marker=marker, markersize=4.6, linewidth=lw,
-                linestyle=ls, color=PALETTE[m], label=lbl,
+                linestyle=ls, color=PALETTE[pkey], label=lbl,
             )
             if np.any(sd > 0) and m not in ("unet_native128",):
-                ax.fill_between(days, np.maximum(0.0, ms - sd), ms + sd, color=PALETTE[m], alpha=0.10)
+                ax.fill_between(days, np.maximum(0.0, ms - sd), ms + sd, color=PALETTE[pkey], alpha=0.10)
         ax.set_xticks(days)
         ax.set_xlabel("Forecast horizon (days)")
         ax.set_ylabel("PR-AUC (valid pixels)")
@@ -616,11 +658,12 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
                 rec = next(r for r in summary if int(r["grid_size"]) == g and r["model"] == m)
                 ms.append(100.0 * float(rec["reburn_rate_mean"]))
                 sd.append(100.0 * float(rec["reburn_rate_std"]))
+        pkey = "fc_nca_base" if m == "fc_nca" else m
         ax2.bar(
             x2 + (j - 2.5) * bw2, ms, width=bw2 * 0.88,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=100.0),
-            color=PALETTE[m], hatch=HATCHES.get(m),
-            edgecolor="#1F1F1F" if HATCHES.get(m) else "none", linewidth=0.5,
+            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
             capsize=1.8, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax2.set_xticks(x2)
