@@ -434,7 +434,7 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_title("Wildfire Spread Prediction with Fuel-Conserving Neural Cellular Automata (FC-NCA)"))
     add(p_center("Mehmet Arda Hakbilen", sz=23))
     add(p_center("Department of Software Engineering, Ankara University", sz=21, italic=True))
-    add(p_center("yintsukuyomi@proton.me", sz=19, before=20, after=40))
+    add(p_center("23291164@ogrenci.ankara.edu.tr", sz=19, before=20, after=40))
     add(p_center("December 2026 (Preview Draft)", sz=20, before=40, after=260))
 
     # Abstract + Keywords
