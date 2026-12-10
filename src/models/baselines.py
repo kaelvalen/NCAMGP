@@ -31,12 +31,15 @@ class _RolloutMixin:
         u = u0
         fires = []
         fuels = []
+        is_time_varying = static.ndim == 5
+        n_forcing = int(static.shape[1]) if is_time_varying else 1
         for t in range(steps):
             if firebreak_at is not None and t == firebreak_at[0]:
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            f, u = self.step(static, f, u)
+            st_t = static[:, min(t, n_forcing - 1)] if is_time_varying else static
+            f, u = self.step(st_t, f, u)
             fires.append(f)
             fuels.append(u)
         return torch.stack(fires, dim=1), torch.stack(fuels, dim=1)
@@ -149,20 +152,50 @@ class RuleBasedCA(_RolloutMixin, nn.Module):
         return f_next, u_next
 
 
-class _ConvBlock(nn.Module):
-    """Two 3x3 convolutions with GroupNorm + SiLU (no BatchNorm drift across grid sizes)."""
+class _PixelLayerNorm2d(nn.Module):
+    """Channel-only LayerNorm applied independently at each (h, w) pixel.
 
-    def __init__(self, in_ch: int, out_ch: int, num_groups: int = 8) -> None:
+    Unlike GroupNorm/BatchNorm, statistics depend solely on the C channels at a single
+    spatial location, making normalization 100% invariant to grid dimensions (H, W).
+    """
+
+    def __init__(self, num_channels: int, eps: float = 1e-5) -> None:
         super().__init__()
+        self.num_channels = int(num_channels)
+        self.eps = float(eps)
+        self.weight = nn.Parameter(torch.ones(self.num_channels))
+        self.bias = nn.Parameter(torch.zeros(self.num_channels))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        y = x.permute(0, 2, 3, 1)
+        y = F.layer_norm(y, (self.num_channels,), self.weight, self.bias, self.eps)
+        return y.permute(0, 3, 1, 2)
+
+
+def _make_norm(norm_type: str, out_ch: int, num_groups: int) -> nn.Module:
+    if norm_type == "group":
         g = min(num_groups, out_ch)
         while out_ch % g != 0:
             g -= 1
+        return nn.GroupNorm(g, out_ch)
+    if norm_type == "batch":
+        return nn.BatchNorm2d(out_ch)
+    if norm_type == "pixel_layernorm":
+        return _PixelLayerNorm2d(out_ch)
+    raise ValueError(f"Unsupported norm_type: {norm_type!r}")
+
+
+class _ConvBlock(nn.Module):
+    """Two 3x3 convolutions with configurable normalization (default: GroupNorm) + SiLU."""
+
+    def __init__(self, in_ch: int, out_ch: int, num_groups: int = 8, norm_type: str = "group") -> None:
+        super().__init__()
         self.net = nn.Sequential(
             nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1, bias=False),
-            nn.GroupNorm(g, out_ch),
+            _make_norm(norm_type, out_ch, num_groups),
             nn.SiLU(),
             nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1, bias=False),
-            nn.GroupNorm(g, out_ch),
+            _make_norm(norm_type, out_ch, num_groups),
             nn.SiLU(),
         )
 
@@ -171,7 +204,7 @@ class _ConvBlock(nn.Module):
 
 
 class WildfireUNet(_RolloutMixin, nn.Module):
-    """Compact 2D U-Net baseline (~267K params with base_channels=24) using GroupNorm."""
+    """Compact 2D U-Net baseline (~267K params with base_channels=24), default GroupNorm."""
 
     def __init__(
         self,
@@ -179,22 +212,24 @@ class WildfireUNet(_RolloutMixin, nn.Module):
         base_channels: int = 24,
         num_groups: int = 8,
         out_channels: int = 2,
+        norm_type: str = "group",
     ) -> None:
         super().__init__()
         self.out_channels = int(out_channels)
+        self.norm_type = str(norm_type)
         c1 = base_channels
         c2 = base_channels * 2
         c3 = base_channels * 4
 
-        self.enc1 = _ConvBlock(in_channels, c1, num_groups)
+        self.enc1 = _ConvBlock(in_channels, c1, num_groups, norm_type=norm_type)
         self.pool1 = nn.MaxPool2d(2)
-        self.enc2 = _ConvBlock(c1, c2, num_groups)
+        self.enc2 = _ConvBlock(c1, c2, num_groups, norm_type=norm_type)
         self.pool2 = nn.MaxPool2d(2)
 
-        self.bottleneck = _ConvBlock(c2, c3, num_groups)
+        self.bottleneck = _ConvBlock(c2, c3, num_groups, norm_type=norm_type)
 
-        self.dec2 = _ConvBlock(c3 + c2, c2, num_groups)
-        self.dec1 = _ConvBlock(c2 + c1, c1, num_groups)
+        self.dec2 = _ConvBlock(c3 + c2, c2, num_groups, norm_type=norm_type)
+        self.dec1 = _ConvBlock(c2 + c1, c1, num_groups, norm_type=norm_type)
         self.head = nn.Conv2d(c1, self.out_channels, kernel_size=1)
 
         nn.init.normal_(self.head.weight, mean=0.0, std=0.02)
@@ -234,6 +269,27 @@ class WildfireUNet(_RolloutMixin, nn.Module):
         """Single-step fire probability prediction in (0, 1) for NDWS next-day forecasting."""
         logits = self.forward_logits(static, fire, fuel)
         return torch.sigmoid(logits[:, 0:1])
+
+    def rollout_fire_probs(
+        self,
+        forcing: torch.Tensor,
+        f0: torch.Tensor,
+        u0: torch.Tensor,
+        steps: int,
+    ) -> torch.Tensor:
+        """Autoregressive multi-day fire probability rollout returning (B, steps, 1, H, W).
+
+        Accepts either 4D static `(B, C, H, W)` or 5D time-varying `(B, T, C, H, W)` forcing.
+        """
+        f = f0
+        preds = []
+        is_time_varying = forcing.ndim == 5
+        n_forcing = int(forcing.shape[1]) if is_time_varying else 1
+        for d in range(steps):
+            st_d = forcing[:, min(d, n_forcing - 1)] if is_time_varying else forcing
+            f = self.predict_fire_prob(st_d, f, u0)
+            preds.append(f)
+        return torch.stack(preds, dim=1)
 
     def step(
         self,

@@ -1,0 +1,61 @@
+seed: 42
+seeds: [42, 43, 44, 45, 46]
+data_dir: data_cache/wsts
+manifest_path: configs/wsts_manifest.json
+output_dir: outputs/wsts
+
+wsts:
+  repo_id: isp-uv-es/wildfirespreadts-taco
+  horizon: 5
+  chip_size: 128
+  train_crop_size: 64
+  train_jitter_radius: 8
+  internal_steps_per_day: 6
+  forcing_channels: 16
+  train_stride: 1
+  eval_stride: 2
+  max_windows_train: 12
+  max_windows_eval: 8
+  clip_bounds:
+    elevation: [0.0, 3600.0]
+    slope: [0.0, 45.0]
+    vs: [0.0, 15.0]
+    th: [0.0, 360.0]
+    tmmn: [250.0, 305.0]
+    tmmx: [260.0, 320.0]
+    sph: [0.0, 0.02]
+    pr: [0.0, 50.0]
+    erc: [0.0, 110.0]
+    pdsi: [-7.0, 7.0]
+    NDVI: [0.0, 9000.0]
+
+models:
+  fc_nca:
+    static_channels: 16
+    hidden_channels: 6
+    hidden_dims: [128, 64]
+    fire_eps: 1.0e-4
+    hidden_alpha: 0.30
+  unet:
+    in_channels: 18
+    base_channels: 24
+    num_groups: 8
+    out_channels: 1
+
+training:
+  epochs: 30
+  batch_size: 32
+  lr: 2.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  amp_dtype: bfloat16
+  loss_weights:
+    focal_bce: 1.0
+    dice: 1.0
+    focal_gamma: 2.0
+    pos_weight: 5.0
+  num_workers: 2
+
+evaluation:
+  violation_eps: 1.0e-3
+  threshold_grid: [0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15, 0.18, 0.22, 0.26, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]

@@ -169,8 +169,13 @@ class FuelConservingNCA(nn.Module):
         u0: torch.Tensor,
         steps: int,
         firebreak_at: Optional[Tuple[int, torch.Tensor]] = None,
+        steps_per_forcing: int = 1,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Autoregressive multi-step rollout returning (fire_seq, fuel_seq) of shape (B, T, 1, H, W).
+
+        Supports both time-invariant 4D `static` of shape (B, C, H, W) and time-varying 5D
+        `static` of shape (B, T_f, C, H, W) where each forcing frame is held constant for
+        `steps_per_forcing` consecutive internal NCA steps.
 
         Note: returns predictions for steps 1..steps (excluding t=0) to match training targets directly.
         If firebreak_at=(t_step, mask) is given, zeros fuel and fire on `mask` before advancing step t_step.
@@ -180,13 +185,17 @@ class FuelConservingNCA(nn.Module):
         c = self.init_hidden(f0)
         fires = []
         fuels = []
+        is_time_varying = static.ndim == 5
+        spf = max(1, int(steps_per_forcing))
+        n_forcing = int(static.shape[1]) if is_time_varying else 1
 
         for t in range(steps):
             if firebreak_at is not None and t == firebreak_at[0]:
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            f, u, c = self.step(static, f, u, c)
+            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            f, u, c = self.step(st_t, f, u, c)
             fires.append(f)
             fuels.append(u)
 

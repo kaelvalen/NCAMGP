@@ -1,782 +1,1024 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FC-NCA Wildfire Spread Comparison</title>
-  <style>
-    :root {
-      --bg: #121518;
-      --surface: #1a1f24;
-      --border: #2a313a;
-      --text: #e6eaee;
-      --muted: #8f9ba8;
-      --accent: #e06c2b;
-      --ok: #3ea862;
-      --warn: #00d2f0;
-      --badge-bg: #3b2d17;
-      --badge-border: #8a6427;
-      --badge-text: #f3c677;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.4;
-    }
-    header {
-      padding: 12px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: var(--surface);
-    }
-    header h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-    .sub {
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .tabs {
-      display: flex;
-      gap: 6px;
-    }
-    .tab-btn {
-      background: #13171b;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 6px 13px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-    }
-    .hidden { display: none !important; }
-    .controls {
-      padding: 11px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 13px;
-      background: #161a1e;
-    }
-    .group {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 13px;
-    }
-    .group label { color: var(--muted); }
-    button, select, input[type="number"] {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 5px 10px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    button:hover { border-color: #4b5563; }
-    button.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-    }
-    button.preset-btn {
-      font-size: 12px;
-      padding: 5px 9px;
-    }
-    input[type="range"] {
-      accent-color: var(--accent);
-      width: 100px;
-    }
-    .wind-dial {
-      width: 28px;
-      height: 28px;
-      border: 1px solid var(--border);
-      border-radius: 50%;
-      position: relative;
-      display: inline-block;
-      background: #101316;
-    }
-    .wind-arrow {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 10px;
-      height: 2px;
-      background: var(--accent);
-      transform-origin: 0 50%;
-    }
-    main {
-      padding: 16px 20px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-      max-width: 1560px;
-      margin: 0 auto;
-    }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .panel-head {
-      padding: 8px 11px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-    }
-    .panel-title { font-weight: 600; }
-    .panel-meta { color: var(--muted); font-size: 11.5px; }
-    .unperturbed-badge {
-      background: var(--badge-bg);
-      border: 1px solid var(--badge-border);
-      color: var(--badge-text);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      text-align: center;
-      border-bottom: 1px solid var(--badge-border);
-    }
-    .canvas-wrap {
-      aspect-ratio: 1 / 1;
-      width: 100%;
-      background: #0d1012;
-      position: relative;
-    }
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      image-rendering: pixelated;
-      cursor: crosshair;
-    }
-    .panel-stats {
-      padding: 7px 11px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-      gap: 6px;
-    }
-    .stat-val { color: var(--text); font-weight: 600; }
-    .stat-warn { color: var(--warn); font-weight: 600; }
-    .legend {
-      padding: 0 20px 18px;
-      max-width: 1560px;
-      margin: 0 auto;
-      font-size: 12px;
-      color: var(--muted);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .swatch {
-      display: inline-block;
-      width: 11px;
-      height: 11px;
-      border-radius: 2px;
-      vertical-align: middle;
-      margin-right: 5px;
-    }
-    .status-bar {
-      padding: 6px 20px;
-      font-size: 12px;
-      color: var(--muted);
-      background: #14181c;
-      border-bottom: 1px solid var(--border);
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire spread workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Map-sheet palette: paper, print ink, and the few colours that carry meaning. */
+  :root {
+    --paper: #f1f3ee;
+    --sheet: #f6f7f3;
+    --ink: #2b2622;
+    --muted: #6a625a;
+    --rule: #c9cec4;
+    --wash: #e4e8df;
+    --fire: #d4401f;
+    --over: #2d64b8;
+    --miss: #e39a2c;
+    --scar: #b9aca2;
+    --below: #1f8fb0;
+    --break: #f7f4ec;
+    /* One composition: a square map as large as the window allows, a fixed rail, and the
+       ledger underneath at the same width. fit() measures the free space and sets --side
+       and --inline; these are only the first-paint values. */
+    --cap: 48px;
+    --rail: 400px;
+    --gap: 28px;
+    --side: 512px;
+    --inline: 20px;
+    --font: "Overpass", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--sheet); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  .num { font-variant-numeric: tabular-nums; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .app { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+
+  /* Top bar */
+  .bar { display: flex; align-items: center; gap: 20px; min-height: 50px; padding: 8px var(--inline); border-bottom: 1px solid var(--rule); }
+  .bar h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.005em; white-space: nowrap; }
+  .seg { display: flex; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 4px 11px 2px; border-radius: 3px; color: var(--muted); }
+  .seg button:hover { color: var(--ink); background: var(--wash); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .status { margin: 0 0 0 auto; color: var(--muted); font-size: 14px; text-align: right; min-height: 1.45em; }
+  .status.warn { color: #8e2418; }
+
+  /* Body */
+  .body { display: grid; grid-template-columns: var(--side) var(--rail); gap: var(--gap); padding: 16px var(--inline) 12px; overflow: hidden; align-content: start; }
+  .stage { min-width: 0; }
+  .mapwrap { position: relative; width: var(--side); height: var(--side); border: 1px solid #b0a89e; background: var(--paper); }
+  .mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  #brushLayer { cursor: crosshair; touch-action: none; }
+  .mapnote { position: absolute; background: rgba(241, 243, 238, 0.86); padding: 3px 7px 1px; font-size: 13px; pointer-events: none; }
+  .north { top: 10px; left: 10px; font-weight: 700; text-align: center; line-height: 1.1; }
+  .north::before { content: ""; display: block; margin: 0 auto 2px; width: 0; height: 0; border: 5px solid transparent; border-bottom: 9px solid var(--ink); border-top: 0; }
+  .wind { bottom: 10px; right: 10px; display: flex; align-items: center; gap: 6px; }
+  .wind svg { display: block; }
+  .scale { bottom: 10px; left: 10px; display: flex; align-items: center; gap: 7px; }
+  .scale i { display: block; height: 5px; border: 1.5px solid var(--ink); border-top: 0; }
+  .tools { position: absolute; right: 10px; top: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; background: rgba(241, 243, 238, 0.92); border: 1px solid #b0a89e; border-radius: 4px; font-size: 13.5px; }
+  .tools button { border: 0; background: none; border-radius: 3px; padding: 3px 9px 1px; color: var(--muted); }
+  .tools button:hover { color: var(--ink); background: var(--wash); }
+  .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .tools label { margin: 0 4px 0 8px; color: var(--muted); }
+  .tools input { width: 64px; accent-color: var(--ink); margin-right: 4px; }
+  .placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; color: var(--muted); }
+  .caption { margin: 8px 0 0; max-width: var(--side); font-size: 14.5px; min-height: 2.9em; }
+
+  /* All models: four maps in the same square the single map uses, so nothing else moves. */
+  .grid { --panel: calc((var(--side) - 14px) / 2 - 24px); display: none; width: var(--side); height: var(--side); grid-template-columns: 1fr 1fr; gap: 14px; align-content: space-between; }
+  .grid figure { margin: 0; cursor: pointer; justify-self: center; }
+  .grid figcaption { display: flex; justify-content: space-between; gap: 8px; width: var(--panel); height: 24px; font-weight: 600; }
+  .grid figcaption span { font-weight: 400; color: var(--muted); }
+  .grid canvas { display: block; width: var(--panel); height: var(--panel); border: 1px solid #b0a89e; image-rendering: pixelated; }
+  .grid figure:hover canvas { border-color: var(--ink); }
+  .app.gridview .mapwrap { display: none; }
+  .app.gridview .grid { display: grid; }
+
+  /* Rail */
+  .rail { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: calc(var(--side) + var(--cap)); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  .rail h2, .timeline h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .models { list-style: none; margin: 0; padding: 0; }
+  .models button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 5px 10px 3px; }
+  .models button:hover { background: var(--wash); }
+  .models button[aria-pressed="true"] { background: var(--wash); border-left-color: var(--fire); }
+  .models .name { font-size: 15.5px; font-weight: 600; }
+  .models .score { font-size: 15.5px; }
+  .models .sub { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .models .sub.bad { color: #1b6f8a; }
+
+  .key { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px minmax(0, 1fr); gap: 2px 9px; margin: 0; font-size: 14px; align-items: center; }
+  .key dt { width: 16px; height: 11px; }
+  .key dd { margin: 0; }
+  .sw-fire { background: var(--fire); }
+  .sw-over { background: var(--over); }
+  .sw-miss { background: var(--miss); }
+  .sw-scar { background: var(--scar); }
+  .sw-below { background: var(--below); width: 9px !important; height: 9px !important; margin-left: 3px; }
+  .sw-break { background: var(--break); border: 1.5px solid var(--ink); }
+  .sw-edge { height: 0 !important; border-top: 2px solid var(--ink); }
+  .sw-nodata { background: repeating-linear-gradient(135deg, #969ea5 0 2px, #d6dadd 2px 5px); }
+
+  .field { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 4px 10px; font-size: 14.5px; }
+  .field label { color: var(--muted); }
+  .field input[type="number"], .field select { width: 100%; padding: 3px 6px 1px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .field input[type="range"] { width: 100%; accent-color: var(--ink); }
+  .check { display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; margin-top: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; font-size: 14.5px; }
+  .row label { color: var(--muted); }
+  .row input[type="number"] { width: 76px; padding: 3px 6px 1px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .hint { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); max-width: 46ch; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .presets.three { grid-template-columns: 1fr 1fr 1fr; }
+  .presets button { display: flex; justify-content: space-between; gap: 6px; text-align: left; background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 4px 9px 2px; white-space: nowrap; }
+  .presets button:hover { border-color: var(--ink); }
+  .presets button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--fire); }
+  .presets small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .btn { border: 1.5px solid var(--ink); background: none; border-radius: 3px; padding: 3px 12px 1px; font-weight: 600; }
+  .btn:hover { background: var(--wash); }
+  .btn[aria-pressed="false"] { border-color: var(--rule); color: var(--muted); font-weight: 400; }
+
+  /* Timeline */
+  .timeline { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 0 18px; border-top: 1px solid var(--rule); padding: 12px var(--inline) 6px; }
+  .transport { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; padding-top: 22px; }
+  .transport .btn { min-width: 76px; }
+  .clock { flex-basis: 100%; margin: 6px 0 0; font-size: 18px; font-weight: 700; }
+  .timeline h2 { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .timeline h2 span { font-weight: 400; color: var(--muted); }
+  #ledger { display: block; width: 100%; height: 140px; cursor: pointer; touch-action: none; }
+  .keys { flex-basis: 100%; margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+  kbd { font: inherit; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: #fff; }
+
+  /* Short windows (laptops, projectors): a lower ledger buys the map and rail more room. */
+  @media (max-height: 820px) {
+    #ledger { height: 104px; }
+    .timeline { padding-top: 8px; }
+    .transport { padding-top: 18px; }
+    .keys { display: none; }
+  }
+
+  /* Projector heights (720p): drop the one-line hints and tighten spacing so the rail fits. */
+  @media (max-height: 760px) {
+    #ledger { height: 92px; }
+    .rail { gap: 10px; }
+    .rail h2 { margin-bottom: 3px; }
+    .hint { display: none; }
+    .key { font-size: 13px; row-gap: 0; }
+    .models .sub { font-size: 12.5px; }
+    .models button { padding: 4px 10px 2px; }
+    .presets { margin-bottom: 6px; }
+  }
+
+  /* Narrow windows: stack the map, the rail and the ledger. */
+  @media (max-width: 900px) {
+    .app { height: auto; }
+    .body { overflow: visible; }
+    .bar { flex-wrap: wrap; }
+    .body { grid-template-columns: var(--side); }
+    .rail { max-height: none; }
+    .timeline { grid-template-columns: 1fr; }
+    .transport { padding-top: 0; margin-bottom: 10px; }
+  }
+</style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Fuel-Conserving NCA Wildfire Spread</h1>
-      <div class="sub" id="headerSub">Click or drag on any canvas to ignite fires or paint zero-fuel firebreaks live across all models.</div>
+<div class="app" id="app">
+  <header class="bar">
+    <h1>Fire spread workbench</h1>
+    <div class="seg" id="modeTabs" role="group" aria-label="Data">
+      <button data-mode="synthetic" aria-pressed="true">Simulated</button>
+      <button data-mode="ndws" aria-pressed="false">NDWS 1 km</button>
+      <button data-mode="wsts" aria-pressed="false">WSTS 375 m</button>
     </div>
-    <div class="tabs">
-      <button id="tabSynthetic" class="tab-btn active">Synthetic Simulator</button>
-      <button id="tabNdws" class="tab-btn">NDWS Satellite (Real Data)</button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="seg" id="viewTabs" role="group" aria-label="View">
+      <button data-view="map" aria-pressed="true">Map</button>
+      <button data-view="grid" aria-pressed="false">All models</button>
     </div>
-    <div class="sub" id="stepCounterWrap">Step: <strong id="stepVal" style="color:var(--text)">0</strong></div>
   </header>
 
-  <!-- ==================== SYNTHETIC SIMULATOR MODE ==================== -->
-  <div id="viewSynthetic">
-    <section class="controls">
-      <div class="group">
-        <button id="playBtn">Play</button>
-        <button id="stepBtn">Step +1</button>
-        <button id="resetBtn">Reset</button>
+  <main class="body">
+    <section class="stage" aria-label="Map">
+      <div class="mapwrap">
+        <canvas id="map" role="img" aria-label="Fire map"></canvas>
+        <canvas id="brushLayer" aria-hidden="true"></canvas>
+        <div class="mapnote north" aria-hidden="true">N</div>
+        <div class="mapnote wind" id="windNote" hidden><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><g id="windArrow"><line x1="-8" y1="0" x2="6" y2="0" stroke="#2b2622" stroke-width="2"/><path d="M8 0 L2 -4.5 L2 4.5 Z" fill="#2b2622"/></g></svg><span id="windText" class="num"></span></div>
+        <div class="mapnote scale" id="scaleNote"><i id="scaleBar"></i><span id="scaleText"></span></div>
+        <div class="tools" role="group" aria-label="Brush" title="Drag on the map to paint. Step back first to change history from that point on.">
+          <button id="toolBreak" aria-pressed="false">Firebreak</button>
+          <button id="toolIgnite" aria-pressed="true">Ignite</button>
+          <label for="radius">Size</label>
+          <input id="radius" type="range" min="1" max="5" value="2">
+        </div>
+        <div class="placeholder" id="mapPlaceholder" hidden></div>
       </div>
-
-      <div class="group">
-        <label>Brush:</label>
-        <button id="toolIgnite" class="active">Ignite Fire</button>
-        <button id="toolFirebreak">Zero-Fuel Firebreak</button>
-        <label for="brushRadius">R</label>
-        <input id="brushRadius" type="range" min="1" max="5" value="2" style="width:65px" />
-      </div>
-
-      <div class="group">
-        <label for="windAngle">Wind Dir</label>
-        <input id="windAngle" type="range" min="-180" max="180" value="0" />
-        <span class="wind-dial"><span id="windArrow" class="wind-arrow"></span></span>
-        <label for="windSpeed">Speed</label>
-        <input id="windSpeed" type="range" min="0" max="100" value="65" />
-        <span id="windSpeedLabel" class="sub">0.65</span>
-      </div>
-
-      <div class="group">
-        <label for="gridSize">Grid</label>
-        <select id="gridSize">
-          <option value="64" selected>64x64</option>
-          <option value="128">128x128 (Zero-Shot)</option>
-        </select>
-        <label for="seedInput">Seed</label>
-        <input id="seedInput" type="number" value="42" style="width:72px" />
-        <label style="cursor:pointer">
-          <input id="spottingToggle" type="checkbox" /> Spotting (GT)
-        </label>
-      </div>
+      <section class="grid" id="grid" aria-label="All models at this step"></section>
+      <p class="caption" id="caption"></p>
     </section>
 
-    <main>
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Ground Truth Simulator</span>
-          <span class="panel-meta">Rothermel local</span>
-        </div>
-        <div class="canvas-wrap"><canvas id="cv-gt" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-gt-act">0</span></span>
-          <span>Fuel: <span class="stat-val" id="st-gt-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-gt-neg">0</span></span>
-        </div>
-      </div>
+    <aside class="rail">
+      <section>
+        <h2 id="modelsTitle">Compared with the simulator</h2>
+        <ol class="models" id="models"></ol>
+      </section>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">FC-NCA (Ours)</span>
-          <span class="panel-meta" id="p-fc_nca">15,048 params</span>
-        </div>
-        <div class="canvas-wrap"><canvas id="cv-fc_nca" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-fc_nca-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-fc_nca-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-fc_nca-neg">0</span></span>
-        </div>
-      </div>
+      <section>
+        <h2>Map key</h2>
+        <dl class="key">
+          <dt class="sw-fire"></dt><dd>Burning in both</dd>
+          <dt class="sw-over"></dt><dd>Model burns, truth doesn't</dd>
+          <dt class="sw-miss"></dt><dd>Truth burns, model doesn't</dd>
+          <dt class="sw-scar"></dt><dd>Burned earlier</dd>
+          <dt class="sw-edge"></dt><dd id="edgeKey">Fire edge every 4 steps</dd>
+          <dt class="sw-below"></dt><dd>Fuel below zero</dd>
+          <dt class="sw-break"></dt><dd>Firebreak</dd>
+          <dt class="sw-nodata" data-real hidden></dt><dd data-real hidden>No satellite data</dd>
+        </dl>
+      </section>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Unconstrained NCA</span>
-          <span class="panel-meta" id="p-unc_nca">15,048 params</span>
+      <section data-panel="synthetic">
+        <h2>Landscape</h2>
+        <div class="field">
+          <label for="seed">Seed</label><input id="seed" class="num" type="number" value="42" min="0">
+          <label for="synGrid">Grid</label>
+          <select id="synGrid">
+            <option value="64">64 × 64, the training size</option>
+            <option value="128">128 × 128, never seen</option>
+            <option value="256">256 × 256, never seen</option>
+          </select>
+          <label for="windAngle">Wind toward</label><input id="windAngle" type="range" min="-180" max="180" step="5" value="0">
+          <label for="windSpeed">Wind strength</label><input id="windSpeed" type="range" min="0" max="100" value="65">
         </div>
-        <div class="canvas-wrap"><canvas id="cv-unc_nca" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-unc_nca-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-unc_nca-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-unc_nca-neg">0</span></span>
-        </div>
-      </div>
+        <label class="check" title="Only the simulator does this; the models never saw it in training."><input id="spotting" type="checkbox"> Embers jump ahead (simulator only)</label>
+      </section>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">2D U-Net (GroupNorm)</span>
-          <span class="panel-meta" id="p-unet">266,690 params</span>
+      <section data-panel="ndws" hidden>
+        <h2>Fire from the NDWS test set</h2>
+        <div class="presets" id="ndwsPresets">
+          <button data-chip="915">Stays in place <small>915</small></button>
+          <button data-chip="346">Jumps ahead <small>346</small></button>
+          <button data-chip="1387">Dies out <small>1387</small></button>
+          <button data-chip="1434">Under cloud <small>1434</small></button>
         </div>
-        <div class="canvas-wrap"><canvas id="cv-unet" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-unet-iou">1.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-unet-fuel">0</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-unet-neg">0</span></span>
-        </div>
-      </div>
-    </main>
-  </div>
+        <div class="row"><label for="chip">Chip</label><input id="chip" class="num" type="number" min="0" value="915"><button class="btn" id="chipLoad">Load</button></div>
+        <p class="hint">One real day in 8 model steps. The U-Net jumps to the next day at once.</p>
+      </section>
 
-  <!-- ==================== NDWS SATELLITE MODE ==================== -->
-  <div id="viewNdws" class="hidden">
-    <div id="ndwsStatusBar" class="status-bar hidden">Loading NDWS test split (1,689 satellite chips) and seed 42 checkpoints...</div>
-    <section class="controls">
-      <div class="group">
-        <label>Presets:</label>
-        <button class="preset-btn" data-chip="915">Local #915</button>
-        <button class="preset-btn" data-chip="346">Jump #346</button>
-        <button class="preset-btn" data-chip="1387">Extinction #1387</button>
-        <button class="preset-btn" data-chip="1434">Cloud #1434</button>
-      </div>
-
-      <div class="group">
-        <label for="ndwsChipInput">Chip #</label>
-        <input id="ndwsChipInput" type="number" min="0" max="1688" value="915" style="width:76px" />
-        <button id="ndwsLoadBtn">Load</button>
-      </div>
-
-      <div class="group">
-        <button id="ndwsPlayBtn">Play (1..8)</button>
-        <button id="ndwsStepBtn">Step +1</button>
-        <button id="ndwsRunKBtn">Run to K=8</button>
-        <button id="ndwsResetBtn">Reset Chip</button>
-      </div>
-
-      <div class="group">
-        <label>Brush:</label>
-        <button id="ndwsToolFirebreak" class="active">Zero-Fuel Firebreak</button>
-        <button id="ndwsToolIgnite">Ignite Fire</button>
-        <label for="ndwsBrushRadius">R</label>
-        <input id="ndwsBrushRadius" type="range" min="1" max="5" value="2" style="width:65px" />
-      </div>
-    </section>
-
-    <main>
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Day t (PrevFireMask)</span>
-          <span class="panel-meta" id="ndwsChipMeta">Chip #915</span>
+      <section data-panel="wsts" hidden>
+        <h2>Fire from the WSTS 2020 test year</h2>
+        <div class="presets three" id="wstsPresets">
+          <button data-window="71">Large fire <small>71</small></button>
+          <button data-window="85">Spreads <small>85</small></button>
+          <button data-window="19">Burns out <small>19</small></button>
         </div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-prev" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-ndws-prev-act">0</span></span>
-          <span>Cloud (-1): <span class="stat-val" id="st-ndws-prev-cloud">0%</span></span>
+        <div class="row"><label for="win">Window</label><input id="win" class="num" type="number" min="0" value="71"><button class="btn" id="winLoad">Load</button>
+          <div class="seg" id="wstsGrid" role="group" aria-label="Grid size" style="margin-left:auto">
+            <button data-grid="64" aria-pressed="false" title="The size the models were trained on">64</button>
+            <button data-grid="128" aria-pressed="true" title="Never seen in training">128, unseen</button>
+          </div>
         </div>
-      </div>
+        <p class="hint">Five observed days. The NCAs take 6 steps a day.</p>
+      </section>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Day t+1 (Ground Truth)</span>
-          <span class="panel-meta">Satellite target</span>
-        </div>
-        <div id="ndwsGtBadge" class="unperturbed-badge hidden">Historical Day t+1 (unperturbed)</div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-gt" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>Active: <span class="stat-val" id="st-ndws-gt-act">0</span></span>
-          <span>Cloud (-1): <span class="stat-val" id="st-ndws-gt-cloud">0%</span></span>
-        </div>
-      </div>
+    </aside>
+  </main>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">FC-NCA (Ours)</span>
-          <span class="panel-meta" id="p-ndws-fc_nca">18,632 params</span>
-        </div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-fc_nca" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-fc_nca-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-ndws-fc_nca-fuel">0.00</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-fc_nca-neg">0</span></span>
-        </div>
-      </div>
+  <footer class="timeline">
+    <div class="transport">
+      <button class="btn" id="back">Back</button>
+      <button class="btn" id="play">Play</button>
+      <button class="btn" id="fwd">Forward</button>
+      <button class="btn" id="reset">Reset</button>
+      <p class="clock num" id="clock">Step 0</p>
+      <p class="keys"><kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>R</kbd> resets, <kbd>F</kbd> <kbd>I</kbd> pick the brush, <kbd>G</kbd> shows all models.</p>
+    </div>
+    <div>
+      <h2>Fuel below zero <span id="ledgerNote"></span></h2>
+      <canvas id="ledger" aria-label="Fuel below zero over time"></canvas>
+    </div>
+  </footer>
+</div>
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">Unconstrained NCA</span>
-          <span class="panel-meta" id="p-ndws-unc_nca">18,632 params</span>
-        </div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-unc_nca" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-unc_nca-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val" id="st-ndws-unc_nca-fuel">0.00</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-unc_nca-neg">0</span></span>
-        </div>
-      </div>
+<script>
+"use strict";
 
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">2D U-Net (Single-Step)</span>
-          <span class="panel-meta" id="p-ndws-unet">268,177 params</span>
-        </div>
-        <div class="canvas-wrap"><canvas id="cv-ndws-unet" width="64" height="64"></canvas></div>
-        <div class="panel-stats">
-          <span>IoU: <span class="stat-val" id="st-ndws-unet-iou">0.00</span></span>
-          <span>Fuel: <span class="stat-val">N/A</span></span>
-          <span>Neg Fuel: <span class="stat-val" id="st-ndws-unet-neg">N/A</span></span>
-        </div>
-      </div>
-    </main>
-  </div>
+// ---------- Modes ----------
+const NAMES = { gt: "Ground truth", fc_nca: "FC-NCA", unc_nca: "Unconstrained NCA", unet: "U-Net" };
+const ORDER = ["gt", "fc_nca", "unc_nca", "unet"];
+const CFG = {
+  synthetic: {
+    path: "/ws", stepKey: "step", maxKey: null, tick: 130, isoEvery: 4, kmPerCell: null,
+    truth: "Simulator", truthSub: "Rule-based, what the models learned from",
+    vs: "Compared with the simulator", edgeKey: "Fire edge every 4 steps",
+    clock: (n) => `Step ${n}`,
+    unetSub: "266,690 parameters",
+  },
+  ndws: {
+    path: "/ws/ndws", stepKey: "k_step", maxKey: "k_max", tick: 300, isoEvery: 0, kmPerCell: 1,
+    truth: "Observed next day", truthSub: "VIIRS active fire on day t+1",
+    vs: "Compared with the next day", edgeKey: "Fire seen on day t (dashed)",
+    clock: (n, m) => `Sub-step ${n} of ${m}`,
+  },
+  wsts: {
+    path: "/ws/wsts", stepKey: "day", maxKey: "horizon", tick: 650, isoEvery: 1, kmPerCell: 0.375,
+    truth: "Observed", truthSub: "VIIRS active fire on that day",
+    vs: "Compared with what was observed", edgeKey: "Fire edge at the end of each day",
+    clock: (n, m) => `Day ${n} of ${m}`,
+  },
+};
 
-  <div class="legend">
-    <span><span class="swatch" style="background:#3d8d4a"></span>Unburned fuel / NDVI</span>
-    <span><span class="swatch" style="background:#f56a1c"></span>Active fire</span>
-    <span><span class="swatch" style="background:#262a2e"></span>Burned / depleted scar</span>
-    <span><span class="swatch" style="background:#b8bec8"></span>Zero-fuel firebreak</span>
-    <span><span class="swatch" style="background:#707d91"></span>Cloud / nodata (-1)</span>
-    <span><span class="swatch" style="background:#00dcf8"></span>Negative fuel violation (u &lt; -1e-3)</span>
-  </div>
+function makeState(mode) {
+  return { mode, cfg: CFG[mode], sock: null, waiters: [], chain: Promise.resolve(), hist: [], N: 0,
+           live: -1, view: 0, want: null, max: null, params: {}, missing: [], started: false, closed: false };
+}
+const S = { synthetic: makeState("synthetic"), ndws: makeState("ndws"), wsts: makeState("wsts") };
+let mode = "synthetic";
+let selected = "fc_nca";
+let view = "map";
+let brush = "ignite";
+let playing = false;
+const st = () => S[mode];
 
-  <script>
-    function decodeBase64RGBA(b64) {
-      const bin = atob(b64);
-      const arr = new Uint8ClampedArray(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      return arr;
+// ---------- DOM ----------
+const $ = (id) => document.getElementById(id);
+const mapCv = $("map"), brushCv = $("brushLayer"), ledgerCv = $("ledger");
+
+function setStatus(text, warn = false) {
+  $("status").textContent = text || "";
+  $("status").classList.toggle("warn", warn);
+}
+
+// ---------- Socket plumbing: every command gets exactly one snapshot back, in order ----------
+function connect(s) {
+  s.sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${s.cfg.path}`);
+  s.sock.onmessage = (ev) => {
+    const entry = ingest(s, JSON.parse(ev.data));
+    const waiter = s.waiters.shift();
+    if (waiter) waiter(entry);
+    else firstFrame(s);
+    if (s.mode === mode) render();
+  };
+  s.sock.onclose = () => {
+    s.closed = true;
+    s.waiters.splice(0).forEach((w) => w(null));
+    if (s.mode === mode) { stopPlay(); setStatus("Lost the connection to the demo server. Restart it, then reload this page.", true); }
+  };
+}
+function send(s, payload) {
+  if (!s.sock || s.sock.readyState !== WebSocket.OPEN) return Promise.resolve(null);
+  return new Promise((resolve) => { s.waiters.push(resolve); s.sock.send(JSON.stringify(payload)); });
+}
+// Serialise multi-message operations so two of them never interleave.
+function op(s, fn) { s.chain = s.chain.then(fn).catch((e) => console.error(e)); return s.chain; }
+
+// ---------- Decoding ----------
+function dec(b64) {
+  const bin = atob(b64), a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a;
+}
+
+// Box blur so contours follow the terrain rather than per-cell sensor noise.
+function smooth(a, N, r) {
+  const out = new Uint8Array(a.length);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sum = 0, n = 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < N && Y < N) { sum += a[Y * N + X]; n++; }
     }
+    out[y * N + x] = sum / n;
+  }
+  return out;
+}
 
-    // ==================== TAB SWITCHING ====================
-    let activeMode = "synthetic";
-    let ndwsInitialized = false;
-
-    function setMode(mode) {
-      activeMode = mode;
-      const isSyn = mode === "synthetic";
-      document.getElementById("tabSynthetic").classList.toggle("active", isSyn);
-      document.getElementById("tabNdws").classList.toggle("active", !isSyn);
-      document.getElementById("viewSynthetic").classList.toggle("hidden", !isSyn);
-      document.getElementById("viewNdws").classList.toggle("hidden", isSyn);
-
-      if (isSyn) {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-        document.getElementById("headerSub").textContent =
-          "Click or drag on any canvas to ignite fires or paint zero-fuel firebreaks live across all models.";
-        document.getElementById("stepCounterWrap").innerHTML =
-          `Step: <strong id="stepVal" style="color:var(--text)">${synStepVal}</strong>`;
-      } else {
-        synPlaying = false;
-        updateSynPlayBtn();
-        document.getElementById("headerSub").textContent =
-          "Real 64x64 NDWS satellite chips (1 km). Step K=1..8 for NCAs or paint zero-fuel counterfactual firebreaks.";
-        document.getElementById("stepCounterWrap").innerHTML =
-          `Internal K: <strong id="ndwsKVal" style="color:var(--text)">${ndwsKStep} / ${ndwsKMax}</strong>`;
-        if (!ndwsInitialized) {
-          initNdwsMode();
-        }
-      }
+function ingest(s, d) {
+  const N = d.grid_size, step = d[s.cfg.stepKey], f = d.fields;
+  if (N !== s.N) { s.hist = []; s.N = N; }
+  const before = s.hist[step - 1];
+  const models = {};
+  for (const [k, m] of Object.entries(f.models)) {
+    const fire = dec(m.fire);
+    const thr = Math.round(255 * ((d.metrics[k] && d.metrics[k].threshold) || 0.5));
+    const on = new Uint8Array(N * N), ever = new Uint8Array(N * N);
+    const prevEver = before && before.models[k] ? before.models[k].ever : null;
+    for (let i = 0; i < on.length; i++) {
+      on[i] = fire[i] >= thr ? 1 : 0;
+      ever[i] = on[i] | (prevEver ? prevEver[i] : 0);
     }
+    models[k] = { on, ever, neg: m.neg ? dec(m.neg) : null };
+  }
+  const e = {
+    step, d, N, models,
+    elev: dec(f.elev), relief: smooth(dec(f.elev), N, Math.max(2, N >> 5)), valid: dec(f.valid), firebreak: dec(f.firebreak), ground: dec(f.ground),
+    prevFire: f.prev_fire ? dec(f.prev_fire) : null,
+  };
+  delete d.fields; // decoded above; the base64 copy would only cost memory
+  // Anything after this step was computed from an older state.
+  s.hist.length = Math.min(s.hist.length, step);
+  s.hist[step] = e;
+  // shortcut: keep the newest 256 steps, the same cap as the server history (LiveSession.history_cap); raise both for longer runs.
+  if (step >= 256) s.hist[step - 256] = undefined;
+  s.live = step;
+  s.view = step;
+  if (s.cfg.maxKey) s.max = d[s.cfg.maxKey];
+  return e;
+}
 
-    document.getElementById("tabSynthetic").onclick = () => setMode("synthetic");
-    document.getElementById("tabNdws").onclick = () => setMode("ndws");
+// ---------- Operations ----------
+function fill(s) {
+  // Real-data runs are short; walk them one step at a time so every step is on the timeline.
+  return op(s, async () => {
+    const r = await send(s, { type: "rewind", to: 0 });
+    if (!r) return;
+    while (s.live < s.max) { if (!(await send(s, { type: "step", n: 1 }))) return; }
+    s.view = s.max;
+    if (s.mode === mode) render();
+  });
+}
 
-    // ==================== SYNTHETIC MODE ====================
-    const SYN_KEYS = ["gt", "fc_nca", "unc_nca", "unet"];
-    const synCanvases = Object.fromEntries(SYN_KEYS.map(k => [k, document.getElementById("cv-" + k)]));
-    const synCtxs = Object.fromEntries(SYN_KEYS.map(k => [k, synCanvases[k].getContext("2d")]));
+function firstFrame(s) {
+  s.started = true;
+  if (s.mode === mode) setStatus("");
+  if (s.mode !== "synthetic") fill(s);
+}
 
-    let synWs = null;
-    let synPlaying = false;
-    let synAwaiting = false;
-    let synBrushMode = "ignite";
-    let synDrawing = false;
-    let synSize = 64;
-    let synStepVal = 0;
+// Repeated key presses add up even while earlier steps are still being computed.
+function nudge(s, delta) {
+  stopPlay();
+  s.want = Math.max(0, (s.want ?? s.view) + delta);
+  if (s.max !== null) s.want = Math.min(s.want, s.max);
+  return goTo(s, s.want).then(() => { if (s.view === s.want) s.want = null; });
+}
 
-    function updateSynPlayBtn() {
-      const btn = document.getElementById("playBtn");
-      btn.textContent = synPlaying ? "Pause" : "Play";
-      btn.classList.toggle("active", synPlaying);
+function goTo(s, target) {
+  target = Math.max(0, Math.round(target));
+  if (s.max !== null) target = Math.min(target, s.max);
+  const oldest = s.hist.findIndex((e) => e);
+  if (s.hist[target]) { s.view = target; render(); return Promise.resolve(true); }
+  if (target < oldest) { s.view = oldest; render(); return Promise.resolve(true); }
+  return op(s, async () => {
+    while (s.live < target) { if (!(await send(s, { type: "step", n: 1 }))) return false; }
+    s.view = target;
+    render();
+    return true;
+  });
+}
+
+// Synthetic edits (paint, wind) apply to the step on screen: rewind the server there first.
+function editAtView(s, payload) {
+  return op(s, async () => {
+    if (s.view !== s.live) await send(s, { type: "rewind", to: s.view });
+    await send(s, payload);
+  });
+}
+
+function resetRun(s) {
+  stopPlay();
+  if (s.mode === "synthetic") {
+    return op(s, () => send(s, { type: "reset", seed: parseInt($("seed").value, 10) || 0,
+      grid_size: parseInt($("synGrid").value, 10), spotting: $("spotting").checked }));
+  }
+  if (s.mode === "ndws") return loadNdws(s.hist[s.live] ? s.hist[s.live].d.chip_idx : 915);
+  return loadWsts(s.hist[s.live] ? s.hist[s.live].d.window_idx : 71);
+}
+function loadNdws(idx) {
+  const s = S.ndws;
+  setStatus(`Loading chip ${idx}.`);
+  op(s, () => send(s, { type: "load", chip_idx: idx, run_to_k: 0 }));
+  return fill(s).then(() => setStatus(""));
+}
+function loadWsts(idx, grid) {
+  const s = S.wsts;
+  const size = grid || (s.N || 128);
+  setStatus(`Loading window ${idx} at ${size} × ${size}.`);
+  op(s, () => send(s, { type: "load", window_idx: idx, grid_size: size, run_to_day: 0 }));
+  return fill(s).then(() => setStatus(""));
+}
+
+// ---------- Playback ----------
+let playTimer = null;
+function stopPlay() { playing = false; clearTimeout(playTimer); $("play").textContent = "Play"; }
+function startPlay() {
+  const s = st();
+  if (s.max !== null && s.view >= s.max) s.view = 0;
+  playing = true;
+  $("play").textContent = "Pause";
+  const tick = async () => {
+    if (!playing || s.mode !== mode) return;
+    if (s.max !== null && s.view >= s.max) { stopPlay(); render(); return; }
+    const ok = await goTo(s, s.view + 1);
+    if (!ok) { stopPlay(); return; }
+    playTimer = setTimeout(tick, s.cfg.tick);
+  };
+  tick();
+}
+
+// ---------- Colours ----------
+const RGB = {
+  fire: [212, 64, 31], over: [45, 100, 184], miss: [227, 154, 44], scar: [185, 172, 162],
+  brk: [247, 244, 236], hatchD: [150, 158, 165], hatchL: [214, 218, 221],
+  paper: [238, 241, 233], veg: [158, 190, 140],
+};
+const INK = "#2b2622";
+
+function edges(ctx, N, cell, mask) {
+  ctx.beginPath();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    if (!mask(i)) continue;
+    const X = x * cell, Y = y * cell;
+    if (y === 0 || !mask(i - N)) { ctx.moveTo(X, Y); ctx.lineTo(X + cell, Y); }
+    if (y === N - 1 || !mask(i + N)) { ctx.moveTo(X, Y + cell); ctx.lineTo(X + cell, Y + cell); }
+    if (x === 0 || !mask(i - 1)) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + cell); }
+    if (x === N - 1 || !mask(i + 1)) { ctx.moveTo(X + cell, Y); ctx.lineTo(X + cell, Y + cell); }
+  }
+  ctx.stroke();
+}
+
+const scratch = document.createElement("canvas");
+function drawMap(cv, s, e, key, cell, detail) {
+  const N = e.N, W = N * cell;
+  if (cv.width !== W) { cv.width = W; cv.height = W; }
+  const ctx = cv.getContext("2d");
+  const m = e.models[key], gt = e.models.gt, isTruth = key === "gt";
+  const before = s.hist[e.step - 1];
+  const scar = before && before.models[key] ? before.models[key].ever : null;
+
+  scratch.width = N; scratch.height = N;
+  const sctx = scratch.getContext("2d"), img = sctx.createImageData(N, N), px = img.data;
+  for (let i = 0; i < N * N; i++) {
+    const x = i % N, y = (i / N) | 0;
+    let c;
+    if (!e.valid[i]) c = (x + y) % 3 === 0 ? RGB.hatchD : RGB.hatchL;
+    else if (m.on[i] && (isTruth || gt.on[i])) c = RGB.fire;
+    else if (!isTruth && m.on[i]) c = RGB.over;
+    else if (!isTruth && gt.on[i]) c = RGB.miss;
+    else if (e.firebreak[i]) c = RGB.brk;
+    else if (scar && scar[i]) c = RGB.scar;
+    else {
+      const g = e.ground[i] / 255, shade = 0.9 + 0.1 * (e.elev[i] / 255);
+      px[i * 4] = (RGB.paper[0] + (RGB.veg[0] - RGB.paper[0]) * g) * shade;
+      px[i * 4 + 1] = (RGB.paper[1] + (RGB.veg[1] - RGB.paper[1]) * g) * shade;
+      px[i * 4 + 2] = (RGB.paper[2] + (RGB.veg[2] - RGB.paper[2]) * g) * shade;
+      px[i * 4 + 3] = 255;
+      continue;
     }
+    px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2]; px[i * 4 + 3] = 255;
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(scratch, 0, 0, W, W);
 
-    function connectSynthetic() {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      synWs = new WebSocket(`${proto}://${location.host}/ws`);
-      synWs.onmessage = (ev) => {
-        synAwaiting = false;
-        renderSynSnapshot(JSON.parse(ev.data));
-      };
-      synWs.onclose = () => {
-        synPlaying = false;
-        updateSynPlayBtn();
-      };
+  ctx.lineCap = "square";
+  if (detail) {
+    // Contours from elevation, the way a topographic sheet shows relief.
+    const lv = new Uint8Array(N * N);
+    for (let i = 0; i < lv.length; i++) lv[i] = Math.floor(e.relief[i] * 7 / 256);
+    ctx.strokeStyle = "rgba(128, 92, 62, 0.34)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x;
+      if (x < N - 1 && lv[i] !== lv[i + 1]) { ctx.moveTo((x + 1) * cell, y * cell); ctx.lineTo((x + 1) * cell, (y + 1) * cell); }
+      if (y < N - 1 && lv[i] !== lv[i + N]) { ctx.moveTo(x * cell, (y + 1) * cell); ctx.lineTo((x + 1) * cell, (y + 1) * cell); }
     }
+    ctx.stroke();
+  }
 
-    function sendSyn(payload) {
-      if (synWs && synWs.readyState === WebSocket.OPEN) {
-        synWs.send(JSON.stringify(payload));
-      }
+  // Earlier fire edges, then the edge now.
+  const every = s.cfg.isoEvery;
+  if (every) {
+    ctx.strokeStyle = "rgba(122, 29, 18, 0.7)";
+    ctx.lineWidth = Math.max(1, cell / 6);
+    for (let k = every; k < e.step; k += every) {
+      const h = s.hist[k];
+      if (h && h.models[key]) edges(ctx, N, cell, (i) => h.models[key].ever[i]);
     }
+  }
+  if (e.prevFire) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.5, cell / 4);
+    ctx.setLineDash([cell, cell * 0.7]);
+    edges(ctx, N, cell, (i) => e.prevFire[i]);
+    ctx.setLineDash([]);
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.2, cell / 4);
+  edges(ctx, N, cell, (i) => m.ever[i] && e.valid[i]);
+  ctx.lineWidth = Math.max(1, cell / 6);
+  edges(ctx, N, cell, (i) => e.firebreak[i]);
 
-    function renderSynSnapshot(data) {
-      synSize = data.grid_size;
-      synStepVal = data.step;
-      const stepEl = document.getElementById("stepVal");
-      if (stepEl) stepEl.textContent = data.step;
-      document.getElementById("windAngle").value = Math.round(data.wind_angle);
-      document.getElementById("windSpeed").value = Math.round(data.wind_speed * 100);
-      document.getElementById("windSpeedLabel").textContent = data.wind_speed.toFixed(2);
-      document.getElementById("windArrow").style.transform = `translateY(-50%) rotate(${data.wind_angle}deg)`;
-      document.getElementById("spottingToggle").checked = data.spotting;
+  if (m.neg) {
+    ctx.fillStyle = "#1f8fb0";
+    const pad = cell * 0.22;
+    for (let i = 0; i < N * N; i++) if (m.neg[i]) ctx.fillRect((i % N) * cell + pad, ((i / N) | 0) * cell + pad, cell - 2 * pad, cell - 2 * pad);
+  }
+}
 
-      for (const k of SYN_KEYS) {
-        const cv = synCanvases[k];
-        if (cv.width !== synSize) { cv.width = synSize; cv.height = synSize; }
-        const rgba = decodeBase64RGBA(data.panels[k]);
-        synCtxs[k].putImageData(new ImageData(rgba, synSize, synSize), 0, 0);
+// ---------- Words ----------
+const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const fmtIoU = (v) => (v === undefined || v === null ? "" : v.toFixed(2));
+function belowText(n) {
+  if (n === null || n === undefined) return "Doesn't track fuel";
+  if (n === 0) return "No fuel below zero";
+  return `${n} ${n === 1 ? "cell" : "cells"} with fuel below zero`;
+}
+function paramsText(s, k) {
+  const p = s.params[k];
+  return p ? `${p.toLocaleString("en-US")} parameters` : "";
+}
+function truthNoun(s) { return s.mode === "synthetic" ? "the simulator" : s.mode === "ndws" ? "the observed next day" : "the observed fire"; }
 
-        const m = data.metrics[k];
-        if (k === "gt") {
-          document.getElementById("st-gt-act").textContent = m.active_cells;
-        } else {
-          document.getElementById(`st-${k}-iou`).textContent = m.iou.toFixed(3);
-        }
-        document.getElementById(`st-${k}-fuel`).textContent = m.mean_fuel.toFixed(3);
-        const negEl = document.getElementById(`st-${k}-neg`);
-        negEl.textContent = m.neg_fuel_cells;
-        negEl.className = m.neg_fuel_cells > 0 ? "stat-warn" : "stat-val";
-      }
+function captionFor(s, e, key) {
+  const d = e.d, when = s.cfg.clock(e.step, s.max).toLowerCase();
+  if (key === "gt") {
+    const n = d.metrics.gt.active_cells;
+    let t = `${s.cfg.truth}, ${when}: ${n} ${n === 1 ? "cell" : "cells"} on fire.`;
+    if (d.metrics.gt.cloud_pct) t += ` ${d.metrics.gt.cloud_pct}% of the chip is hidden by cloud.`;
+    if (d.metrics.gt.missing_pct) t += ` ${d.metrics.gt.missing_pct}% of the cells have no observation.`;
+    return t;
+  }
+  const m = d.metrics[key];
+  let t = `${NAMES[key]}, ${when}. IoU ${m.iou.toFixed(2)} against ${truthNoun(s)}. ${belowText(m.neg_fuel_cells)}.`;
+  if (d.perturbed) t += " The observed fire is the real record, so it ignores your edits; compare the models with each other.";
+  return t;
+}
+
+// ---------- Rendering ----------
+function render() {
+  const s = st(), e = s.hist[s.view];
+  renderModels(s, e);
+  renderLedger(s);
+  $("clock").textContent = e ? s.cfg.clock(e.step, s.max) : "";
+  $("modelsTitle").textContent = s.cfg.vs;
+  $("edgeKey").textContent = s.cfg.edgeKey;
+  if (!e) {
+    $("mapPlaceholder").hidden = false;
+    $("mapPlaceholder").textContent = s.closed ? "The demo server isn't reachable." : "Loading the first frame.";
+    return;
+  }
+  $("mapPlaceholder").hidden = true;
+  if (!e.models[selected]) selected = "fc_nca";
+
+  if (view === "map") {
+    const cell = Math.max(2, Math.floor(mapCv.parentElement.clientWidth * (window.devicePixelRatio || 1) / e.N));
+    drawMap(mapCv, s, e, selected, cell, true);
+    brushCv.width = mapCv.width; brushCv.height = mapCv.height;
+    $("caption").textContent = captionFor(s, e, selected);
+    mapCv.setAttribute("aria-label", captionFor(s, e, selected));
+    renderNotes(s, e, cell);
+  } else {
+    renderGrid(s, e);
+  }
+  syncControls(s);
+}
+
+function renderNotes(s, e, cell) {
+  const wind = $("windNote");
+  wind.hidden = s.mode !== "synthetic";
+  if (!wind.hidden) {
+    $("windArrow").setAttribute("transform", `rotate(${e.d.wind_angle})`);
+    $("windText").textContent = `wind ${e.d.wind_speed.toFixed(2)}`;
+  }
+  const px = mapCv.clientWidth / (e.N * cell); // css px per canvas px
+  if (s.cfg.kmPerCell) {
+    const km = 10, cells = km / s.cfg.kmPerCell;
+    $("scaleBar").style.width = `${cells * cell * px}px`;
+    $("scaleText").textContent = `${km} km`;
+  } else {
+    $("scaleBar").style.width = `${16 * cell * px}px`;
+    $("scaleText").textContent = "16 cells";
+  }
+}
+
+function renderModels(s, e) {
+  const list = $("models");
+  list.innerHTML = "";
+  for (const k of ORDER) {
+    if (e && !e.models[k]) continue;
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.setAttribute("aria-pressed", String(k === selected));
+    const m = e ? e.d.metrics[k] : null;
+    let sub, score = "", bad = false;
+    if (k === "gt") {
+      sub = s.cfg.truthSub;
+    } else {
+      score = m ? `IoU ${fmtIoU(m.iou)}` : "";
+      const below = m ? m.neg_fuel_cells : undefined;
+      bad = below > 0;
+      const parts = [paramsText(s, k)];
+      if (m) parts.push(below === null && s.mode === "ndws" ? "one shot to the next day" : lower(belowText(below)));
+      sub = parts.filter(Boolean).join(", ");
+      if (s.missing.includes(k)) sub = "No trained checkpoint found, running with random weights";
     }
+    b.innerHTML = `<span class="name"></span><span class="score num"></span><span class="sub"></span>`;
+    b.querySelector(".name").textContent = k === "gt" ? s.cfg.truth : NAMES[k];
+    b.querySelector(".score").textContent = score;
+    b.querySelector(".sub").textContent = sub;
+    b.querySelector(".sub").classList.toggle("bad", bad);
+    b.onclick = () => { selected = k; render(); };
+    li.appendChild(b);
+    list.appendChild(li);
+  }
+}
 
-    function paintSynFromEvent(cv, ev) {
-      const rect = cv.getBoundingClientRect();
-      const x = Math.floor(((ev.clientX - rect.left) / rect.width) * synSize);
-      const y = Math.floor(((ev.clientY - rect.top) / rect.height) * synSize);
-      const radius = parseInt(document.getElementById("brushRadius").value, 10);
-      sendSyn({ type: "paint", mode: synBrushMode, x, y, radius });
+function renderGrid(s, e) {
+  const grid = $("grid");
+  const keys = ORDER.filter((k) => e.models[k]);
+  if (grid.children.length !== keys.length || grid.dataset.keys !== keys.join()) {
+    grid.innerHTML = "";
+    grid.dataset.keys = keys.join();
+    for (const k of keys) {
+      const fig = document.createElement("figure");
+      fig.innerHTML = `<figcaption><span class="t"></span><span class="v num"></span></figcaption><canvas role="img"></canvas>`;
+      fig.onclick = () => { selected = k; setView("map"); };
+      grid.appendChild(fig);
     }
+  }
+  $("caption").textContent = `All models, ${s.cfg.clock(e.step, s.max).toLowerCase()}. Click a map to open it on its own.`;
+  keys.forEach((k, j) => {
+    const fig = grid.children[j], m = e.d.metrics[k];
+    fig.querySelector(".t").textContent = k === "gt" ? s.cfg.truth : NAMES[k];
+    fig.querySelector(".v").textContent = k === "gt" ? "" : `IoU ${fmtIoU(m.iou)}`;
+    const cv = fig.querySelector("canvas");
+    drawMap(cv, s, e, k, Math.max(2, Math.floor(cv.clientWidth * (window.devicePixelRatio || 1) / e.N)), false);
+    cv.setAttribute("aria-label", captionFor(s, e, k));
+  });
+}
 
-    for (const k of SYN_KEYS) {
-      const cv = synCanvases[k];
-      cv.addEventListener("pointerdown", (ev) => {
-        synDrawing = true;
-        cv.setPointerCapture(ev.pointerId);
-        paintSynFromEvent(cv, ev);
-      });
-      cv.addEventListener("pointermove", (ev) => { if (synDrawing) paintSynFromEvent(cv, ev); });
-      cv.addEventListener("pointerup", () => { synDrawing = false; });
+// ---------- Fuel ledger, which is also the timeline ----------
+const LEDGER_LINES = { fc_nca: { color: "#d4401f", width: 3.5 }, unc_nca: { color: "#2b2622", width: 2 }, unet: { color: "#8a958c", width: 2 } };
+let ledgerGeom = null;
+function renderLedger(s) {
+  const dpr = window.devicePixelRatio || 1, cssW = ledgerCv.clientWidth, cssH = ledgerCv.clientHeight;
+  if (!cssW) return;
+  ledgerCv.width = Math.round(cssW * dpr); ledgerCv.height = Math.round(cssH * dpr);
+  const ctx = ledgerCv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const L = 48, R = 178, T = 10, B = 24;
+  const xmax = s.max !== null ? s.max : Math.max(32, Math.ceil((s.live + 4) / 16) * 16);
+  const entries = s.hist.map((e, i) => (e ? i : -1)).filter((i) => i >= 0);
+  const keys = Object.keys(LEDGER_LINES).filter((k) => entries.some((i) => s.hist[i].d.metrics[k] && s.hist[i].d.metrics[k].neg_fuel_cells !== null));
+  let ymax = 4;
+  for (const i of entries) for (const k of keys) ymax = Math.max(ymax, s.hist[i].d.metrics[k].neg_fuel_cells || 0);
+  ymax = Math.ceil(ymax * 1.15);
+  const X = (k) => L + (cssW - L - R) * k / xmax, Y = (v) => cssH - B - (cssH - B - T) * v / ymax;
+  ledgerGeom = { L, R, xmax, cssW };
+
+  ctx.font = "13px Overpass, system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  // Steps already seen are shaded; the dark rule is the step on the map.
+  ctx.fillStyle = "#e4e8df";
+  ctx.fillRect(X(0), T, X(s.view) - X(0), cssH - B - T);
+  ctx.fillStyle = "#6a625a";
+  ctx.textAlign = "center";
+  const tickEvery = xmax <= 10 ? 1 : xmax <= 40 ? 4 : xmax <= 80 ? 8 : 16;
+  for (let k = 0; k <= xmax; k += tickEvery) ctx.fillText(String(k), X(k), cssH - 9);
+  ctx.textAlign = "right";
+  ctx.fillText("0", L - 8, Y(0));
+  ctx.fillText(String(ymax), L - 8, Y(ymax) + 2);
+  ctx.textAlign = "left";
+  ctx.strokeStyle = "#b0a89e"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(0) + 0.5); ctx.lineTo(X(xmax), Y(0) + 0.5); ctx.stroke();
+
+  const labels = [];
+  for (const k of keys) {
+    const line = LEDGER_LINES[k];
+    ctx.strokeStyle = line.color; ctx.lineWidth = line.width; ctx.lineJoin = "round";
+    ctx.beginPath();
+    let started = false, last = null;
+    for (const i of entries) {
+      const v = s.hist[i].d.metrics[k].neg_fuel_cells;
+      const x = X(i), y = Y(v);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      last = { x, y, v };
     }
+    ctx.stroke();
+    if (xmax <= 10) { ctx.fillStyle = line.color; for (const i of entries) { ctx.beginPath(); ctx.arc(X(i), Y(s.hist[i].d.metrics[k].neg_fuel_cells), 3, 0, 7); ctx.fill(); } }
+    if (last) labels.push({ k, y: last.y, v: last.v, color: line.color });
+  }
+  // Labels at the right edge, nudged apart so lines resting on zero stay readable.
+  labels.sort((a, b) => a.y - b.y);
+  for (let j = labels.length - 2; j >= 0; j--) labels[j].y = Math.min(labels[j].y, labels[j + 1].y - 15);
+  for (const lb of labels) {
+    ctx.fillStyle = lb.color;
+    ctx.font = `${lb.k === "fc_nca" ? 700 : 400} 13px Overpass, system-ui, sans-serif`;
+    ctx.fillText(`${NAMES[lb.k]}  ${lb.v}`, cssW - R + 10, Math.max(T + 6, lb.y));
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X(s.view), T); ctx.lineTo(X(s.view), cssH - B); ctx.stroke();
 
-    document.getElementById("toolIgnite").onclick = () => {
-      synBrushMode = "ignite";
-      document.getElementById("toolIgnite").classList.add("active");
-      document.getElementById("toolFirebreak").classList.remove("active");
-    };
-    document.getElementById("toolFirebreak").onclick = () => {
-      synBrushMode = "firebreak";
-      document.getElementById("toolFirebreak").classList.add("active");
-      document.getElementById("toolIgnite").classList.remove("active");
-    };
-    document.getElementById("playBtn").onclick = () => { synPlaying = !synPlaying; updateSynPlayBtn(); };
-    document.getElementById("stepBtn").onclick = () => sendSyn({ type: "step", n: 1 });
-    document.getElementById("resetBtn").onclick = () => {
-      sendSyn({
-        type: "reset",
-        seed: parseInt(document.getElementById("seedInput").value, 10) || 0,
-        grid_size: parseInt(document.getElementById("gridSize").value, 10),
-        spotting: document.getElementById("spottingToggle").checked,
-      });
-    };
-    document.getElementById("gridSize").onchange = () => document.getElementById("resetBtn").click();
+  const note = s.mode === "synthetic"
+    ? "in cells, per model and step. Physics keeps a model on zero. Click or drag to move in time."
+    : "in cells, per model and step. The U-Net doesn't track fuel. Click or drag to move in time.";
+  $("ledgerNote").textContent = note;
+}
 
-    function sendWind() {
-      const angle = parseFloat(document.getElementById("windAngle").value);
-      const speed = parseFloat(document.getElementById("windSpeed").value) / 100.0;
-      document.getElementById("windSpeedLabel").textContent = speed.toFixed(2);
-      document.getElementById("windArrow").style.transform = `translateY(-50%) rotate(${angle}deg)`;
-      sendSyn({ type: "wind", angle, speed });
-    }
-    document.getElementById("windAngle").oninput = sendWind;
-    document.getElementById("windSpeed").oninput = sendWind;
-    document.getElementById("spottingToggle").onchange = (ev) => sendSyn({ type: "spotting", enabled: ev.target.checked });
+function ledgerStep(ev) {
+  if (!ledgerGeom) return null;
+  const r = ledgerCv.getBoundingClientRect(), { L, R, xmax, cssW } = ledgerGeom;
+  const frac = (ev.clientX - r.left - L) / (cssW - L - R);
+  return Math.round(Math.min(1, Math.max(0, frac)) * xmax);
+}
+ledgerCv.addEventListener("pointerdown", (ev) => {
+  ledgerCv.setPointerCapture(ev.pointerId);
+  stopPlay();
+  const k = ledgerStep(ev);
+  if (k !== null) goTo(st(), k);
+});
+ledgerCv.addEventListener("pointermove", (ev) => {
+  if (!ev.buttons) return;
+  const s = st(), k = ledgerStep(ev);
+  // Dragging only scrubs through steps already computed; clicking ahead computes new ones.
+  if (k !== null && s.hist[k]) { s.view = k; render(); }
+});
 
-    // ==================== NDWS SATELLITE MODE (LAZY) ====================
-    const NDWS_KEYS = ["prev", "gt", "fc_nca", "unc_nca", "unet"];
-    const ndwsCanvases = Object.fromEntries(NDWS_KEYS.map(k => [k, document.getElementById("cv-ndws-" + k)]));
-    const ndwsCtxs = Object.fromEntries(NDWS_KEYS.map(k => [k, ndwsCanvases[k].getContext("2d")]));
+// ---------- Brush ----------
+let painting = false, paintedReal = false, last = null;
+function cellAt(ev) {
+  const s = st(), r = brushCv.getBoundingClientRect(), N = s.N;
+  const x = Math.floor((ev.clientX - r.left) / r.width * N), y = Math.floor((ev.clientY - r.top) / r.height * N);
+  return x < 0 || y < 0 || x >= N || y >= N ? null : { x, y };
+}
+function drawBrush(ev) {
+  const s = st(), ctx = brushCv.getContext("2d");
+  ctx.clearRect(0, 0, brushCv.width, brushCv.height);
+  const c = ev && s.N ? cellAt(ev) : null;
+  if (!c) return;
+  const { x, y } = c, cell = brushCv.width / s.N, r = parseInt($("radius").value, 10);
+  ctx.strokeStyle = brush === "ignite" ? "#d4401f" : INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, r * cell, 0, 7); ctx.stroke();
+}
+function paintAt(ev) {
+  const s = st(), c = cellAt(ev);
+  if (!c || (last && last.x === c.x && last.y === c.y)) return;
+  const radius = parseInt($("radius").value, 10);
+  // Fill the gap since the last pointer event so fast strokes stay continuous.
+  const points = [];
+  const n = last ? Math.ceil(Math.max(Math.abs(c.x - last.x), Math.abs(c.y - last.y)) / radius) : 1;
+  for (let j = 1; j <= n; j++) {
+    const t = j / n;
+    points.push(last ? { x: Math.round(last.x + (c.x - last.x) * t), y: Math.round(last.y + (c.y - last.y) * t) } : c);
+  }
+  last = c;
+  if (s.mode !== "synthetic") paintedReal = true;
+  op(s, async () => {
+    if (s.view !== s.live) await send(s, { type: "rewind", to: s.view });
+    for (const p of points) await send(s, { type: "paint", mode: brush === "ignite" ? "ignite" : "firebreak", x: p.x, y: p.y, radius });
+  });
+}
+brushCv.addEventListener("pointerdown", (ev) => {
+  if (!st().started) return;
+  stopPlay();
+  painting = true; last = null;
+  brushCv.setPointerCapture(ev.pointerId);
+  paintAt(ev);
+});
+brushCv.addEventListener("pointermove", (ev) => { drawBrush(ev); if (painting) paintAt(ev); });
+brushCv.addEventListener("pointerleave", () => drawBrush(null));
+const endPaint = () => {
+  if (!painting) return;
+  painting = false;
+  if (paintedReal) {
+    // The edit changed the starting state, so replay the whole run with it.
+    paintedReal = false;
+    const s = st();
+    setStatus("Replaying the run with your edit.");
+    fill(s).then(() => setStatus(""));
+  }
+};
+brushCv.addEventListener("pointerup", endPaint);
+brushCv.addEventListener("pointercancel", endPaint);
 
-    let ndwsWs = null;
-    let ndwsPlaying = false;
-    let ndwsAwaiting = false;
-    let ndwsBrushMode = "firebreak";
-    let ndwsDrawing = false;
-    let ndwsKStep = 0;
-    let ndwsKMax = 8;
+function setBrush(b) {
+  brush = b;
+  $("toolBreak").setAttribute("aria-pressed", String(b === "firebreak"));
+  $("toolIgnite").setAttribute("aria-pressed", String(b === "ignite"));
+}
+$("toolBreak").onclick = () => setBrush("firebreak");
+$("toolIgnite").onclick = () => setBrush("ignite");
 
-    function updateNdwsPlayBtn() {
-      const btn = document.getElementById("ndwsPlayBtn");
-      btn.textContent = ndwsPlaying ? "Pause" : "Play (1..8)";
-      btn.classList.toggle("active", ndwsPlaying);
-    }
+// ---------- Mode and view switching ----------
+function setView(v) {
+  view = v;
+  $("app").classList.toggle("gridview", v === "grid");
+  document.querySelectorAll("#viewTabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  render();
+}
+document.querySelectorAll("#viewTabs button").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 
-    function sendNdws(payload) {
-      if (ndwsWs && ndwsWs.readyState === WebSocket.OPEN) {
-        ndwsWs.send(JSON.stringify(payload));
-      }
-    }
+function setMode(m) {
+  if (m === mode) return;
+  stopPlay();
+  mode = m;
+  document.querySelectorAll("#modeTabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+  document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== m));
+  document.querySelectorAll("[data-real]").forEach((p) => (p.hidden = m === "synthetic"));
+  setBrush(m === "synthetic" ? "ignite" : "firebreak");
+  const s = st();
+  if (!s.sock) {
+    setStatus(m === "ndws" ? "Loading the NDWS test set and checkpoints. The first time takes a few seconds."
+                           : "Loading the WSTS test year and checkpoints. The first time takes a few seconds.");
+    fetch(m === "ndws" ? "/api/ndws/info" : "/api/wsts/info").then((r) => r.json()).then((info) => {
+      s.params = info.params || {};
+      s.missing = Object.entries(info.checkpoints_loaded || {}).filter(([, v]) => !v).map(([k]) => k);
+      if (m === "ndws") $("chip").max = info.total_chips - 1; else $("win").max = info.total_windows - 1;
+      render();
+    }).catch(() => setStatus("Couldn't load this data set. Check that its cache exists under data_cache/.", true));
+    connect(s);
+  } else {
+    setStatus(s.closed ? "Lost the connection to the demo server. Restart it, then reload this page." : "", s.closed);
+  }
+  render();
+}
+document.querySelectorAll("#modeTabs button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 
-    function initNdwsMode() {
-      ndwsInitialized = true;
-      const bar = document.getElementById("ndwsStatusBar");
-      bar.classList.remove("hidden");
+// ---------- Controls ----------
+$("play").onclick = () => (playing ? stopPlay() : startPlay());
+$("back").onclick = () => nudge(st(), -1);
+$("fwd").onclick = () => nudge(st(), 1);
+$("reset").onclick = () => resetRun(st());
 
-      fetch("/api/ndws/info").then(r => r.json()).then(info => {
-        if (info.params) {
-          for (const [k, v] of Object.entries(info.params)) {
-            const el = document.getElementById("p-ndws-" + k);
-            if (el) el.textContent = v.toLocaleString() + " params";
-          }
-        }
-        if (info.total_chips) {
-          document.getElementById("ndwsChipInput").max = info.total_chips - 1;
-        }
-      }).catch(() => {});
+$("seed").onchange = () => resetRun(S.synthetic);
+$("synGrid").onchange = () => resetRun(S.synthetic);
+$("spotting").onchange = () => op(S.synthetic, () => send(S.synthetic, { type: "spotting", enabled: $("spotting").checked }));
+const sendWind = () => editAtView(S.synthetic, { type: "wind", angle: parseFloat($("windAngle").value), speed: parseFloat($("windSpeed").value) / 100 });
+$("windAngle").onchange = sendWind;
+$("windSpeed").onchange = sendWind;
 
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      ndwsWs = new WebSocket(`${proto}://${location.host}/ws/ndws`);
-      ndwsWs.onmessage = (ev) => {
-        bar.classList.add("hidden");
-        ndwsAwaiting = false;
-        renderNdwsSnapshot(JSON.parse(ev.data));
-      };
-      ndwsWs.onclose = () => {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-      };
-    }
+function markPreset(container, attr, value) {
+  document.querySelectorAll(`#${container} button`).forEach((b) => b.setAttribute("aria-pressed", String(parseInt(b.dataset[attr], 10) === value)));
+}
+document.querySelectorAll("#ndwsPresets button").forEach((b) => (b.onclick = () => { stopPlay(); $("chip").value = b.dataset.chip; loadNdws(parseInt(b.dataset.chip, 10)); }));
+$("chipLoad").onclick = () => { stopPlay(); loadNdws(parseInt($("chip").value, 10) || 0); };
+document.querySelectorAll("#wstsPresets button").forEach((b) => (b.onclick = () => { stopPlay(); $("win").value = b.dataset.window; loadWsts(parseInt(b.dataset.window, 10)); }));
+$("winLoad").onclick = () => { stopPlay(); loadWsts(parseInt($("win").value, 10) || 0); };
+document.querySelectorAll("#wstsGrid button").forEach((b) => (b.onclick = () => {
+  stopPlay();
+  const e = S.wsts.hist[S.wsts.live];
+  loadWsts(e ? e.d.window_idx : 71, parseInt(b.dataset.grid, 10));
+}));
 
-    function renderNdwsSnapshot(data) {
-      ndwsKStep = data.k_step;
-      ndwsKMax = data.k_max;
-      const kEl = document.getElementById("ndwsKVal");
-      if (kEl) kEl.textContent = `${data.k_step} / ${data.k_max}`;
-      document.getElementById("ndwsChipInput").value = data.chip_idx;
-      document.getElementById("ndwsChipMeta").textContent = `Chip #${data.chip_idx} / ${data.total_chips - 1}`;
-      document.getElementById("ndwsGtBadge").classList.toggle("hidden", !data.perturbed);
+// Keep inputs in step with what the server reports.
+function syncControls(s) {
+  const e = s.hist[s.live];
+  if (!e) return;
+  if (s.mode === "synthetic") {
+    if (document.activeElement !== $("windAngle")) $("windAngle").value = Math.round(e.d.wind_angle);
+    if (document.activeElement !== $("windSpeed")) $("windSpeed").value = Math.round(e.d.wind_speed * 100);
+    $("spotting").checked = e.d.spotting;
+    $("synGrid").value = String(e.d.grid_size);
+  } else if (s.mode === "ndws") {
+    markPreset("ndwsPresets", "chip", e.d.chip_idx);
+  } else {
+    markPreset("wstsPresets", "window", e.d.window_idx);
+    document.querySelectorAll("#wstsGrid button").forEach((b) => b.setAttribute("aria-pressed", String(parseInt(b.dataset.grid, 10) === e.d.grid_size)));
+  }
+}
 
-      if (ndwsPlaying && ndwsKStep >= ndwsKMax) {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-      }
+window.addEventListener("keydown", (ev) => {
+  const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+  if (tag === "input" || tag === "select" || tag === "textarea" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const s = st();
+  const actions = {
+    " ": () => (playing ? stopPlay() : startPlay()),
+    ArrowRight: () => nudge(s, 1),
+    ArrowLeft: () => nudge(s, -1),
+    r: () => resetRun(s), f: () => setBrush("firebreak"), i: () => setBrush("ignite"),
+    g: () => setView(view === "map" ? "grid" : "map"),
+  };
+  const fn = actions[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key];
+  if (fn) { ev.preventDefault(); fn(); }
+});
+// Size the composition to the space actually free between the bar and the ledger.
+const bodyEl = document.querySelector(".body");
+function fit() {
+  const root = document.documentElement, W = root.clientWidth;
+  if (W <= 900) {
+    root.style.setProperty("--side", `${Math.min(W - 40, 600)}px`);
+    root.style.setProperty("--inline", "20px");
+    return;
+  }
+  const rail = 400, gap = 28, cap = 48;
+  const free = bodyEl.clientHeight - 28 - cap;
+  const side = Math.floor(Math.max(300, Math.min(900, free, W - rail - gap - 40)));
+  root.style.setProperty("--side", `${side}px`);
+  root.style.setProperty("--inline", `${Math.max(20, Math.floor((W - side - gap - rail) / 2))}px`);
+}
+let lastSize = "";
+new ResizeObserver(() => {
+  const size = `${bodyEl.clientWidth}x${bodyEl.clientHeight}`;
+  if (size === lastSize) return;
+  lastSize = size;
+  fit();
+  render();
+}).observe(bodyEl);
+fit();
+document.fonts && document.fonts.ready.then(() => render());
 
-      for (const k of NDWS_KEYS) {
-        const rgba = decodeBase64RGBA(data.panels[k]);
-        ndwsCtxs[k].putImageData(new ImageData(rgba, 64, 64), 0, 0);
-      }
-
-      const m = data.metrics;
-      document.getElementById("st-ndws-prev-act").textContent = m.prev.active_cells;
-      document.getElementById("st-ndws-prev-cloud").textContent = m.prev.cloud_pct.toFixed(1) + "%";
-      document.getElementById("st-ndws-gt-act").textContent = m.gt.active_cells;
-      document.getElementById("st-ndws-gt-cloud").textContent = m.gt.cloud_pct.toFixed(1) + "%";
-
-      for (const k of ["fc_nca", "unc_nca"]) {
-        document.getElementById(`st-ndws-${k}-iou`).textContent = m[k].iou.toFixed(3);
-        document.getElementById(`st-ndws-${k}-fuel`).textContent = m[k].mean_fuel.toFixed(3);
-        const negEl = document.getElementById(`st-ndws-${k}-neg`);
-        negEl.textContent = m[k].neg_fuel_cells;
-        negEl.className = m[k].neg_fuel_cells > 0 ? "stat-warn" : "stat-val";
-      }
-
-      document.getElementById("st-ndws-unet-iou").textContent = m.unet.iou.toFixed(3);
-      document.getElementById("st-ndws-unet-neg").textContent =
-        m.unet.neg_fuel_cells === null ? "N/A" : String(m.unet.neg_fuel_cells);
-    }
-
-    function paintNdwsFromEvent(cv, ev) {
-      const rect = cv.getBoundingClientRect();
-      const x = Math.floor(((ev.clientX - rect.left) / rect.width) * 64);
-      const y = Math.floor(((ev.clientY - rect.top) / rect.height) * 64);
-      const radius = parseInt(document.getElementById("ndwsBrushRadius").value, 10);
-      sendNdws({ type: "paint", mode: ndwsBrushMode, x, y, radius });
-    }
-
-    for (const k of NDWS_KEYS) {
-      const cv = ndwsCanvases[k];
-      cv.addEventListener("pointerdown", (ev) => {
-        ndwsDrawing = true;
-        cv.setPointerCapture(ev.pointerId);
-        paintNdwsFromEvent(cv, ev);
-      });
-      cv.addEventListener("pointermove", (ev) => { if (ndwsDrawing) paintNdwsFromEvent(cv, ev); });
-      cv.addEventListener("pointerup", () => { ndwsDrawing = false; });
-    }
-
-    document.querySelectorAll(".preset-btn").forEach(btn => {
-      btn.onclick = () => {
-        ndwsPlaying = false;
-        updateNdwsPlayBtn();
-        sendNdws({ type: "load", chip_idx: parseInt(btn.dataset.chip, 10), run_to_k: ndwsKMax });
-      };
-    });
-
-    document.getElementById("ndwsLoadBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
-      const idx = parseInt(document.getElementById("ndwsChipInput").value, 10) || 0;
-      sendNdws({ type: "load", chip_idx: idx, run_to_k: ndwsKMax });
-    };
-
-    document.getElementById("ndwsPlayBtn").onclick = () => {
-      if (!ndwsPlaying && ndwsKStep >= ndwsKMax) {
-        sendNdws({ type: "reset", run_to_k: 0 });
-      }
-      ndwsPlaying = !ndwsPlaying;
-      updateNdwsPlayBtn();
-    };
-    document.getElementById("ndwsStepBtn").onclick = () => sendNdws({ type: "step", n: 1 });
-    document.getElementById("ndwsRunKBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
-      sendNdws({ type: "run_to_k" });
-    };
-    document.getElementById("ndwsResetBtn").onclick = () => {
-      ndwsPlaying = false;
-      updateNdwsPlayBtn();
-      sendNdws({ type: "reset", run_to_k: 0 });
-    };
-
-    document.getElementById("ndwsToolFirebreak").onclick = () => {
-      ndwsBrushMode = "firebreak";
-      document.getElementById("ndwsToolFirebreak").classList.add("active");
-      document.getElementById("ndwsToolIgnite").classList.remove("active");
-    };
-    document.getElementById("ndwsToolIgnite").onclick = () => {
-      ndwsBrushMode = "ignite";
-      document.getElementById("ndwsToolIgnite").classList.add("active");
-      document.getElementById("ndwsToolFirebreak").classList.remove("active");
-    };
-
-    // ==================== SHARED ANIMATION TICK ====================
-    setInterval(() => {
-      if (activeMode === "synthetic" && synPlaying && !synAwaiting && synWs && synWs.readyState === WebSocket.OPEN) {
-        synAwaiting = true;
-        sendSyn({ type: "step", n: 1 });
-      } else if (activeMode === "ndws" && ndwsPlaying && !ndwsAwaiting && ndwsWs && ndwsWs.readyState === WebSocket.OPEN) {
-        if (ndwsKStep < ndwsKMax) {
-          ndwsAwaiting = true;
-          sendNdws({ type: "step", n: 1 });
-        } else {
-          ndwsPlaying = false;
-          updateNdwsPlayBtn();
-        }
-      }
-    }, 110);
-
-    fetch("/api/health").then(r => r.json()).then(h => {
-      if (h.params) {
-        for (const [k, v] of Object.entries(h.params)) {
-          const el = document.getElementById("p-" + k);
-          if (el) el.textContent = v.toLocaleString() + " params";
-        }
-      }
-    }).catch(() => {});
-
-    connectSynthetic();
-  </script>
+// ---------- Start ----------
+fetch("/api/health").then((r) => r.json()).then((h) => {
+  S.synthetic.params = h.params || {};
+  S.synthetic.missing = ["fc_nca", "unc_nca", "unet"].filter((k) => h.checkpoints_loaded && !h.checkpoints_loaded[k]);
+  render();
+}).catch(() => {});
+setStatus("Connecting to the demo server.");
+connect(S.synthetic);
+render();
+</script>
 </body>
 </html>

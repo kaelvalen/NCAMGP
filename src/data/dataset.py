@@ -23,10 +23,12 @@ from src.sim.wildfire import SimulatorConfig, WildfireSimulator
 class WildfireEpisode:
     """Single spatiotemporal wildfire trajectory."""
 
-    static: torch.Tensor  # (4, H, W)
+    static: torch.Tensor  # (C_s, H, W)
     fire: torch.Tensor  # (T+1, 1, H, W)
     fuel: torch.Tensor  # (T+1, 1, H, W)
     seed: int
+    dynamic_forcing: Optional[torch.Tensor] = None  # optional (T, C_d, H, W) daily/hourly forcing
+    valid_mask: Optional[torch.Tensor] = None  # optional (T+1, 1, H, W) bool valid-observation mask
 
 
 class WildfireEpisodeSource(ABC):
@@ -55,6 +57,7 @@ class SyntheticWildfireDataset(Dataset, WildfireEpisodeSource):
         window_steps: Optional[int] = None,
         precompute: bool = True,
         device: torch.device | str = "cpu",
+        p_t0: float = 0.0,
     ) -> None:
         self.num_episodes = num_episodes
         self.grid_size = grid_size
@@ -63,6 +66,7 @@ class SyntheticWildfireDataset(Dataset, WildfireEpisodeSource):
         self.sim = WildfireSimulator(config=sim_config, enable_spotting=enable_spotting)
         self.enable_spotting = enable_spotting
         self.window_steps = window_steps
+        self.p_t0 = float(p_t0)
         self._episodes: Optional[List[WildfireEpisode]] = None
 
         if precompute:
@@ -139,7 +143,10 @@ class SyntheticWildfireDataset(Dataset, WildfireEpisodeSource):
             }
         # Sample a random contiguous window [t0, t0 + window_steps] for multi-step BPTT.
         max_start = self.episode_steps - self.window_steps
-        t0 = int(torch.randint(0, max_start + 1, (1,)).item())
+        if self.p_t0 > 0.0 and float(torch.rand(1).item()) < self.p_t0:
+            t0 = 0
+        else:
+            t0 = int(torch.randint(0, max_start + 1, (1,)).item())
         t1 = t0 + self.window_steps + 1
         return {
             "static": ep.static,
