@@ -336,14 +336,14 @@ def m_sum(sub_xml: str, sup_xml: str, body_xml: str) -> str:
 
 
 def make_reburn_equation() -> str:
-    s_d = m_sub("𝒮", "d")
+    b_d = m_sub("ℬ", "d")
     inner_sum = m_sum(
-        m_r("x ∈ ") + s_d,
+        m_r("x ∈ ") + b_d,
         "",
         m_op("𝕀") + m_r("(") + m_sub("p", "d") + m_r("(x) ≥ ") + m_sub("θ", "val", sub_plain=True) + m_r(")"),
     )
     num = m_sum(m_r("d = 1"), m_r("T"), inner_sum)
-    den = m_sum(m_r("d = 1"), m_r("T"), m_r("|") + s_d + m_r("|"))
+    den = m_sum(m_r("d = 1"), m_r("T"), m_r("|") + b_d + m_r("|"))
     eq = m_r("= 100 ⋅ ") + m_frac(num, den)
     return p_omml_eq(eq, 4, prefix_text="Re-burn FP (%) ")
 
@@ -457,7 +457,7 @@ def make_appendix_a_equations() -> Tuple[List[str], List[str]]:
         + m_sub_sup("u", "t+1", "base", sup_plain=True)
         + m_r(" + ")
         + m_sub("ρ", "rec", sub_plain=True)
-        + m_sub("𝒮", "t")
+        + m_sub_sup("M", "t", "scar", sup_plain=True)
         + m_op("max")
         + m_r("(0, ")
         + m_sub("u", "rec", sub_plain=True)
@@ -623,36 +623,27 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_title("Wildfire Spread Prediction with Fuel-Constrained Neural Cellular Automata (FC-NCA)"))
     add(p_center("Mehmet Arda Hakbilen", sz=23))
     add(p_center("Department of Software Engineering, Ankara University", sz=21, italic=True))
-    add(p_center("[YOUR_ACADEMIC_EMAIL]", sz=19, before=20, after=40))
+    add(p_center("23291164@ogrenci.ankara.edu.tr", sz=19, before=20, after=40))
     add(p_center("December 2026 (Preview Draft)", sz=20, before=40, after=240))
 
     add(p_center("Abstract", sz=22, bold=True, after=100))
     abs_txt = (
-        "Deep learning models for wildfire spread achieve strong short-horizon accuracy, yet their predictions "
-        "carry no physical guarantees: during autoregressive rollouts, fuel can drop below zero or regrow "
-        "without source, and accuracy degrades on grids larger than those seen during training. We propose a "
-        "Fuel-Constrained Neural Cellular Automaton (FC-NCA) with 15,048 to 21,192 parameters in which each "
-        "cell reads only its 3×3 neighborhood and passes its outputs through a three-step hard monotonic "
-        "fuel-depletion and local-ignition layer. Across multiple seeds, we evaluate FC-NCA against a "
-        "parameter-matched Unconstrained NCA, Soft-Penalty regularization, and full-grid, sliding-window "
-        "Tiled, and Per-Pixel LayerNorm 2D U-Nets across a controlled physical simulator and two satellite "
-        "benchmarks: Next Day Wildfire Spread (NDWS; 1 km, single-day) and WildfireSpreadTS (375 m, 5-day). "
-        "On the clean simulator, FC-NCA matches Unconstrained NCA in-domain (0.841 Intersection over Union, "
-        "IoU), eliminates fuel violations, contains 100% of width-2 and width-3 firebreaks (and 100% across "
-        "widths 1–3 when tuned to ignition gate *τ* = 10^{−2}, where post-hoc monotonic clamping and "
-        "Soft-Penalty baselines still leak), and outperforms both full-grid (0.637) and Tiled (0.655) "
-        "GroupNorm 2D U-Nets on 256×256 zero-shot scaling (0.836 IoU, driven primarily by the local NCA "
-        "inductive bias shared with Unconstrained NCA's 0.809). On NDWS, FC-NCA trails 2D U-Net across "
-        "subsets (0.246 vs. 0.269 Area Under the Precision-Recall Curve, PR-AUC, at *K* = 8 substeps, "
-        "narrowing to 0.259 at *K* = 32). On WildfireSpreadTS 128×128 zero-shot rollouts, FC-NCA exceeds "
-        "full-grid (0.147), Tiled (0.130), and Per-Pixel LayerNorm (0.091) 2D U-Nets in pooled PR-AUC "
-        "(0.171 baseline; 0.177 with burned-pixel weak fuel supervision, which also cuts multi-day re-burn "
-        "false positives from 40.3% to 28.1%). Exact 0.00% fuel violations on satellite data serve as a "
-        "structural sanity check and operational counterfactual guarantee rather than a direct accuracy "
-        "driver. Two clear boundaries govern these results: under synthetic model misspecification (7.32% "
-        "ground-truth fuel recovery and smoldering), hard constraints cap FC-NCA at 0.506 IoU versus 0.656 "
-        "for Unconstrained NCA, and fire-level differences against GroupNorm 2D U-Net and Unconstrained NCA "
-        "on WildfireSpreadTS (*N* = 25 fires) remain suggestive after Holm correction (*p* > 0.05)."
+        "Deep learning models for wildfire spread achieve strong short-horizon accuracy, yet their "
+        "autoregressive predictions carry no physical guarantees: remaining fuel can drop below zero or "
+        "regrow without source, and accuracy can degrade on grids larger than those seen in training. We "
+        "propose a Fuel-Constrained Neural Cellular Automaton (FC-NCA) with 15,048 to 21,192 parameters "
+        "that embeds non-negative, monotonically non-increasing fuel depletion and local ignition gating "
+        "inside a compact 3×3 update rule. Across a physical simulator and two satellite benchmarks "
+        "(NDWS and WildfireSpreadTS), FC-NCA guarantees zero fuel violations and contains both synthetic "
+        "and real-satellite counterfactual firebreaks where post-hoc monotonic clamping, soft penalties, "
+        "and 2D U-Nets leak. Zero-shot transfer to larger grids comes primarily from the local NCA "
+        "inductive bias, outperforming full-grid, sliding-window Tiled, Per-Pixel LayerNorm, and native "
+        "128×128-trained GroupNorm 2D U-Nets while matching an unnormalized 2D U-Net with 12.7× fewer "
+        "parameters; burned-pixel weak fuel supervision further cuts multi-day scar re-burning at matched "
+        "recall. On single-day NDWS, multi-scale 2D U-Net leads across subsets due to non-local jumps and "
+        "cloud occlusion. Under synthetic model misspecification, strict monotonicity caps accuracy unless "
+        "extended with a scar-gated recovery head, and fire-level differences against strong baselines on "
+        "WildfireSpreadTS (*N* = 25) remain suggestive after Holm correction (*p* > 0.05)."
     )
     add(p_abstract(abs_txt), abs_txt)
     kw_txt = (
@@ -700,24 +691,28 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         "**Hard local fuel-depletion architecture and counterfactual containment.** FC-NCA pairs the 3×3 "
         "local perception of Neural Cellular Automata [3] with a three-step constraint layer that enforces "
         "zero negative fuel, zero fuel regrowth, and zero spontaneous ignition regardless of learned weights. "
-        "With ignition gate *τ* = 10^{−2}, FC-NCA achieves 100% containment across width-1, width-2, and "
-        "width-3 firebreaks, whereas post-hoc monotonic clamping and Soft-Penalty baselines still leak because "
-        "their fire updates remain decoupled from fuel consumption."
+        "With validation-selected ignition gate *τ* = 10^{−2}, FC-NCA achieves 100% containment across "
+        "width-1, width-2, and width-3 synthetic firebreaks and 0.0% breach on real-satellite 128×128 "
+        "counterfactual firebreaks, whereas post-hoc monotonic clamping, Soft-Penalty, and 2D U-Net "
+        "baselines still leak."
     )
     c_2 = (
         "**Empirical separation of local scaling, reach limits, and model misspecification.** Across a "
-        "controlled simulator, NDWS [4], and WildfireSpreadTS [5], we show that zero-shot grid-size transfer "
-        "comes primarily from the local NCA inductive bias (outperforming full-grid, sliding-window Tiled, "
-        "and Per-Pixel LayerNorm 2D U-Nets), that expanding NDWS substeps from *K* = 8 to *K* = 32 closes "
-        "over half of the PR-AUC gap on reachable jumps without removing the local-gating limit, and that "
-        "hard constraints impose a −0.150 IoU ceiling when true physics violate monotonicity."
+        "controlled simulator, NDWS [4], and WildfireSpreadTS [5], we isolate what local rules buy and "
+        "where they break: zero-shot grid transfer comes from the local NCA bias (beating GroupNorm, "
+        "Tiled, Per-Pixel LayerNorm, and native 128×128-trained GroupNorm U-Nets while matching an "
+        "unnormalized U-Net with 12.7× fewer parameters); expanding NDWS substeps to *K* = 32 narrows "
+        "reachable jump gaps without removing the local-reach ceiling; and hard monotonicity imposes a "
+        "−0.150 IoU ceiling under smoldering misspecification that a Scar-Gated Hybrid extension (+130 "
+        "params) recovers to 0.663 IoU while keeping zero negative fuel and zero unburned ignition."
     )
     c_3 = (
         "**Burned-pixel weak fuel supervision and open evaluation artifacts.** On WildfireSpreadTS, adding "
-        "an auxiliary fuel-depletion penalty strictly over observed training fire history cuts FC-NCA's "
-        "128×128 multi-day re-burn false-positive rate from 40.3% to 28.1% (below full-grid 2D U-Net's "
-        "30.6%) while lifting pooled PR-AUC from 0.171 to 0.177. All code, pinned dataset manifests, "
-        "deterministic simulators, and an interactive inspection workbench are released for reproducibility."
+        "an auxiliary fuel-depletion penalty strictly over observed training fire history cuts 128×128 "
+        "re-burn false positives from 40.3% to 28.1% (and to 32.0% at matched recall, raising inside-scar "
+        "PR-AUC from 0.306 to 0.329) while lifting pooled PR-AUC from 0.171 to 0.177 (with fire-level "
+        "differences vs. baseline FC-NCA remaining suggestive at *p* > 0.05 after Holm correction). All "
+        "code, pinned manifests, simulators, and an interactive workbench are released for reproducibility."
     )
     add(p_hanging_item("(1)", c_1), c_1)
     add(p_hanging_item("(2)", c_2), c_2)
@@ -755,17 +750,16 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     p2_3 = (
         "Neural Cellular Automata [3] apply one shared small network to every cell using only its local "
         "neighborhood, yielding position-invariant rules that transfer across grid sizes. Recent work "
-        "extends NCAs to physical spatiotemporal dynamics and partial differential equations (PDEs): "
-        "Richardson et al. [11] learned reaction-diffusion and spatiotemporal biological patterns with NCAs, "
-        "and Pajouheshgar et al. [12] discovered explicit governing PDEs from NCA update rules. In "
-        "physics-guided machine learning, physics-informed neural networks (PINNs) [13] penalize PDE "
-        "residuals in the training loss, including recent wildfire parameter-learning formulations [14]; "
-        "because penalties are soft, they reduce violations without guaranteeing adherence after training or "
-        "under out-of-distribution interventions. Hard-constrained neural architectures address this gap "
-        "directly: Beucler et al. [15] projected outputs onto exact mass and energy constraints, Donti "
-        "et al. [16] enforced hard equality and inequality constraints via differentiable completion and "
-        "correction (DC3), Richter-Powell et al. [17] parameterized divergence-free neural conservation "
-        "laws, and Hansen et al. [18] projected predictive distributions onto conservation laws via "
+        "extends NCAs to physical spatiotemporal dynamics, such as Richardson et al. [11], who learned "
+        "reaction-diffusion and spatiotemporal biological patterns with NCAs. In physics-guided machine "
+        "learning, physics-informed neural networks (PINNs) [12] penalize partial differential equation "
+        "(PDE) residuals in the training loss, including recent wildfire parameter-learning formulations "
+        "[13]; because penalties are soft, they reduce violations without guaranteeing adherence after "
+        "training or under out-of-distribution interventions. Hard-constrained neural architectures address "
+        "this gap directly: Beucler et al. [14] projected outputs onto exact mass and energy constraints, "
+        "Donti et al. [15] enforced hard equality and inequality constraints via differentiable completion "
+        "and correction (DC3), Richter-Powell et al. [16] parameterized divergence-free neural conservation "
+        "laws, and Hansen et al. [17] projected predictive distributions onto conservation laws via "
         "ProbConserv. FC-NCA brings hard inequality and monotonicity constraints into a compact 3×3 NCA "
         "update rule, coupling fire creation directly to non-negative fuel depletion at every step."
     )
@@ -815,18 +809,20 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         add(eq_xml)
 
     p3_4 = (
-        "Here *τ* = 10^{−4} by default (ablated up to *τ* = 0.15 in Section 4.1.2), 𝒩_{3×3}(*i*, *j*) is "
-        "the 3×3 Moore neighborhood including cell (*i*, *j*), and 𝕀(·) is the indicator function; all "
-        "variables in Eqs. (2) and (3) are indexed cell-wise at (*i*, *j*). Because Eq. (1) is discontinuous, "
-        "*m*_{*t*} acts as a detached binary gate (*stop-gradient*): gradients flow through *r*_{*t*}, "
-        "*u*_{*t*}, *δ*_{*t*}, and *f*_{*t*} wherever *m*_{*t*} = 1 and are zeroed where *m*_{*t*} = 0. "
-        "Eqs. (1)–(3) do not conserve the sum *u*_{*t*} + *f*_{*t*} (fire dissipates via "
-        "*δ*_{*t*}*f*_{*t*} and is upper-clipped at 1); instead, they enforce three hard fuel constraints "
-        "regardless of learned weights: (i) given *u*_{0} ∈ [0, 1] and *m*_{*t*}, *r*_{*t*} ∈ [0, 1], "
-        "consumed fuel satisfies Δ*u*_{*t*} ≤ *u*_{*t*}, guaranteeing *u*_{*t*+1} ≥ 0; (ii) since "
-        "Δ*u*_{*t*} ≥ 0, remaining fuel is monotonically non-increasing (*u*_{*t*+1} ≤ *u*_{*t*}); and "
-        "(iii) any cell without active fire above *τ* in its 3×3 neighborhood has *m*_{*t*} = 0, preventing "
-        "spontaneous ignition and fuel loss."
+        "Here *τ* = 10^{−2} is our unified ignition-gate threshold selected on a disjoint validation "
+        "firebreak split (Section 4.1.2; sensitivity across *τ* ∈ [10^{−4}, 0.15] is reported in Table B3, "
+        "and cross-benchmark verification confirms *τ* = 10^{−2} leaves satellite results unchanged within "
+        "0.0025 PR-AUC), 𝒩_{3×3}(*i*, *j*) is the 3×3 Moore neighborhood including cell (*i*, *j*), and "
+        "𝕀(·) is the indicator function; all variables in Eqs. (2) and (3) are indexed cell-wise at "
+        "(*i*, *j*). Because Eq. (1) is discontinuous, *m*_{*t*} acts as a detached binary gate "
+        "(*stop-gradient*): gradients flow through *r*_{*t*}, *u*_{*t*}, *δ*_{*t*}, and *f*_{*t*} wherever "
+        "*m*_{*t*} = 1 and are zeroed where *m*_{*t*} = 0. Eqs. (1)–(3) do not conserve the sum "
+        "*u*_{*t*} + *f*_{*t*} (fire dissipates via *δ*_{*t*}*f*_{*t*} and is upper-clipped at 1); instead, "
+        "they enforce three hard fuel constraints regardless of learned weights: (i) given *u*_{0} ∈ [0, 1] "
+        "and *m*_{*t*}, *r*_{*t*} ∈ [0, 1], consumed fuel satisfies Δ*u*_{*t*} ≤ *u*_{*t*}, guaranteeing "
+        "*u*_{*t*+1} ≥ 0; (ii) since Δ*u*_{*t*} ≥ 0, remaining fuel is monotonically non-increasing "
+        "(*u*_{*t*+1} ≤ *u*_{*t*}); and (iii) any cell without active fire above *τ* in its 3×3 "
+        "neighborhood has *m*_{*t*} = 0, preventing spontaneous ignition and fuel loss."
     )
     add(p_body(p3_4), p3_4)
 
@@ -847,31 +843,33 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         "local heuristic via grid plus coordinate search strictly on the validation split. Unconstrained NCA "
         "is the parameter-matched ablation above; we also train a Soft-Penalty variant adding the inequality "
         "penalty *λ*_{phys} · (mean(ReLU(−*u*)) + mean(ReLU(*u*_{*t*+1} − *u*_{*t*}))) with "
-        "*λ*_{phys} = 1.0 to the synthetic training loss (distinguished from PDE-residual PINNs [13] because "
+        "*λ*_{phys} = 1.0 to the synthetic training loss (distinguished from PDE-residual PINNs [12] because "
         "it penalizes monotonicity inequalities directly). The 2D U-Net [2] is a compact two-level "
         "encoder-decoder with bottleneck (widths 24 → 48 → 96 → 48 → 24), double 3×3 convolutions "
-        "(padding = 1), GroupNorm(8) [19], SiLU activations, and bilinear upsampling, totaling 266,690 "
+        "(padding = 1), GroupNorm(8) [18], SiLU activations, and bilinear upsampling, totaling 266,690 "
         "(synthetic), 268,177 (NDWS), or 269,257 (WildfireSpreadTS) parameters. This compact U-Net fits "
         "5-day autoregressive BPTT inside our 8 GB GPU budget; comparisons against larger spatiotemporal "
         "architectures such as U-TAE [9] and ConvLSTM [10] are left to future work. To isolate spatial "
-        "scaling mechanisms on both synthetic and WildfireSpreadTS benchmarks, we evaluate two additional "
-        "U-Net baselines: (a) a sliding-window Tiled 2D U-Net that runs the 64×64-trained GroupNorm U-Net on "
-        "overlapping 64×64 tiles (stride 32) at every autoregressive step and blends tiles with a "
-        "cell-centered Hann (cosine) window (plus uniform averaging in Appendix B); and (b) a "
-        "parameter-matched Per-Pixel LayerNorm 2D U-Net normalizing across *C* independently at each "
-        "(*h*, *w*) so normalization is exactly invariant to (*H*, *W*)."
+        "scaling and normalization mechanisms rigorously, we evaluate four additional U-Net variants: "
+        "(a) a sliding-window Tiled 2D U-Net running the 64×64-trained GroupNorm U-Net on overlapping 64×64 "
+        "tiles (stride 32) at every autoregressive step with cell-centered Hann (cosine) blending (plus "
+        "uniform averaging in Appendix B); (b) a parameter-matched Per-Pixel LayerNorm 2D U-Net normalizing "
+        "across *C* independently at each (*h*, *w*) so normalization is exactly invariant to (*H*, *W*); "
+        "(c) an unnormalized No-Norm 2D U-Net on WildfireSpreadTS (replacing GroupNorm with identity and "
+        "enabling convolution biases, 268,777 parameters); and (d) a Native 128×128-trained GroupNorm 2D "
+        "U-Net trained directly on full 128×128 WildfireSpreadTS training chips."
     )
     add(p_body(p3_6), p3_6)
 
     p3_7 = (
         "Synthetic models train with multi-step backpropagation through time (BPTT), increasing the rollout "
-        "horizon from 4 to 8 and 16 steps at epochs 0, 20, and 45. The synthetic loss sums Focal-BCE [20], "
-        "squared-denominator Soft Dice [21], and remaining-fuel MSE. Because satellite archives lack "
-        "ground-truth fuel consumption labels, satellite models train with masked Focal-BCE [20] and Soft "
-        "Dice [21], excluding cloudy or missing (NaN or −1) pixels from both loss and metrics. On "
+        "horizon from 4 to 8 and 16 steps at epochs 0, 20, and 45. The synthetic loss sums Focal-BCE [19], "
+        "squared-denominator Soft Dice [20], and remaining-fuel MSE. Because satellite archives lack "
+        "ground-truth fuel consumption labels, satellite models train with masked Focal-BCE [19] and Soft "
+        "Dice [20], excluding cloudy or missing (NaN or −1) pixels from both loss and metrics. On "
         "WildfireSpreadTS, we also test a zero-leakage burned-pixel weak fuel depletion term, "
-        "*λ*_{dep} · mean(*u*_{*d*} | *x* ∈ 𝒮_{*d*}), where 𝒮_{*d*} contains pixels confirmed active on an "
-        "earlier training day (0 to *d*) and confirmed inactive on day *d* + 1 (valid mask only; no test "
+        "*λ*_{dep} · mean(*u*_{*d*} | *x* ∈ ℋ_{*d*}), where ℋ_{*d*} contains training pixels confirmed "
+        "active on an earlier day (0 to *d*) and confirmed inactive on day *d* + 1 (valid mask only; no test "
         "targets are accessed during rollout). All runs execute on a single 8 GB RTX 5060 Laptop GPU using "
         "AdamW (weight decay 10^{−4}), CosineAnnealingLR (*η*_{min} = 10^{−4}), gradient clipping at 1.0, "
         "and bfloat16 mixed precision (Table 1). Note an architectural temporal-memory asymmetry on "
@@ -883,10 +881,10 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
 
     p3_avail = (
         "**Code and data availability.** The full PyTorch codebase, pinned 125-fire WildfireSpreadTS manifest "
-        "(selection seed 2024), deterministic synthetic and misspecified simulator scripts, unit tests (57 "
-        "offline tests), and reproducible evaluation pipelines are publicly maintained in the project "
-        "repository. An interactive FastAPI and WebSocket browser workbench supporting live firebreak "
-        "interventions across all three benchmarks is documented in Appendix C."
+        "(selection seed 2024), deterministic synthetic and misspecified simulator scripts, unit tests (59 "
+        "offline and GPU tests), and reproducible evaluation pipelines are publicly maintained at "
+        "https://github.com/kaelvalen/NCAMGP. An interactive FastAPI and WebSocket browser workbench "
+        "supporting live firebreak interventions across all three benchmarks is documented in Appendix C."
     )
     add(p_body(p3_avail), p3_avail)
 
@@ -932,9 +930,9 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_body(p3_metrics), p3_metrics)
     add(make_reburn_equation())
     p3_rb_def = (
-        "where 𝒮_{*d*} denotes the set of valid pixels on forecast day *d* ∈ {1, …, *T*} that were active "
-        "in ground truth on at least one earlier day (0 to *d* − 1) and are confirmed inactive on day *d*, "
-        "and *p*_{*d*}(*x*) is the predicted fire probability."
+        "where ℬ_{*d*} denotes the evaluation set of valid pixels on forecast day *d* ∈ {1, …, *T*} that "
+        "were active in ground truth on at least one earlier day (0 to *d* − 1) and are confirmed inactive "
+        "on day *d*, and *p*_{*d*}(*x*) is the predicted fire probability."
     )
     add(p_body(p3_rb_def), p3_rb_def)
 
@@ -976,7 +974,7 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         "without manual selection, we pinned a deterministic 125-fire manifest (selection seed 2024) by "
         "uniform sampling without replacement from sorted eligible fires (≥ 6 consecutive active days and "
         "grid ≥ 128×128; eligible/selected chronologically: 2018 102/45, 2019 35/35, 2020 113/25, and 2021 "
-        "100/20). Strict leave-one-year-out splits assign 2018–2019 to training (632 windows), 2021 to "
+        "100/20). A strict temporal year-based split assigns 2018–2019 to training (632 windows), 2021 to "
         "validation (129 windows), and 2020 to testing (25 fires, 107 windows). Inputs comprise 16 "
         "calibrated channels, excluding uncalibrated Global Forecast System (GFS) wind direction forecasts "
         "and cross-year inconsistent GFS precipitation forecasts. Each 5-day autoregressive rollout supplies "
@@ -1047,16 +1045,16 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         ["64×64", "2D U-Net (Per-Pixel LN)", "266,690", "0.654 ± 0.014", "0.838 ± 0.012", "9.18 ± 0.36", "7.75 ± 2.24", "–"],
         ["64×64", "Unconstrained NCA", "15,048", "0.841 ± 0.009", "0.961 ± 0.006", "5.39 ± 0.50", "28.05 ± 4.59", "–"],
         ["64×64", "Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "15,048", "0.837 ± 0.005", "0.958 ± 0.004", "1.61 ± 0.41", "17.66 ± 2.80", "–"],
-        ["64×64", "FC-NCA (Proposed, *τ* = 10^{−4})", "15,048", "0.841 ± 0.010", "0.965 ± 0.005", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "–"],
-        ["64×64", "FC-NCA (Retrained, *τ* = 10^{−2})", "15,048", "**0.847 ± 0.004**", "**0.971 ± 0.002**", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "–"],
+        ["64×64", "FC-NCA (Gate *τ* = 10^{−4})", "15,048", "0.841 ± 0.010", "0.965 ± 0.005", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "–"],
+        ["64×64", "FC-NCA (Proposed, *τ* = 10^{−2})", "15,048", "**0.847 ± 0.004**", "**0.971 ± 0.002**", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "–"],
         ["256×256", "Rule-Based CA", "0 (cal.)", "0.651", "0.791", "**0.00**", "**0.00**", "–"],
         ["256×256", "2D U-Net (GN, full grid)", "266,690", "0.637 ± 0.155", "0.791 ± 0.161", "1.59 ± 0.54", "19.69 ± 23.55", "2.9×"],
         ["256×256", "2D U-Net (Tiled Cosine)", "266,690", "0.655 ± 0.142", "0.770 ± 0.169", "1.69 ± 0.65", "18.10 ± 18.13", "12.1×"],
         ["256×256", "2D U-Net (Per-Pixel LN)", "266,690", "0.566 ± 0.019", "0.735 ± 0.023", "1.28 ± 0.46", "4.29 ± 5.00", "–"],
         ["256×256", "Unconstrained NCA", "15,048", "0.809 ± 0.027", "0.924 ± 0.028", "0.91 ± 0.42", "27.45 ± 9.42", "1.0×"],
         ["256×256", "Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "15,048", "0.781 ± 0.033", "0.893 ± 0.040", "0.55 ± 0.14", "16.37 ± 1.11", "1.0×"],
-        ["256×256", "FC-NCA (Proposed, *τ* = 10^{−4})", "15,048", "0.836 ± 0.007", "0.968 ± 0.005", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "**1.0×**"],
-        ["256×256", "FC-NCA (Retrained, *τ* = 10^{−2})", "15,048", "**0.839 ± 0.001**", "**0.971 ± 0.002**", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "**1.0×**"],
+        ["256×256", "FC-NCA (Gate *τ* = 10^{−4})", "15,048", "0.836 ± 0.007", "0.968 ± 0.005", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "**1.0×**"],
+        ["256×256", "FC-NCA (Proposed, *τ* = 10^{−2})", "15,048", "**0.839 ± 0.001**", "**0.971 ± 0.002**", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "**1.0×**"],
     ]
     add(
         make_table(
@@ -1078,15 +1076,16 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
             "Synthetic ablation overview (3 seeds, mean ± std; lower error bars on non-negative percentages "
             "clipped at 0%). (a) Zero-shot 256×256 IoU across scaling and normalization baselines: neither "
             "sliding-window cosine tiling nor Per-Pixel LayerNorm closes U-Net's gap to FC-NCA. (b) Clean "
-            "versus misspecified 64×64 IoU: hard constraints cap FC-NCA at 0.506 under smoldering recovery. "
-            "(c, f) 64×64 fuel increase and negative fuel rates across clamping and Soft-Penalty variants. "
-            "(d, e) Firebreak containment and strip regrowth across widths 1–3: retraining FC-NCA at "
-            "*τ* = 10^{−2} reaches 100.0% containment at all widths, whereas monotonic clamping zeroes strip "
-            "regrowth yet still leaks because fire creation remains decoupled from fuel consumption.",
+            "versus misspecified 64×64 IoU: strict monotonicity caps FC-NCA at 0.506 under smoldering "
+            "recovery, whereas the Scar-Gated Hybrid extension (+130 params) recovers 0.663 IoU. (c, f) "
+            "64×64 fuel increase and negative fuel rates across clamping and Soft-Penalty variants. (d, e) "
+            "Firebreak containment and strip regrowth across widths 1–3: retraining FC-NCA at *τ* = 10^{−2} "
+            "reaches 100.0% containment at all widths, whereas monotonic clamping zeroes strip regrowth yet "
+            "still leaks because fire creation remains decoupled from fuel consumption.",
         )
     )
 
-    add(p_heading(3, "4.1.2 Firebreak Interventions and Ignition Gate Threshold (*τ*)"))
+    add(p_heading(3, "4.1.2 Firebreak Interventions and Validation Selection of Ignition Gate (*τ*)"))
     p4_3 = (
         "At step *t* = 8 of a 36-step rollout, a full-span zero-fuel strip is cut downwind ahead of the "
         "advancing front across widths of 1, 2, and 3 cells (16 scenarios per width). A scenario is "
@@ -1096,20 +1095,28 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_body(p4_3), p4_3)
 
     p4_4 = (
-        "Default FC-NCA (*τ* = 10^{−4}) contains 100.0 ± 0.0% of fires at widths 2 and 3 with 0.0% fuel "
-        "regrowth, dropping to 77.1 ± 3.6% (62.3 ± 14.1 bleed cells) at width 1 because a sub-threshold fire "
-        "halo (10^{−4} < *f* < 10^{−2}) extends past the strip before step 8, keeping *m*_{*t*} = 1 behind "
-        "the cut. Sweeping *τ* at inference time from 10^{−4} to 0.15 (Table B3) confirms this diagnosis: "
-        "raising *τ* to 10^{−2} lifts width-1 containment to 100.0 ± 0.0% (0.0 bleed cells) at minor "
-        "inference-only IoU cost (0.837 at 64×64, 0.824 at 256×256), while higher gates (*τ* ≥ 0.05) clip "
-        "valid low-intensity fronts. Retraining 3 seeds at *τ* = 10^{−2} achieves 100.0 ± 0.0% containment "
-        "and 0.0 bleed cells across all three widths while improving 64×64 IoU to 0.847 ± 0.004 and 256×256 "
-        "IoU to 0.839 ± 0.001. By contrast, Unconstrained NCA, GroupNorm 2D U-Net, Per-Pixel LN U-Net, and "
-        "Soft-Penalty (*λ*_{phys} = 1.0) all regrow fuel inside the strip (38.9% to 88.1%) and leak across "
-        "the barrier. Step-wise monotonic clamping (*u*_{*t*+1} = clamp(*u*_{*t*+1}, 0, *u*_{*t*})) forces "
-        "strip regrowth to exact 0.0% yet leaves containment at 6.3% / 37.5% / 64.6% (Unconstrained NCA) and "
-        "0.0% / 72.9% / 87.5% (2D U-Net): because *δf*_{*t*} is decoupled from Δ*u*_{*t*}, fire crosses the "
-        "empty strip even when fuel stays zero."
+        "At *τ* = 10^{−4}, FC-NCA contains 100.0 ± 0.0% of fires at widths 2 and 3 with 0.0% fuel regrowth, "
+        "dropping to 77.1 ± 3.6% (62.3 ± 14.1 bleed cells) at width 1 because a sub-threshold fire halo "
+        "(10^{−4} < *f* < 10^{−2}) extends past the strip before step 8, keeping *m*_{*t*} = 1 behind the "
+        "cut. To select *τ* without touching test episodes, we swept *τ* ∈ {10^{−4}, 10^{−3}, 10^{−2}, "
+        "5×10^{−2}, 0.10, 0.15} on a disjoint validation firebreak suite (seed offset 50000, 16 "
+        "scenarios/width) alongside the 40-episode validation split: *τ* = 10^{−4} gave 75.0% width-1 "
+        "containment (56.7 bleed cells, 0.843 val IoU), both *τ* = 10^{−3} and *τ* = 10^{−2} achieved "
+        "100.0% containment across widths 1–3 with 0.0 bleed cells (0.844 and 0.840 val IoU), and "
+        "*τ* ≥ 5×10^{−2} degraded validation IoU (0.816 → 0.736). Selecting *τ* = 10^{−2} provides a 10× "
+        "safety margin above 10^{−3} while staying well below the 0.15 active-fire cutoff; retraining 3 "
+        "seeds at *τ* = 10^{−2} reaches 0.853 val IoU and achieves 100.0 ± 0.0% containment (0.0 bleed "
+        "cells) across widths 1–3 on test firebreaks while raising test 64×64 IoU to 0.847 ± 0.004 and "
+        "256×256 IoU to 0.839 ± 0.001 (full test sweep in Table B3). Cross-benchmark verification confirms "
+        "that applying *τ* = 10^{−2} leaves WildfireSpreadTS scores identical within 0.0002 PR-AUC (0.1937 "
+        "and 0.1716 baseline; exact 0.1997 and 0.1771 with Weak Fuel; identical F1, IoU, and Re-burn FP) "
+        "and NDWS *K* = 8 F1/IoU unchanged at 0.3339 / 0.2004 (PR-AUC 0.2440 vs. 0.2465), establishing "
+        "*τ* = 10^{−2} as a unified specification. By contrast, Unconstrained NCA, GroupNorm 2D U-Net, "
+        "Per-Pixel LN U-Net, and Soft-Penalty (*λ*_{phys} = 1.0) all regrow fuel inside the strip (38.9% "
+        "to 88.1%) and leak across the barrier. Step-wise monotonic clamping (*u*_{*t*+1} = clamp(*u*_{*t*+1}, "
+        "0, *u*_{*t*})) forces strip regrowth to exact 0.0% yet leaves containment at 6.3% / 37.5% / 64.6% "
+        "(Unconstrained NCA) and 0.0% / 72.9% / 87.5% (2D U-Net): because *δf*_{*t*} is decoupled from "
+        "Δ*u*_{*t*}, fire crosses the empty strip even when fuel stays zero."
     )
     add(p_body(p4_4), p4_4)
 
@@ -1125,8 +1132,8 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     )
     t3_headers = ["Model", "Width 1", "Width 2", "Width 3"]
     t3_rows = [
-        ["FC-NCA (Proposed, *τ* = 10^{−4})", "77.1 ± 3.6 / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**"],
-        ["FC-NCA (Retrained, *τ* = 10^{−2})", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**"],
+        ["FC-NCA (Gate *τ* = 10^{−4})", "77.1 ± 3.6 / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**"],
+        ["FC-NCA (Proposed, *τ* = 10^{−2})", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**", "**100.0 ± 0.0** / **0.0 ± 0.0**"],
         ["Unconstrained NCA", "4.2 ± 3.6 / 72.1 ± 5.9", "58.3 ± 25.3 / 63.8 ± 7.2", "70.8 ± 19.1 / 71.8 ± 8.0"],
         ["Unconstrained NCA + mono. clamp", "6.3 ± 6.3 / **0.0 ± 0.0**", "37.5 ± 32.5 / **0.0 ± 0.0**", "64.6 ± 28.2 / **0.0 ± 0.0**"],
         ["Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "2.1 ± 3.6 / 88.1 ± 4.8", "43.8 ± 22.5 / 64.6 ± 10.1", "66.7 ± 13.0 / 70.6 ± 8.5"],
@@ -1188,55 +1195,57 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         )
     )
 
-    add(p_heading(3, "4.1.4 Model-Misspecification Stress Test"))
+    add(p_heading(3, "4.1.4 Model-Misspecification Stress Test and Scar-Gated Hybrid Extension"))
     p4_mis = (
         "Because the clean synthetic simulator itself enforces monotonic fuel depletion and local ignition, "
         "strong performance there partly reflects alignment between the data generator and FC-NCA's "
-        "inductive bias. Table 4 directly quantifies the price of hard constraints when true physics violate "
-        "Eqs. (1)–(3) via post-burn duff fuel recovery (7.32% ground-truth cell-steps with fuel increase) "
-        "and dry-wind smoldering flare-ups inside scars (Appendix A, Eqs. A6–A7). Evaluated zero-shot with "
-        "clean-trained weights, all four models drop near the clean-vs-misspecified ceiling (0.452 to 0.476 "
-        "IoU), with FC-NCA retaining the highest PR-AUC (0.728 ± 0.003). When retrained directly on the "
-        "misspecified simulator, however, unconstrained models adapt to the non-monotonic dynamics whereas "
-        "FC-NCA hits a structural ceiling: Unconstrained NCA reaches 0.656 ± 0.011 IoU (+0.150 over "
-        "FC-NCA's 0.506 ± 0.004), Soft-Penalty (*λ*_{phys} = 1.0) bends to fit the data at 0.635 ± 0.017 "
-        "(+0.129), and 2D U-Net reaches 0.628 ± 0.004 (+0.122). Hard architectural constraints thus deliver "
-        "guaranteed physical invariants only when the encoded constraint matches the target dynamics; under "
-        "genuine physical misspecification, soft penalties or unconstrained updates retain substantial "
-        "accuracy headroom."
+        "inductive bias. Table 4 quantifies the accuracy price of strict hard constraints when true physics "
+        "violate Eqs. (1)–(3) via post-burn duff fuel recovery (7.32% ground-truth cell-steps with fuel "
+        "increase) and dry-wind smoldering flare-ups inside scars (Appendix A, Eqs. A6–A7). Clean-trained "
+        "models produce trajectories identical to Table 2 and thus only reflect ground-truth drift "
+        "(0.452–0.476 IoU). When retrained directly on the misspecified simulator, strict FC-NCA hits a "
+        "structural ceiling of 0.506 ± 0.004 IoU, trailing Unconstrained NCA (0.656 ± 0.011, −0.150), "
+        "Soft-Penalty (*λ*_{phys} = 1.0, 0.635 ± 0.017, −0.129), and 2D U-Net (0.628 ± 0.004, −0.122). "
+        "However, relaxing monotonicity strictly inside previously burned non-rock scars via a Scar-Gated "
+        "Hybrid FC-NCA (15,178 parameters, +130 over strict FC-NCA, adding bounded recovery *ρ*_{*t*} = "
+        "σ(*z*_{2}) and scar smoldering *η*_{*t*} = σ(*z*_{3}) gated to cells with 0 < *u*_{*t*} < 0.25 or "
+        "prior fire history) lifts misspecified IoU to 0.663 ± 0.011 (+0.157 over strict FC-NCA) and PR-AUC "
+        "to 0.871 ± 0.013, ahead of every unconstrained baseline. Simultaneously, the hybrid rule preserves "
+        "0.00% negative fuel, 0.00% unburned spontaneous ignition (vs. 0.20% for Unconstrained NCA and "
+        "15.00% for 2D U-Net), and 0.0% strip regrowth on clean width-2 and width-3 firebreaks (vs. 35.7% "
+        "to 83.9% for unconstrained baselines), while keeping fuel increases (5.86%) near the true 7.32% "
+        "scar-recovery rate."
     )
     add(p_body(p4_mis), p4_mis)
 
-    # Table 4: Misspecification
+    # Table 4: Misspecification (clean retrained comparison + Scar-Gated Hybrid)
     add(
         p_table_caption(
             "Table 4.",
             "Model-misspecification synthetic test (64×64, 48 test episodes, 32 steps, 3 seeds: 42–44, "
-            "mean ± std). Ground-truth misspecified trajectories exhibit 7.32% cell-steps with fuel increase "
-            "(Δ*u* > 10^{−3}) from post-burn duff recovery and smoldering re-ignition (Appendix A). Best value "
-            "per accuracy metric within each regime is shown in bold.",
+            "mean ± std; all models trained directly on the misspecified simulator). Ground-truth "
+            "trajectories exhibit 7.32% fuel-increase cell-steps (Appendix A, Eqs. A6–A7). Unburn. Spont. "
+            "reports spontaneous ignition (%) on zero-fire unburned maps; Clean FB Regrowth reports strip "
+            "fuel regrowth (%) on width-2 / width-3 clean firebreaks. Best value per metric is shown in bold.",
         )
     )
-    t4m_headers = ["Training Regime", "Model", "IoU ↑", "PR-AUC ↑", "Neg. Fuel\n(%) ↓", "Fuel Inc. (%)\n(GT = 7.32%)"]
+    t4m_headers = ["Model", "Params", "IoU ↑", "PR-AUC ↑", "Neg. Fuel\n(%) ↓", "Fuel Inc.\n(GT 7.32%)", "Unburn.\nSpont. (%)", "Clean FB\nW2/W3 (%)"]
     t4m_rows = [
-        ["Zero-shot (clean)", "FC-NCA (Proposed)", "0.473 ± 0.002", "**0.728 ± 0.003**", "**0.00 ± 0.00**", "0.00 ± 0.00"],
-        ["Zero-shot (clean)", "Unconstrained NCA", "**0.476 ± 0.002**", "0.660 ± 0.013", "5.39 ± 0.50", "28.05 ± 4.59"],
-        ["Zero-shot (clean)", "Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "0.471 ± 0.002", "0.669 ± 0.020", "1.61 ± 0.41", "17.66 ± 2.80"],
-        ["Zero-shot (clean)", "2D U-Net (GN)", "0.452 ± 0.013", "0.653 ± 0.004", "9.44 ± 0.45", "21.26 ± 5.90"],
-        ["Trained on misspec.", "FC-NCA (Proposed)", "0.506 ± 0.004", "0.822 ± 0.014", "**0.00 ± 0.00**", "0.00 ± 0.00"],
-        ["Trained on misspec.", "Unconstrained NCA", "**0.656 ± 0.011**", "**0.859 ± 0.009**", "0.78 ± 0.39", "22.99 ± 4.49"],
-        ["Trained on misspec.", "Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "0.635 ± 0.017", "0.857 ± 0.012", "0.47 ± 0.16", "26.90 ± 15.72"],
-        ["Trained on misspec.", "2D U-Net (GN)", "0.628 ± 0.004", "0.833 ± 0.005", "1.91 ± 0.14", "20.53 ± 8.67"],
+        ["FC-NCA (Strict)", "15,048", "0.506 ± 0.004", "0.822 ± 0.014", "**0.00**", "0.00", "**0.00**", "**0.0 / 0.0**"],
+        ["Scar-Gated Hybrid FC-NCA", "15,178", "**0.663 ± 0.011**", "**0.871 ± 0.013**", "**0.00**", "5.86", "**0.00**", "**0.0 / 0.0**"],
+        ["Unconstrained NCA", "15,048", "0.656 ± 0.011", "0.859 ± 0.009", "0.78", "22.99", "0.20", "75.4 / 83.9"],
+        ["Unc. NCA + Soft-Penalty (*λ*_{phys} = 1.0)", "15,048", "0.635 ± 0.017", "0.857 ± 0.012", "0.47", "26.90", "0.15", "70.4 / 80.9"],
+        ["2D U-Net (GN)", "266,690", "0.628 ± 0.004", "0.833 ± 0.005", "1.91", "20.53", "15.00", "41.3 / 35.7"],
     ]
     add(
         make_table(
             t4m_headers,
             t4m_rows,
-            [1580, 2900, 1200, 1200, 1180, 1238],
-            ["left", "left", "right", "right", "right", "right"],
-            font_sz=14,
-            section_breaks=(4,),
-            cell_pad_lr=44,
+            [2480, 680, 1140, 1140, 860, 920, 920, 1158],
+            ["left", "right", "right", "right", "right", "right", "right", "right"],
+            font_sz=13,
+            section_breaks=(2,),
+            cell_pad_lr=34,
         )
     )
 
@@ -1274,22 +1283,42 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_body(p4_9), p4_9)
 
     p4_ndws_k = (
-        "To test whether NDWS's locality ceiling is merely an artifact of *K* = 8 internal substeps, we "
-        "trained 3 seeds each of FC-NCA at *K* = 16 and *K* = 32 (Table 6 and Figure 3b). Expanding *K* "
-        "from 8 to 32 lifts overall PR-AUC from 0.246 to 0.252 (*K* = 16) and 0.259 (*K* = 32), closing "
-        "56.5% of the PR-AUC gap to 2D U-Net (0.269) with 0.00% fuel violations. Gains track the exact "
-        "Chebyshev causal cone: on 8 < *d* ≤ 16 km chips (*N* = 259), PR-AUC rises from 0.230 to 0.241 at "
-        "*K* = 16 (55.0% gap closure vs. U-Net's 0.250) and saturates at 0.244 at *K* = 32 (70.0% closure); "
-        "on 16 < *d* ≤ 32 km (*N* = 424), PR-AUC climbs from 0.128 to 0.149 (72.4% closure vs. 0.157); and "
-        "on *d* > 32 km (*N* = 77), PR-AUC remains at floor (0.031 → 0.035 vs. 0.070). However, binary F1 "
-        "and IoU remain nearly flat (overall F1 0.334 → 0.332; > 8 km F1 0.271 → 0.276 vs. U-Net's 0.295) "
-        "while per-batch inference latency scales strictly linearly from 74.1 ms (*K* = 8) to 147.9 ms "
-        "(2.00×) and 294.3 ms (3.97×). Even when *K* = 32 spans nearly the full 64×64 chip, contiguous "
-        "local-ignition gating (*m*_{*t*}) cannot bridge disconnected ignitions across unburned gaps."
+        "To test whether NDWS's locality ceiling comes from *K* = 8 internal substeps or from *m*_{*t*} "
+        "gating versus 3×3 locality, we trained 3 seeds each of FC-NCA at *K* = 16 and *K* = 32 plus "
+        "Unconstrained NCA at *K* = 32 (Tables 5–6 and Figure 3b). Expanding *K* from 8 to 32 lifts FC-NCA's "
+        "overall pooled PR-AUC from 0.246 to 0.252 (*K* = 16) and 0.259 (*K* = 32), closing 56.5% of the "
+        "gap to 2D U-Net (0.269) with 0.00% fuel violations, while tracking the exact Chebyshev causal cone: "
+        "on 8 < *d* ≤ 16 km (*N* = 259), PR-AUC rises from 0.230 to 0.241 at *K* = 16 and 0.244 at *K* = 32 "
+        "(vs. U-Net 0.250); on 16 < *d* ≤ 32 km (*N* = 424), PR-AUC climbs from 0.128 to 0.149 (vs. 0.157); "
+        "and on *d* > 32 km (*N* = 77), FC-NCA stays at 0.035 vs. U-Net's 0.070. Comparing Unconstrained NCA "
+        "at *K* = 32 directly isolates the mechanism: removing *m*_{*t*} lifts *d* > 32 km PR-AUC by only "
+        "+0.005 (0.035 → 0.040, still well below U-Net's 0.070), identifying 3×3 spatial locality rather "
+        "than *m*_{*t*} gating as the primary ceiling. On every reachable band, FC-NCA (*K* = 32) exceeds "
+        "Unconstrained NCA (*K* = 32) in pooled PR-AUC (0.259 vs. 0.238 overall; 0.350 vs. 0.322 local) "
+        "while holding negative fuel at 0.00% versus 92.63 ± 0.70%. Binary F1 stays nearly flat across *K* "
+        "(0.334 → 0.332) while per-batch latency scales linearly from 74.1 ms (*K* = 8) to 147.9 ms (2.00×) "
+        "and 294.3 ms (3.97×)."
     )
     add(p_body(p4_ndws_k), p4_ndws_k)
 
-    # Table 5: NDWS Full Test (with fuel columns)
+    p4_ndws_sig = (
+        "Because NDWS test metadata (test.zarr.zip) contains no fire or event identifiers (only chip "
+        "indices 0–1,688), we ran paired two-sided Wilcoxon signed-rank tests [21] with 10,000-sample "
+        "bootstrap 95% CIs at the chip level (*n* = 1,487 positive-target chips for PR-AUC; *n* = 1,689 "
+        "chips for F1/IoU; *n* = 727 local chips; Holm-adjusted [22] across *M* = 15 tests per subset). "
+        "2D U-Net leads both FC-NCA (*K* = 8) and FC-NCA (*K* = 32) across all chip-level metrics (overall "
+        "ΔPR-AUC = −0.043 and −0.037, ΔF1 = −0.054 and −0.057, Holm *p* < 10^{−13}), and FC-NCA (*K* = 32) "
+        "improves chip-level PR-AUC over *K* = 8 (+0.0063, 934/1,487 wins, Holm *p* = 1.2×10^{−17}). "
+        "Against Unconstrained NCA, NDWS displays a pooled-versus-macro reversal: FC-NCA wins in pooled "
+        "pixel-level PR-AUC (0.246 vs. 0.235 at *K* = 8; 0.259 vs. 0.238 at *K* = 32) by suppressing "
+        "cross-chip probability haze, whereas Unconstrained NCA edges FC-NCA slightly on chip-level macro "
+        "PR-AUC (−0.0077 at *K* = 8, Holm *p* = 7.2×10^{−9}; −0.0066 at *K* = 32, Holm *p* = 1.2×10^{−8}) "
+        "and local chip F1 (−0.039 and −0.028), while FC-NCA leads overall chip F1 (+0.031 at *K* = 8, "
+        "Holm *p* = 0.0207) through cleaner predictions on zero-target extinction chips."
+    )
+    add(p_body(p4_ndws_sig), p4_ndws_sig)
+
+    # Table 5: NDWS Full Test (with fuel columns + Unc NCA K=32)
     add(
         p_table_caption(
             "Table 5.",
@@ -1303,6 +1332,7 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         ["Persistence", "0", "0.107", "0.309", "0.183", "N/A", "N/A", "–"],
         ["2D U-Net (GN)", "268,177", "**0.269 ± 0.008**", "**0.354 ± 0.007**", "**0.215 ± 0.005**", "N/A", "N/A", "–"],
         ["Unconstrained NCA (*K* = 8)", "18,632", "0.235 ± 0.004", "0.335 ± 0.001", "0.201 ± 0.001", "96.51 ± 0.29", "7.63 ± 10.45", "–"],
+        ["Unconstrained NCA (*K* = 32)", "18,632", "0.238 ± 0.002", "0.340 ± 0.003", "0.205 ± 0.002", "92.63 ± 0.70", "0.29 ± 0.30", "–"],
         ["FC-NCA (*K* = 8)", "18,632", "0.246 ± 0.001", "0.334 ± 0.002", "0.200 ± 0.002", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "**74.1 ± 0.2**"],
         ["FC-NCA (*K* = 16)", "18,632", "0.252 ± 0.001", "0.331 ± 0.005", "0.199 ± 0.003", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "147.9 ± 0.0"],
         ["FC-NCA (*K* = 32)", "18,632", "0.259 ± 0.005", "0.332 ± 0.005", "0.199 ± 0.003", "**0.00 ± 0.00**", "**0.00 ± 0.00**", "294.3 ± 0.1"],
@@ -1311,40 +1341,41 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         make_table(
             t5n_headers,
             t5n_rows,
-            [2180, 740, 1080, 1060, 1060, 1080, 1060, 1038],
+            [2240, 720, 1080, 1050, 1050, 1080, 1040, 1038],
             ["left", "right", "right", "right", "right", "right", "right", "right"],
             font_sz=14,
-            cell_pad_lr=36,
+            cell_pad_lr=34,
         )
     )
 
-    # Table 6: NDWS Subsets & K-Substep Reach Bands (no empty fuel columns)
+    # Table 6: NDWS Subsets & K-Substep Reach Bands (+ Unc NCA K=32)
     add(
         p_table_caption(
             "Table 6.",
             "NDWS diagnostic subset and Chebyshev (*L*_{∞}) distance-band breakdown (3 seeds: 42–44, "
-            "mean ± std; PR-AUC / F1 / IoU). Every FC-NCA *K* variant maintains 0.00% negative fuel and "
-            "0.00% fuel increase. Best value per metric within each subset is shown in bold.",
+            "mean; PR-AUC / F1 / IoU). Every FC-NCA *K* variant maintains 0.00% negative fuel and "
+            "0.00% fuel increase (Unconstrained NCA *K* = 32: 92.63% negative fuel). Best value per metric "
+            "within each subset is shown in bold.",
         )
     )
-    t6n_headers = ["Subset (*N*, *L*_{∞})", "FC-NCA (*K* = 8)", "FC-NCA (*K* = 16)", "FC-NCA (*K* = 32)", "2D U-Net (GN)", "Persistence"]
+    t6n_headers = ["Subset (*N*, *L*_{∞})", "FC-NCA (*K* = 8)", "FC-NCA (*K* = 16)", "FC-NCA (*K* = 32)", "Unc. NCA (*K* = 32)", "2D U-Net (GN)"]
     t6n_rows = [
-        ["Local ≤ 8 km (727)", "0.341 / 0.375 / 0.231", "0.342 / 0.370 / 0.227", "0.350 / 0.368 / 0.226", "**0.363** / 0.395 / 0.246", "0.170 / **0.403** / **0.252**"],
-        ["Jump > 8 km (760)", "0.167 / 0.271 / 0.157", "0.178 / 0.271 / 0.157", "0.185 / 0.276 / 0.160", "**0.193** / **0.295** / **0.173**", "0.058 / 0.201 / 0.112"],
-        ["8 < *d* ≤ 16 km (259)", "0.230 / 0.320 / 0.190", "0.241 / 0.319 / 0.190", "0.244 / 0.324 / 0.193", "**0.250** / **0.339** / **0.204**", "–"],
-        ["16 < *d* ≤ 32 km (424)", "0.128 / 0.227 / 0.128", "0.140 / 0.227 / 0.128", "0.149 / 0.232 / 0.131", "**0.157** / **0.260** / **0.149**", "–"],
-        ["*d* > 32 km (77)", "0.031 / 0.108 / 0.057", "0.034 / 0.117 / 0.062", "0.035 / 0.115 / 0.061", "**0.070** / **0.133** / **0.071**", "–"],
-        ["Cloudy day *t* (99)", "0.126 / 0.240 / 0.137", "0.125 / 0.239 / 0.136", "0.131 / 0.247 / 0.141", "**0.162** / **0.257** / **0.147**", "0.043 / 0.178 / 0.098"],
+        ["Local ≤ 8 km (727)", "0.341 / 0.375 / 0.231", "0.342 / 0.370 / 0.227", "0.350 / 0.368 / 0.226", "0.322 / 0.391 / 0.243", "**0.363** / **0.395** / **0.246**"],
+        ["Jump > 8 km (760)", "0.167 / 0.271 / 0.157", "0.178 / 0.271 / 0.157", "0.185 / 0.276 / 0.160", "0.173 / 0.264 / 0.152", "**0.193** / **0.295** / **0.173**"],
+        ["8 < *d* ≤ 16 km (259)", "0.230 / 0.320 / 0.190", "0.241 / 0.319 / 0.190", "0.244 / 0.324 / 0.193", "0.227 / 0.318 / 0.189", "**0.250** / **0.339** / **0.204**"],
+        ["16 < *d* ≤ 32 km (424)", "0.128 / 0.227 / 0.128", "0.140 / 0.227 / 0.128", "0.149 / 0.232 / 0.131", "0.137 / 0.216 / 0.121", "**0.157** / **0.260** / **0.149**"],
+        ["*d* > 32 km (77)", "0.031 / 0.108 / 0.057", "0.034 / 0.117 / 0.062", "0.035 / 0.115 / 0.061", "0.040 / 0.108 / 0.057", "**0.070** / **0.133** / **0.071**"],
+        ["Cloudy day *t* (99)", "0.126 / 0.240 / 0.137", "0.125 / 0.239 / 0.136", "0.131 / 0.247 / 0.141", "0.123 / 0.242 / 0.137", "**0.162** / **0.257** / **0.147**"],
     ]
     add(
         make_table(
             t6n_headers,
             t6n_rows,
-            [1680, 1550, 1550, 1550, 1580, 1388],
+            [1640, 1520, 1520, 1520, 1550, 1548],
             ["left", "right", "right", "right", "right", "right"],
             font_sz=13,
             section_breaks=(2, 5),
-            cell_pad_lr=34,
+            cell_pad_lr=32,
         )
     )
 
@@ -1355,10 +1386,10 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
             "Figure 3.",
             "NDWS (1 km, single-day) satellite benchmark (3 seeds, mean ± std). (a) Overall PR-AUC, F1, and "
             "IoU across all 1,689 test chips. (b) *K*-substep PR-AUC progression across Chebyshev (*L*_{∞}) "
-            "distance bands: expanding *K* from 8 to 32 recovers 55% to 72% of the PR-AUC gap to 2D U-Net on "
-            "8–16 km and 16–32 km jumps, while > 32 km chips stay near floor. (c) Internal *K* = 8 fuel "
-            "violation rates (lower error bars clipped at 0%, y-axis capped at 100%; single-pass 2D U-Net "
-            "carries no fuel state, N/A).",
+            "distance bands, including Unconstrained NCA (*K* = 32): expanding *K* from 8 to 32 recovers 55% "
+            "to 72% of the PR-AUC gap to 2D U-Net on 8–16 km and 16–32 km jumps, while > 32 km chips stay "
+            "near floor even without the *m*_{*t*} gate. (c) Internal *K* = 8 fuel violation rates (lower "
+            "error bars clipped at 0%, y-axis capped at 100%; single-pass 2D U-Net carries no fuel state, N/A).",
         )
     )
 
@@ -1368,39 +1399,43 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     add(p_heading(2, "4.3 Real Satellite Data II: WildfireSpreadTS (375 m, 5-Day)"))
     p4_10 = (
         "Table 7 presents 5-day autoregressive test results pooled across all 107 test windows (5 seeds: "
-        "42–46) at the 64×64 training size and on unseen 128×128 full chips, incorporating the sliding-window "
-        "Tiled 2D U-Net, Per-Pixel LayerNorm 2D U-Net, and FC-NCA with burned-pixel weak fuel depletion "
-        "supervision (*λ*_{dep} = 1.0, selected strictly on the 2021 validation split from "
-        "*λ*_{dep} ∈ {0.1, 0.25, 0.5, 1.0}, where *λ*_{dep} = 1.0 achieved the highest validation PR-AUC of "
-        "0.2353 vs. 0.2345 baseline while reducing validation re-burn FP from 39.5% to 31.9%)."
+        "42–46) at the 64×64 training size and on 128×128 full chips. Alongside GroupNorm, sliding-window "
+        "Tiled, and Per-Pixel LayerNorm 2D U-Nets, we evaluate two stronger U-Net baselines: an "
+        "unnormalized No-Norm 2D U-Net (64×64-trained, 268,777 parameters) and a Native 128×128-trained "
+        "GroupNorm 2D U-Net (269,257 parameters). For FC-NCA + Weak Fuel, *λ*_{dep} = 1.0 was selected "
+        "strictly on the 2021 validation split from *λ*_{dep} ∈ {0.1, 0.25, 0.5, 1.0} for re-burn reduction "
+        "(39.5% → 31.9%) subject to PR-AUC non-inferiority (0.2353 vs. 0.2345 baseline)."
     )
     add(p_body(p4_10), p4_10)
 
-    # Table 7: WSTS Pooled
+    # Table 7: WSTS Pooled (with No-Norm & Native-128 U-Net)
     add(
         p_table_caption(
             "Table 7.",
             "WildfireSpreadTS 5-day autoregressive (AR) test results (5 seeds: 42–46, mean ± std; pooled "
-            "across all 107 test windows). All models train on 64×64 crops; 2D U-Net variants and "
-            "Persistence carry no fuel state (N/A). Best value per metric within each grid size is shown in "
-            "bold (including ties).",
+            "across all 107 test windows). All models train on 64×64 crops except Native 128 GN U-Net "
+            "(trained on 128×128 crops); 2D U-Net variants and Persistence carry no fuel state (N/A). Best "
+            "value per metric within each grid size is shown in bold (including ties).",
         )
     )
     t7_headers = ["Grid", "Model", "Params", "PR-AUC ↑", "F1 ↑", "IoU ↑", "Prec. ↑", "Rec. ↑", "Re-burn FP\n(%) ↓", "Neg. Fuel\n(%) ↓"]
     t7_rows = [
         ["64×64", "Persistence", "0", "0.067", "0.214", "0.120", "0.179", "0.267", "54.5", "N/A"],
         ["64×64", "2D U-Net (GN, AR)", "269,257", "0.184 ± 0.012", "0.258 ± 0.014", "0.148 ± 0.009", "0.221 ± 0.011", "0.313 ± 0.041", "**24.1 ± 3.1**", "N/A"],
+        ["64×64", "2D U-Net (No-Norm)", "268,777", "**0.208 ± 0.011**", "**0.286 ± 0.009**", "**0.167 ± 0.006**", "0.233 ± 0.011", "0.375 ± 0.036", "32.1 ± 2.9", "N/A"],
         ["64×64", "2D U-Net (Per-Pixel LN)", "269,257", "0.109 ± 0.016", "0.201 ± 0.026", "0.112 ± 0.016", "0.131 ± 0.025", "**0.473 ± 0.095**", "58.9 ± 11.7", "N/A"],
         ["64×64", "Unconstrained NCA", "21,192", "0.167 ± 0.005", "0.257 ± 0.003", "0.147 ± 0.002", "0.204 ± 0.007", "0.346 ± 0.013", "42.6 ± 4.5", "38.40 ± 23.18"],
         ["64×64", "FC-NCA (Baseline)", "21,192", "0.194 ± 0.009", "0.273 ± 0.007", "0.158 ± 0.005", "0.224 ± 0.005", "0.351 ± 0.018", "41.3 ± 1.9", "**0.00 ± 0.00**"],
-        ["64×64", "FC-NCA + Weak Fuel (*λ*_{dep} = 1.0)", "21,192", "**0.200 ± 0.003**", "**0.283 ± 0.002**", "**0.165 ± 0.002**", "**0.257 ± 0.010**", "0.316 ± 0.016", "30.3 ± 2.4", "**0.00 ± 0.00**"],
+        ["64×64", "FC-NCA + Weak Fuel (*λ*_{dep} = 1.0)", "21,192", "0.200 ± 0.003", "0.283 ± 0.002", "0.165 ± 0.002", "**0.257 ± 0.010**", "0.316 ± 0.016", "30.3 ± 2.4", "**0.00 ± 0.00**"],
         ["128×128", "Persistence", "0", "0.054", "0.209", "0.117", "0.176", "0.257", "53.9", "N/A"],
         ["128×128", "2D U-Net (GN, full grid)", "269,257", "0.147 ± 0.011", "0.207 ± 0.009", "0.115 ± 0.005", "0.147 ± 0.009", "0.353 ± 0.037", "30.6 ± 3.9", "N/A"],
+        ["128×128", "2D U-Net (GN, Native 128)", "269,257", "0.145 ± 0.004", "0.242 ± 0.007", "0.138 ± 0.004", "0.199 ± 0.008", "0.308 ± 0.025", "26.1 ± 3.3", "N/A"],
+        ["128×128", "2D U-Net (No-Norm)", "268,777", "**0.183 ± 0.009**", "**0.271 ± 0.007**", "**0.157 ± 0.005**", "0.227 ± 0.013", "0.341 ± 0.029", "30.3 ± 3.9", "N/A"],
         ["128×128", "2D U-Net (Tiled Cosine)", "269,257", "0.130 ± 0.014", "0.203 ± 0.022", "0.113 ± 0.013", "0.170 ± 0.017", "0.256 ± 0.044", "**19.2 ± 4.6**", "N/A"],
         ["128×128", "2D U-Net (Per-Pixel LN)", "269,257", "0.091 ± 0.013", "0.185 ± 0.026", "0.102 ± 0.015", "0.120 ± 0.023", "**0.437 ± 0.090**", "57.5 ± 11.7", "N/A"],
         ["128×128", "Unconstrained NCA", "21,192", "0.148 ± 0.006", "0.249 ± 0.003", "0.142 ± 0.002", "0.198 ± 0.007", "0.335 ± 0.014", "43.4 ± 4.4", "38.65 ± 23.78"],
         ["128×128", "FC-NCA (Baseline)", "21,192", "0.171 ± 0.007", "0.260 ± 0.005", "0.149 ± 0.003", "0.218 ± 0.005", "0.321 ± 0.015", "40.3 ± 1.9", "**0.00 ± 0.00**"],
-        ["128×128", "FC-NCA + Weak Fuel (*λ*_{dep} = 1.0)", "21,192", "**0.177 ± 0.002**", "**0.271 ± 0.002**", "**0.157 ± 0.002**", "**0.257 ± 0.012**", "0.288 ± 0.014", "28.1 ± 2.5", "**0.00 ± 0.00**"],
+        ["128×128", "FC-NCA + Weak Fuel (*λ*_{dep} = 1.0)", "21,192", "0.177 ± 0.002", "**0.271 ± 0.002**", "**0.157 ± 0.002**", "**0.257 ± 0.012**", "0.288 ± 0.014", "28.1 ± 2.5", "**0.00 ± 0.00**"],
     ]
     add(
         make_table(
@@ -1409,59 +1444,73 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
             [590, 1730, 580, 910, 910, 910, 910, 910, 890, 958],
             ["left", "left", "right", "right", "right", "right", "right", "right", "right", "right"],
             font_sz=12,
-            section_breaks=(6,),
+            section_breaks=(7,),
             cell_pad_lr=28,
         )
     )
 
     p4_11 = (
-        "At 64×64, baseline FC-NCA matches GroupNorm 2D U-Net with 12.7× fewer parameters (0.194 vs. 0.184 "
-        "PR-AUC; fire-level raw *p* = 0.0918 to 0.6071). On zero-shot 128×128 chips, GroupNorm U-Net's "
-        "pooled F1 drops 19.8% (0.258 → 0.207), matching Persistence (0.209). Precision and recall explain "
-        "both the scaling drop and the re-burn behavior: at 64×64, GroupNorm U-Net has lower recall than "
-        "baseline FC-NCA (0.313 vs. 0.351) and lower re-burn FP (24.1% vs. 41.3%), whereas at 128×128 "
-        "U-Net's precision collapses from 0.221 to 0.147 while its recall rises to 0.353, over-predicting "
-        "outside the burned scar. Baseline FC-NCA loses only 4.8% F1 (0.273 → 0.260), maintains 0.218 "
-        "precision, exceeds full-grid U-Net by 16.3% in pooled PR-AUC (0.171 vs. 0.147) and 29.6% in pooled "
-        "IoU (0.149 vs. 0.115), and keeps fuel violations at 0.00% (vs. 38.65 ± 23.78% negative fuel for "
-        "Unconstrained NCA)."
+        "Comparing all U-Net variants clarifies why GroupNorm fails on 128×128 WildfireSpreadTS. On zero-shot "
+        "128×128 chips, 64×64-trained GroupNorm U-Net loses 19.8% pooled F1 (0.258 → 0.207, matching "
+        "Persistence at 0.209) as precision collapses from 0.221 to 0.147 while recall rises from 0.313 to "
+        "0.353. Neither sliding-window Cosine Tiling (0.130 PR-AUC; 0.203 F1, where peripheral tiles lie "
+        "outside fire-centered 64×64 training crops and erase U-Net's speed advantage at 7.96 ms vs. "
+        "8.07 ms/window for FC-NCA) nor Per-Pixel LayerNorm (0.091 PR-AUC, 57.5% Re-burn FP) resolves the "
+        "deficit. Even training GroupNorm U-Net natively on 128×128 chips reaches only 0.145 ± 0.004 pooled "
+        "PR-AUC, 0.242 F1, and 0.138 IoU: although its per-day PR-AUC curves match No-Norm (Figure 4b), "
+        "autoregressive GroupNorm shifts output probability scales across days 1–5, lowering pooled 5-day "
+        "ranking and fixed-threshold overlap below zero-shot 64×64-trained FC-NCA (+17.9% PR-AUC, +7.4% F1) "
+        "and FC-NCA + Weak Fuel (+22.1% PR-AUC, +12.0% F1, +13.8% IoU; 18/25 fires, raw *p* = 0.0035–0.0042). "
+        "Conversely, removing GroupNorm altogether (No-Norm 2D U-Net, 268,777 parameters) cures U-Net's "
+        "scaling collapse: it achieves 0.208 PR-AUC and 0.286 F1 at 64×64 and 0.183 PR-AUC, 0.271 F1, and "
+        "0.157 IoU at 128×128. Thus, spatial GroupNorm caused U-Net's WSTS resolution collapse, while "
+        "FC-NCA + Weak Fuel matches a 12.7×-larger unnormalized U-Net on 128×128 F1 (0.271 vs. 0.271) and "
+        "IoU (0.157 vs. 0.157, fire-level *p* = 0.7103) and trails by 0.006 in PR-AUC (0.177 vs. 0.183, "
+        "*p* = 0.1615) with 3× tighter cross-seed std, lower Re-burn FP (28.1% vs. 30.3%), and 0.00% fuel "
+        "violations (vs. 38.65 ± 23.78% negative fuel for Unconstrained NCA)."
     )
     add(p_body(p4_11), p4_11)
 
     p4_12 = (
-        "Neither sliding-window tiling nor Per-Pixel LayerNorm rescues 2D U-Net on 128×128. Cosine tiling "
-        "(9 overlapping 64×64 tiles/day) degrades PR-AUC below full-grid U-Net (0.130 vs. 0.147; uniform "
-        "tiling 0.129) because sparse peripheral tiles cut recall from 0.353 to 0.256, while erasing "
-        "U-Net's speed advantage (7.96 ms vs. 8.07 ms/window for FC-NCA at *b* = 1, ratio 1.01×; 0.99× at "
-        "*b* = 16; vs. 0.49× for full-grid U-Net). Per-Pixel LayerNorm reduces U-Net's relative F1 drop from "
-        "64×64 to 128×128 (−8.0% vs. −19.8% for GroupNorm) and holds precision nearly steady (0.131 → 0.120), "
-        "confirming GroupNorm's calibration shift, yet degrades absolute accuracy severely on both grids "
-        "(0.109 → 0.091 PR-AUC; 57.5% re-burn FP). Conversely, adding burned-pixel weak fuel depletion "
-        "supervision (*λ*_{dep} = 1.0) to FC-NCA directly resolves its high re-burn rate without external "
-        "fuel labels: 128×128 Re-burn FP drops by 12.2 percentage points (40.3% → 28.1 ± 2.5%, below "
-        "full-grid U-Net's 30.6%), precision rises to 0.257 (invariant across 64×64 and 128×128), cross-seed "
-        "std shrinks 2–3×, and pooled 128×128 gains over full-grid U-Net widen to +20.4% PR-AUC (0.177 vs. "
-        "0.147), +30.9% F1 (0.271 vs. 0.207), and +36.5% IoU (0.157 vs. 0.115) with 0.00% fuel violations."
+        "**Matched-recall re-burn verification and real-satellite counterfactual firebreaks.** Because "
+        "FC-NCA + Weak Fuel tunes to a higher 2021 validation threshold than baseline FC-NCA (0.550 vs. "
+        "0.510, lowering recall from 0.321 to 0.288 on 128×128), we evaluated Re-burn FP at exact "
+        "per-seed matched recall alongside threshold-free PR-AUC restricted strictly to previously burned "
+        "pixels (base rate 0.189 at 64×64, 0.184 at 128×128). At exact matched recall (0.351 at 64×64, "
+        "0.321 at 128×128), FC-NCA + Weak Fuel still cuts Re-burn FP by −7.5 percentage points (41.3% → "
+        "33.8 ± 1.5%) at 64×64 and −8.3 percentage points (40.3% → 32.0 ± 1.6%) at 128×128 while improving "
+        "Precision (0.218 → 0.230), F1 (0.260 → 0.267), IoU (0.149 → 0.154), and threshold-free inside-scar "
+        "PR-AUC (64×64: 0.313 → 0.331 ± 0.006; 128×128: 0.306 → 0.329 ± 0.005, close to GN U-Net's "
+        "0.334 ± 0.015 and above Unconstrained NCA's 0.274). Roughly two-thirds of the −12.2 pp re-burn "
+        "reduction therefore reflects genuine scar discrimination and one-third reflects the higher "
+        "validation cutoff. To test whether physical guarantees carry over to real satellite imagery, we "
+        "inserted downwind zero-fuel, non-burnable landcover strips (widths 2 and 3 cells) ahead of day-0 "
+        "active fire across all valid 128×128 test windows (92 windows at width 2, 91 at width 3; 5 seeds): "
+        "both FC-NCA variants achieved 0.0 ± 0.0% barrier breach (0.0 bleed cells, 0.00% strip regrowth) "
+        "across all windows including every active window whose unblocked rollout reached the protected zone "
+        "(11/11 at width 2 and 9/9 at width 3 for Weak-Fuel FC-NCA), whereas Unconstrained NCA breached "
+        "86.0% (width 2) and 96.0% (width 3) of active windows with 61.6%–63.6% strip fuel regrowth, and "
+        "2D U-Net (GN) breached 74.5% (width 2, 141.4 bleed cells) and 69.0% (width 3, 137.9 bleed cells) "
+        "despite receiving both zero fuel and non-burnable landcover on the cleared strip."
     )
     add(p_body(p4_12), p4_12)
 
     p4_13 = (
         "Because overlapping windows from the same fire violate independence, we pooled predictions per "
-        "fire, averaged scores over the 5 seeds, and ran two-sided paired Wilcoxon signed-rank tests [22] "
+        "fire, averaged scores over the 5 seeds, and ran two-sided paired Wilcoxon signed-rank tests [21] "
         "with 10,000-sample paired bootstrap 95% confidence intervals over the *N* = 25 independent test "
         "fires (Table 8; seed averaging prior to pairing tests seed-averaged performance). Within the "
-        "original *M* = 12 core family (baseline FC-NCA vs. GroupNorm U-Net and Unconstrained NCA across "
-        "both grids), uncorrected differences pass *p* < 0.05 against GroupNorm U-Net on 128×128 F1 "
-        "(*p* = 0.0370) and IoU (*p* = 0.0397) and against Unconstrained NCA on PR-AUC (*p* = 0.0056 at "
-        "64×64 and *p* = 0.0240 at 128×128), but Holm correction [23] across *M* = 12 gives minimum adjusted "
-        "*p* = 0.0056 × 12 = 0.0672 (> 0.05). Across the full *M* = 24 family in Table 8 (adding Tiled "
-        "U-Net, Per-Pixel LN U-Net, and Weak-Fuel FC-NCA), only comparisons against Per-Pixel LN U-Net "
-        "reach statistical significance after Holm correction (adjusted *p* ≤ 0.0432; 20–23/25 wins). "
-        "Against Tiled Cosine U-Net on 128×128, baseline FC-NCA wins 19/25 fires in F1 (raw *p* = 0.0086) "
-        "and IoU (raw *p* = 0.0066), and Weak-Fuel FC-NCA wins 17–18/25 fires (raw *p* = 0.0119 to 0.0152), "
-        "yet neither survives *M* = 24 Holm adjustment (adjusted *p* ≥ 0.119). Macro fire-level differences "
-        "between Weak-Fuel and baseline FC-NCA are small on 128×128 (raw *p* = 0.3944 to 0.9544), indicating "
-        "that pooled accuracy gains concentrate on large multi-day fires where scar re-burning was severest."
+        "original *M* = 12 core family (first four rows), exact unrounded Holm correction [22] yields "
+        "minimum adjusted *p* = 0.0670 (from unrounded *p* = 0.005581; none < 0.05). Across the full "
+        "*M* = 30 family in Table 8 (10 rows × 3 metrics), all comparisons against GroupNorm, Tiled, "
+        "Native 128, No-Norm U-Nets, and Unconstrained NCA remain suggestive after Holm correction "
+        "(adjusted *p* ≥ 0.0946), including Weak-Fuel FC-NCA vs. Native 128 GN U-Net (18/25 wins, raw "
+        "*p* = 0.0035 F1 and 0.0042 IoU) and baseline FC-NCA vs. Tiled U-Net (19/25 wins, raw *p* = 0.0086 "
+        "and 0.0066); only two comparisons against the degraded Per-Pixel LN U-Net pass *M* = 30 Holm "
+        "adjustment (adjusted *p* = 0.0049 PR-AUC, 0.0453 IoU). Fire-level differences between Weak-Fuel "
+        "and baseline FC-NCA on 128×128 are small (ΔPR-AUC = +0.004, *p* = 0.37; ΔF1 = +0.008, *p* = 0.34), "
+        "indicating that pooled accuracy gains concentrate on large multi-day fires where scar re-burning "
+        "was severest."
     )
     add(p_body(p4_13), p4_13)
 
@@ -1478,17 +1527,18 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     )
     add(p_body(p4_14), p4_14)
 
-    # Table 8: WSTS Paired Significance (4-decimal p-values, explicit Holm M=12 & M=24)
+    # Table 8: WSTS Paired Significance (M=30 tests across 10 rows, exact unrounded Holm)
     add(
         p_table_caption(
             "Table 8.",
-            "WildfireSpreadTS fire-level paired significance tests (*N* = 25 independent fires; scores "
-            "averaged across 5 seeds before pairing). Each cell reports model minus competitor macro "
-            "difference, uncorrected two-sided Wilcoxon *p*-value [22] (4 decimals), and 10,000-sample "
-            "paired bootstrap 95% CI. Under Holm correction [23] across the *M* = 12 core tests (first four "
-            "rows), minimum adjusted *p* = 0.0672 (none < 0.05). Across all *M* = 24 tests in this table, "
-            "comparisons marked with † survive Holm correction at adjusted *p* < 0.05 (all against Per-Pixel "
-            "LN U-Net; remaining comparisons stay suggestive).",
+            "WildfireSpreadTS fire-level paired comparisons (*N* = 25 independent fires; scores averaged "
+            "across 5 seeds before pairing). Each cell reports model minus competitor macro difference, "
+            "uncorrected two-sided Wilcoxon *p*-value [21] (4 decimals), and 10,000-sample paired bootstrap "
+            "95% CI. Exact unrounded Holm correction [22] yields minimum adjusted *p* = 0.0670 across the "
+            "*M* = 12 core tests (first four rows, none < 0.05). Across all *M* = 30 tests in this table, "
+            "only two entries against the weak Per-Pixel LN U-Net (marked †) survive Holm adjustment at "
+            "adjusted *p* < 0.05 (0.0049 PR-AUC, 0.0453 IoU); all comparisons against GroupNorm, Tiled, "
+            "Native 128, No-Norm U-Nets, and Unconstrained NCA remain suggestive (*p*_{adj} ≥ 0.0946).",
         )
     )
     t8_headers = ["Grid", "Comparison", "Δ PR-AUC", "Δ F1", "Δ IoU"]
@@ -1498,32 +1548,34 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         ["128×128", "FC-NCA vs. U-Net (GN)", "+0.010 (*p* = 0.1034)\n[+0.0004, +0.0215]", "+0.026 (*p* = 0.0370)\n[+0.0032, +0.0492]", "+0.017 (*p* = 0.0397)\n[+0.0031, +0.0307]"],
         ["128×128", "FC-NCA vs. Unc. NCA", "+0.016 (*p* = 0.0240)\n[+0.0041, +0.0288]", "−0.006 (*p* = 0.7971)\n[−0.0247, +0.0117]", "−0.003 (*p* = 0.7751)\n[−0.0138, +0.0067]"],
         ["128×128", "FC-NCA vs. U-Net (Tiled)", "+0.022 (*p* = 0.0223)\n[+0.0064, +0.0395]", "+0.029 (*p* = 0.0086)\n[+0.0082, +0.0498]", "+0.018 (*p* = 0.0066)\n[+0.0058, +0.0304]"],
-        ["128×128", "FC-NCA vs. U-Net (LN)", "+0.059 (*p* = 0.0002)†\n[+0.0295, +0.0934]", "+0.046 (*p* = 0.0019)†\n[+0.0245, +0.0681]", "+0.028 (*p* = 0.0016)†\n[+0.0145, +0.0413]"],
-        ["128×128", "Weak-Fuel vs. U-Net (GN)", "+0.010 (*p* = 0.1531)\n[−0.0006, +0.0240]", "+0.031 (*p* = 0.0425)\n[+0.0039, +0.0594]", "+0.021 (*p* = 0.0345)\n[+0.0039, +0.0383]"],
-        ["128×128", "Weak-Fuel vs. U-Net (Tiled)", "+0.022 (*p* = 0.0140)\n[+0.0061, +0.0409]", "+0.034 (*p* = 0.0152)\n[+0.0078, +0.0620]", "+0.022 (*p* = 0.0119)\n[+0.0059, +0.0395]"],
+        ["128×128", "FC-NCA vs. U-Net (LN)", "+0.059 (*p* = 0.0002)†\n[+0.0295, +0.0934]", "+0.046 (*p* = 0.0019)\n[+0.0245, +0.0681]", "+0.028 (*p* = 0.0016)†\n[+0.0145, +0.0413]"],
+        ["128×128", "FC-NCA vs. U-Net (Nat. 128)", "+0.014 (*p* = 0.3458)\n[−0.0035, +0.0383]", "+0.033 (*p* = 0.0047)\n[+0.0141, +0.0521]", "+0.018 (*p* = 0.0051)\n[+0.0077, +0.0291]"],
+        ["128×128", "FC-NCA vs. U-Net (No-Norm)", "−0.005 (*p* = 0.1096)\n[−0.0162, +0.0094]", "−0.004 (*p* = 0.4073)\n[−0.0187, +0.0122]", "−0.003 (*p* = 0.3758)\n[−0.0115, +0.0062]"],
+        ["128×128", "Weak-Fuel vs. U-Net (Nat. 128)", "+0.015 (*p* = 0.3914)\n[−0.0020, +0.0370]", "+0.038 (*p* = 0.0035)\n[+0.0164, +0.0604]", "+0.022 (*p* = 0.0042)\n[+0.0092, +0.0360]"],
+        ["128×128", "Weak-Fuel vs. U-Net (No-Norm)", "−0.004 (*p* = 0.1615)\n[−0.0142, +0.0081]", "+0.001 (*p* = 0.7103)\n[−0.0134, +0.0171]", "+0.001 (*p* = 0.7103)\n[−0.0074, +0.0100]"],
     ]
     add(
         make_table(
             t8_headers,
             t8_rows,
-            [820, 2120, 2116, 2116, 2126],
+            [780, 2240, 2090, 2090, 2098],
             ["left", "left", "center", "center", "center"],
-            font_sz=13,
-            section_breaks=(2, 4, 6),
-            cell_pad_lr=34,
+            font_sz=12,
+            section_breaks=(2, 4, 8),
+            cell_pad_lr=30,
         )
     )
 
-    # Figure 4 (concise descriptive caption; recall/precision explanation stays in Section 4.3 prose)
+    # Figure 4 (concise descriptive caption)
     add(p_image("rId11", Path("paper/figures/fig4_wsts_benchmark.png"), 4))
     add(
         p_figure_caption(
             "Figure 4.",
             "WildfireSpreadTS (375 m VIIRS, 5 days) benchmark (5 seeds, mean ± std). (a, b) Daily PR-AUC "
-            "on 64×64 and zero-shot 128×128 test splits, including FC-NCA + Weak Fuel (*λ*_{dep} = 1.0) and "
-            "sliding-window Tiled 2D U-Net on 128×128. (c) Multi-day re-burn false-positive rate on "
-            "previously burned pixels: burned-pixel weak fuel supervision reduces FC-NCA's 128×128 re-burn "
-            "rate from 40.3% to 28.1%.",
+            "on 64×64 and 128×128 test splits, including FC-NCA + Weak Fuel (*λ*_{dep} = 1.0), 2D U-Net "
+            "(No-Norm), and Native 128×128-trained 2D U-Net (GN). (c) Multi-day re-burn false-positive rate "
+            "on previously burned pixels: burned-pixel weak fuel supervision reduces FC-NCA's 128×128 "
+            "re-burn rate from 40.3% to 28.1% (below No-Norm U-Net's 30.3% and GN U-Net's 30.6%).",
         )
     )
 
@@ -1532,58 +1584,64 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     # =========================================================================
     add(p_heading(2, "4.4 Discussion and Limitations"))
     p4_disc1 = (
-        "**Why hard constraints help PR-AUC more consistently than fixed-threshold F1/IoU.** Across both "
-        "satellite benchmarks, FC-NCA consistently outperforms Unconstrained NCA in threshold-independent "
-        "PR-AUC (NDWS 0.246 vs. 0.235; WildfireSpreadTS 64×64 0.194 vs. 0.167; 128×128 0.171 vs. 0.148) "
-        "even when fixed-threshold F1 and IoU are close or reverse sign at the fire-level macro scale. "
-        "Coupling fire creation to bounded fuel consumption (*Δu*_{*t*} ≤ *u*_{*t*}) and neighborhood gating "
-        "(*m*_{*t*}) suppresses low-level probability haze outside the advancing front, sharpening the "
-        "precision-recall curve across all thresholds, whereas binary F1 and IoU depend heavily on a single "
-        "validation-tuned cutoff that can shift between validation (2021) and test (2020) fire regimes."
+        "**Why hard constraints help pooled PR-AUC more consistently than fixed-threshold F1/IoU.** Across "
+        "both satellite benchmarks, FC-NCA consistently outperforms Unconstrained NCA in pooled PR-AUC "
+        "(NDWS 0.246 vs. 0.235 at *K* = 8 and 0.259 vs. 0.238 at *K* = 32; WildfireSpreadTS 64×64 0.194 "
+        "vs. 0.167; 128×128 0.171 vs. 0.148) even when fixed-threshold F1/IoU or per-chip/per-fire macro "
+        "metrics are close or reverse sign. Direct off-front probability-haze measurements confirm the "
+        "mechanism: outside the causal neighborhood cone where *m*_{*t*} = 0, FC-NCA emits exact 0.00000 "
+        "mean probability (0.00 false-positive probability mass per sample across both NDWS and "
+        "WildfireSpreadTS), whereas Unconstrained NCA and GroupNorm 2D U-Net emit 0.00175 and 0.00092 mean "
+        "probability on NDWS *K* = 8 (5.76 and 3.05 FP mass/chip) and 0.11118 and 0.09403 on "
+        "WildfireSpreadTS 128×128 (6,388 and 5,403 FP probability mass/window, with 88.3% and 88.8% of "
+        "far-field pixels exceeding 0.01). Eliminating this global background haze sharpens pooled "
+        "precision-recall ranking across all thresholds, whereas binary F1 and IoU depend on a single "
+        "validation-tuned cutoff that can drift across fire years."
     )
     add(p_body(p4_disc1), p4_disc1)
 
     p4_disc2 = (
-        "**Role of zero fuel violations on satellite benchmarks.** Because NDWS and WildfireSpreadTS lack "
-        "ground-truth biomass measurements, exact 0.00% negative fuel and fuel increase on satellite data "
-        "should be interpreted as a structural sanity check rather than a direct proxy for fire-mask "
-        "accuracy: single-pass 2D U-Net has no fuel channel yet leads NDWS overall. The practical value of "
-        "hard fuel constraints emerges in counterfactual operational planning (such as inserting a "
-        "zero-fuel firebreak or thinning a fuel corridor) where an unconstrained network silently regrows "
-        "fuel or creates fire without fuel, and where burned-pixel weak fuel supervision (*λ*_{dep} = 1.0) "
-        "aligns the internal fuel ledger with observed burn scars."
+        "**Role of zero fuel violations and counterfactual guarantees on satellite benchmarks.** Because "
+        "NDWS and WildfireSpreadTS lack ground-truth biomass measurements, exact 0.00% negative fuel and "
+        "fuel increase on satellite data serve as a structural sanity check rather than a direct accuracy "
+        "proxy: unnormalized 2D U-Net carries no fuel channel yet leads NDWS and matches FC-NCA + Weak "
+        "Fuel on WildfireSpreadTS 128×128 F1/IoU. The practical value of hard fuel constraints appears in "
+        "counterfactual planning, confirmed directly on real 128×128 WildfireSpreadTS imagery where FC-NCA "
+        "maintained 0.0% breach across every width-2 and width-3 zero-fuel firebreak while Unconstrained "
+        "NCA (86.0%–96.0% active breach, 61.6%–63.6% strip regrowth) and 2D U-Net (69.0%–74.5% active "
+        "breach) repeatedly leaked across the cleared strip."
     )
     add(p_body(p4_disc2), p4_disc2)
 
     p4_disc3 = (
-        "**Inductive bias versus model misspecification.** Taken together, the clean synthetic benchmark "
-        "(0.847 IoU, 100% firebreak containment at *τ* = 10^{−2}) and the smoldering misspecification test "
-        "(0.506 vs. 0.656 IoU) define the operating envelope of hard architectural constraints. Hard "
-        "constraints are preferable when domain laws are reliable and counterfactual interventions must be "
-        "respected strictly; when real physical processes violate the encoded law (e.g., sub-surface "
-        "smoldering recovery or non-local ember spotting), soft penalties or hybrid architectures that "
-        "expose explicit source terms are necessary. Four main limitations bound our findings:"
+        "**Inductive bias versus model misspecification.** Together, the clean synthetic benchmark (0.847 "
+        "IoU, 100% containment at *τ* = 10^{−2}), the strict misspecification ceiling (0.506 vs. 0.656 IoU), "
+        "and the Scar-Gated Hybrid recovery (0.663 IoU, 0.00% negative fuel and unburned ignition) define "
+        "the operating envelope of hard architectural constraints: enforce strict laws where physical "
+        "invariants hold, and expose bounded domain-gated source terms where recovery or smoldering occurs. "
+        "Four main limitations bound our findings:"
     )
     add(p_body(p4_disc3), p4_disc3)
 
     lim1 = (
         "**Local receptive field and non-local ignitions.** Even at *K* = 32 internal substeps (3.97× "
-        "compute), a contiguous 3×3 ignition gate cannot bridge disconnected ignitions across unburned gaps "
-        "or long-range spotting (99.65% miss rate on the synthetic spotting suite; 0.035 vs. 0.070 PR-AUC on "
-        "NDWS *d* > 32 km jumps)."
+        "compute), a 3×3 local rule cannot bridge disconnected ignitions across unburned gaps or long-range "
+        "spotting (99.65% miss rate on the synthetic spotting suite; 0.035 vs. 0.070 PR-AUC on NDWS "
+        "*d* > 32 km jumps, where removing *m*_{*t*} yields only 0.040)."
     )
     lim2 = (
         "**Indirect fuel initialization.** Although burned-pixel weak fuel supervision cuts 128×128 re-burn "
-        "FP from 40.3% to 28.1% without external labels, initial fuel *u*_{0} remains an NDVI proxy that "
-        "cannot distinguish surface fine fuels from canopy biomass or sub-surface duff."
+        "FP from 40.3% to 28.1% (32.0% at matched recall) without external labels, initial fuel *u*_{0} "
+        "remains an NDVI proxy that cannot distinguish surface fine fuels from canopy biomass or duff."
     )
     lim3 = (
         "**Statistical power, oracle weather forcing, and baseline scope.** The 2020 WildfireSpreadTS test "
-        "split contains 25 independent fires, so fire-level comparisons against GroupNorm U-Net, Tiled "
-        "U-Net, and Unconstrained NCA remain suggestive after Holm correction. Five-day rollouts also use "
-        "observed daily gridMET meteorology (oracle forcing), and autoregressive 2D U-Net carries no hidden "
-        "state across days unlike NCAs; 4-fold cross-year evaluation, operational forecast weather forcing, "
-        "and recurrent baselines (U-TAE [9], ConvLSTM [10]) remain future work."
+        "split contains 25 independent fires, so fire-level comparisons against strong U-Net variants and "
+        "Unconstrained NCA remain suggestive after Holm correction, and NDWS lacks fire IDs for clustered "
+        "testing. Five-day rollouts also use observed daily gridMET meteorology (oracle forcing), and "
+        "autoregressive 2D U-Net carries no hidden state across days unlike NCAs; 4-fold cross-year "
+        "evaluation, forecast weather forcing, and recurrent baselines (U-TAE [9], ConvLSTM [10]) remain "
+        "future work."
     )
     lim4 = (
         "**Synthetic step-1 cold start.** Fair *p*_{*t*0} = 0.25 oversampling lifts FC-NCA's step-1 IoU from "
@@ -1600,26 +1658,28 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     # =========================================================================
     add(p_heading(1, "5. Conclusion"))
     p5_1 = (
-        "Embedding non-negative monotonic fuel depletion and local ignition gating directly inside a compact "
-        "3×3 Neural Cellular Automaton enforces physical invariants that post-hoc range clamping, monotonic "
+        "Embedding non-negative monotonic fuel depletion and local ignition gating inside a compact 3×3 "
+        "Neural Cellular Automaton enforces physical invariants that post-hoc range clamping, monotonic "
         "clamping, and Soft-Penalty regularization fail to guarantee under out-of-distribution firebreak "
-        "interventions. Across synthetic and multi-day satellite benchmarks, zero-shot grid-size transfer "
-        "(synthetic 256×256 and WildfireSpreadTS 128×128) stems primarily from the local, position-invariant "
-        "NCA inductive bias shared with Unconstrained NCA, outperforming full-grid, sliding-window Tiled, "
-        "and Per-Pixel LayerNorm 2D U-Nets. Meanwhile, exact 0.00% fuel violations across all three "
-        "environments and 100% firebreak containment across widths 1–3 (at *τ* = 10^{−2}) come directly from "
+        "interventions on both synthetic and real 128×128 satellite imagery. Zero-shot grid-size transfer "
+        "comes primarily from the local NCA inductive bias, outperforming full-grid, sliding-window Tiled, "
+        "Per-Pixel LayerNorm, and native 128×128-trained GroupNorm 2D U-Nets while matching an unnormalized "
+        "2D U-Net on WildfireSpreadTS 128×128 F1 and IoU (0.271 / 0.157) with 12.7× fewer parameters and "
+        "tighter seed stability. Meanwhile, exact 0.00% fuel violations across all benchmarks and 100% "
+        "firebreak containment across widths 1–3 (at validation-selected *τ* = 10^{−2}) stem directly from "
         "the hard constraint layer, and burned-pixel weak fuel supervision reduces WildfireSpreadTS 128×128 "
-        "multi-day re-burn false positives from 40.3% to 28.1% while improving pooled PR-AUC to 0.177. "
-        "Equally, our ablations define clear limits: local gating trails multi-scale CNNs on disconnected "
-        "single-day NDWS jumps even at *K* = 32, and hard monotonicity caps accuracy when underlying physics "
-        "include fuel recovery and smoldering (0.506 vs. 0.656 IoU). Future work should couple local FC-NCA "
-        "dynamics with a sparse long-range spotting module placed upstream of the constraint layer so "
-        "non-local ember ignitions can occur while local fuel-depletion bounds remain intact."
+        "re-burn false positives from 40.3% to 28.1% (32.0% at matched recall) while improving pooled "
+        "PR-AUC to 0.177. Equally, our ablations define clear boundaries: 3×3 locality trails multi-scale "
+        "CNNs on disconnected single-day NDWS jumps even at *K* = 32, and strict monotonicity caps accuracy "
+        "under smoldering misspecification (0.506 IoU) unless extended with a bounded scar-gated recovery "
+        "head (0.663 IoU). Future work should couple local FC-NCA dynamics with a sparse long-range "
+        "spotting module upstream of the constraint layer so non-local ember ignitions can occur while "
+        "local fuel-depletion bounds remain intact."
     )
     add(p_body(p5_1), p5_1)
 
     # =========================================================================
-    # References ([1]-[23], verified primary sources, strict sequential order)
+    # References ([1]-[22], verified primary sources, strict sequential order)
     # =========================================================================
     add(p_heading(1, "References"))
     refs = [
@@ -1631,10 +1691,9 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         'M. A. Finney, “FARSITE: Fire Area Simulator, model development and evaluation,” USDA Forest Service, Rocky Mountain Research Station, Ogden, UT, USA, Res. Pap. RMRS-RP-4, 1998.',
         'A. Alexandridis, D. Vakalis, C. I. Siettos, and G. V. Bafas, “A cellular automata model for forest fire spread prediction: The case of the wildfire that swept through Spetses Island in 1990,” *Appl. Math. Comput.*, vol. 204, no. 1, pp. 191–201, 2008, doi: 10.1016/j.amc.2008.06.046.',
         'J. L. Hodges and B. Y. Lattimer, “Wildland fire spread modeling using convolutional neural networks,” *Fire Technol.*, vol. 55, no. 6, pp. 2115–2142, 2019, doi: 10.1007/s10694-019-00846-4.',
-        'V. S. F. Garnot and L. Landrieu, “Panoptic segmentation of satellite image time series with convolutional temporal attention networks,” in *Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)*, 2021, pp. 4872–4881, doi: 10.1109/ICCV48922.2021.00483.',
+        'V. S. F. Garnot and L. Landrieu, “Panoptic segmentation of satellite image time series with convolutional temporal attention networks,” in *Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)*, 2021, pp. 4852–4861, doi: 10.1109/ICCV48922.2021.00483.',
         'X. Shi, Z. Chen, H. Wang, D.-Y. Yeung, W.-K. Wong, and W.-C. Woo, “Convolutional LSTM network: A machine learning approach for precipitation nowcasting,” in *Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)*, vol. 28, 2015, pp. 802–810.',
         'A. D. Richardson, T. Antal, R. A. Blythe, and L. J. Schumacher, “Learning spatio-temporal patterns with neural cellular automata,” *PLOS Comput. Biol.*, vol. 20, no. 4, Art. no. e1011589, 2024, doi: 10.1371/journal.pcbi.1011589.',
-        'E. Pajouheshgar, Y. Xu, and S. Süsstrunk, “Discovering partial differential equations with neural cellular automata,” *Artif. Life*, vol. 32, no. 1, pp. 4–22, 2026, doi: 10.1162/ARTL.a.454.',
         'M. Raissi, P. Perdikaris, and G. E. Karniadakis, “Physics-informed neural networks: A deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations,” *J. Comput. Phys.*, vol. 378, pp. 686–707, 2019, doi: 10.1016/j.jcp.2018.10.045.',
         'K. Vogiatzoglou, C. Papadimitriou, V. Bontozoglou, and K. Ampountolas, “Physics-informed neural networks for parameter learning of wildfire spreading,” *Comput. Methods Appl. Mech. Eng.*, vol. 434, Art. no. 117545, 2025, doi: 10.1016/j.cma.2024.117545.',
         'T. Beucler, M. Pritchard, S. Rasp, J. Ott, P. Baldi, and P. Gentine, “Enforcing analytic constraints in neural networks emulating physical systems,” *Phys. Rev. Lett.*, vol. 126, no. 9, Art. no. 098302, 2021, doi: 10.1103/PhysRevLett.126.098302.',
@@ -1676,7 +1735,7 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
         "fuel depletion and surface-neighbor gating, the misspecified simulator applies Eqs. (A1)–(A5) and "
         "then adds two strictly Markovian perturbations inside burned scars (bare rock satisfies *u* = 0; "
         "unburned forest satisfies *u*_{0} ≥ 0.253 > *u*_{cap}). With *u*_{rec} = *u*_{cap}(1 − 0.3*h*), "
-        "scar mask 𝒮_{*t*} = 𝕀(*u*_{*t*} > *ε*_{rock}) · 𝕀(*u*_{*t*+1}^{base} < *u*_{rec}) · "
+        "scar mask *M*_{*t*}^{scar} = 𝕀(*u*_{*t*} > *ε*_{rock}) · 𝕀(*u*_{*t*+1}^{base} < *u*_{rec}) · "
         "𝕀(*f*_{*t*} < *f*_{rec}), and smoldering zone "
         "𝒵_{*t*} = 𝕀(*u*_{min} < *u*_{*t*+1} < *u*_{max}) · 𝕀(*f*_{*t*} < *f*_{smold}) using parameters "
         "*u*_{cap} = 0.24, *ρ*_{rec} = 0.20, *f*_{rec} = 0.22, *ε*_{rock} = 10^{−6}, *ρ*_{smold} = 4.50, "
@@ -1702,7 +1761,7 @@ def build_body_elements() -> Tuple[List[str], List[str]]:
     )
     tb1_headers = ["Model", "64×64 IoU", "256×256 IoU", "64×64\nNeg. / Inc. (%)", "FB W1", "FB W2", "FB W3"]
     tb1_rows = [
-        ["FC-NCA (Proposed, *τ* = 10^{−4})", "0.841 ± 0.010", "0.836 ± 0.007", "0.00 / 0.00", "77.1 / 0.0", "100.0 / 0.0", "100.0 / 0.0"],
+        ["FC-NCA (Gate *τ* = 10^{−4})", "0.841 ± 0.010", "0.836 ± 0.007", "0.00 / 0.00", "77.1 / 0.0", "100.0 / 0.0", "100.0 / 0.0"],
         ["Unc. NCA (unclamped)", "0.841 ± 0.009", "0.809 ± 0.027", "5.39 / 28.05", "4.2 / 72.1", "58.3 / 63.8", "70.8 / 71.8"],
         ["Unc. NCA + clamp(0, 1)", "0.833 ± 0.009", "0.802 ± 0.017", "0.00 / 25.97", "4.2 / 80.2", "31.3 / 70.9", "66.7 / 75.7"],
         ["Unc. NCA + mono. clamp", "0.829 ± 0.005", "0.798 ± 0.020", "0.00 / 0.00", "6.3 / 0.0", "37.5 / 0.0", "64.6 / 0.0"],
@@ -1849,14 +1908,12 @@ def verify_prose(texts: Sequence[str], n_refs: int) -> None:
         assert w not in low, f"Found banned LLM word: {w!r}"
     for art in FORBIDDEN_ARTIFACTS:
         assert art not in low, f"Found forbidden artifact/old name: {art!r}"
-    allowed_sig = (
-        "paired significance tests",
-        "only comparisons against per-pixel ln u-net reach statistical significance after holm",
-        "no fire-level difference reaches statistical significance",
-    )
+    # Check Abstract word count (~190-210 words)
+    abs_words = len(re.sub(r"[*{}^_]", "", texts[0]).split())
+    assert 185 <= abs_words <= 215, f"Abstract word count out of range [185, 215]: {abs_words}"
     for m in re.finditer(r"significan\w*", low):
         ctx = joined[max(0, m.start() - 100) : min(len(joined), m.end() + 100)]
-        assert any(ok in ctx.lower() for ok in allowed_sig), f"Disallowed significance wording: {ctx!r}"
+        raise AssertionError(f"Unexpected significance wording: {ctx!r}")
     seen: List[int] = []
     for m in re.finditer(r"\[(\d+)\]", joined):
         num = int(m.group(1))
@@ -1865,7 +1922,7 @@ def verify_prose(texts: Sequence[str], n_refs: int) -> None:
             seen.append(num)
     expected = list(range(1, n_refs + 1))
     assert seen == expected, f"Citation first-appearance order mismatch: got {seen}, expected {expected}"
-    print(f"Verified sequential citations [1]..[{n_refs}], zero em-dashes, zero banned words, zero forbidden names, strict significance.", flush=True)
+    print(f"Verified Abstract ({abs_words} words), sequential citations [1]..[{n_refs}], zero em-dashes, zero banned words, zero significance overclaims.", flush=True)
 
 
 def verify_arithmetic(texts: Sequence[str]) -> None:
@@ -1878,18 +1935,23 @@ def verify_arithmetic(texts: Sequence[str]) -> None:
         ("WSTS 128 weak-fuel PR-AUC +20.4%", round((0.177 - 0.147) / 0.147 * 100, 1), 20.4),
         ("WSTS 128 weak-fuel F1 +30.9%", round((0.271 - 0.207) / 0.207 * 100, 1), 30.9),
         ("WSTS 128 weak-fuel IoU +36.5%", round((0.157 - 0.115) / 0.115 * 100, 1), 36.5),
+        ("WSTS 128 baseline vs Nat128 PR-AUC +17.9%", round((0.171 - 0.145) / 0.145 * 100, 1), 17.9),
+        ("WSTS 128 baseline vs Nat128 F1 +7.4%", round((0.260 - 0.242) / 0.242 * 100, 1), 7.4),
+        ("WSTS 128 weak vs Nat128 PR-AUC +22.1%", round((0.177 - 0.145) / 0.145 * 100, 1), 22.1),
+        ("WSTS 128 weak vs Nat128 F1 +12.0%", round((0.271 - 0.242) / 0.242 * 100, 1), 12.0),
+        ("WSTS 128 weak vs Nat128 IoU +13.8%", round((0.157 - 0.138) / 0.138 * 100, 1), 13.8),
         ("NDWS local PR-AUC 93.9%", round(0.341 / 0.363 * 100, 1), 93.9),
         ("Synthetic LN U-Net drop -13.5%", round((0.566 - 0.654) / 0.654 * 100, 1), -13.5),
         ("Synthetic GN U-Net drop -16.5%", round((0.637 - 0.763) / 0.763 * 100, 1), -16.5),
         ("Synthetic Tiled latency ratio 12.1x", round(254.7 / 21.1, 1), 12.1),
-        ("Holm M=12 min adj p 0.0672", round(0.0056 * 12, 4), 0.0672),
+        ("Exact unrounded Holm M=12 min adj p 0.0670", round(0.0055810915679556945 * 12, 4), 0.0670),
     ]
     for name, got, want in checks:
         assert got == want, f"Arithmetic mismatch for {name}: got {got}, expected {want}"
     joined = "\n".join(texts)
-    for stale in ("16.8%", "29.4%", "94.1%", "13.4%", "19.7%", "5.0% F1"):
-        assert stale not in joined, f"Found stale unrounded percentage in prose: {stale!r}"
-    print(f"Verified {len(checks)} display-number arithmetic checks and zero stale percentages.", flush=True)
+    for stale in ("16.8%", "29.4%", "94.1%", "13.4%", "19.7%", "5.0% F1", "0.0672", "Pajouheshgar", "leave-one-year-out"):
+        assert stale not in joined, f"Found stale string in prose: {stale!r}"
+    print(f"Verified {len(checks)} display-number arithmetic checks and zero stale strings.", flush=True)
 
 
 def verify_full_xml(doc_xml: str) -> None:
@@ -1902,11 +1964,13 @@ def verify_full_xml(doc_xml: str) -> None:
         assert w not in low, f"Found banned LLM word in full document XML: {w!r}"
     for art in FORBIDDEN_ARTIFACTS:
         assert art not in low, f"Found forbidden artifact/old name in full document XML: {art!r}"
-    assert "[YOUR_ACADEMIC_EMAIL]" in all_text, "Missing [YOUR_ACADEMIC_EMAIL] placeholder!"
-    # Verify no raw underscore outside DOIs and explicit [YOUR_ACADEMIC_EMAIL] placeholder
-    cleaned = re.sub(r"doi:\s*\S+", "", all_text).replace("[YOUR_ACADEMIC_EMAIL]", "")
-    assert "_" not in cleaned, f"Found raw underscore outside DOI/placeholder: {cleaned[cleaned.find('_')-20:cleaned.find('_')+20]!r}"
-    print("Verified full document XML: zero em-dashes, zero banned words, zero raw underscores outside DOIs/placeholder.", flush=True)
+    for ph in ("[YOUR_ACADEMIC_EMAIL]", "[REPO_URL]"):
+        assert ph not in all_text, f"Found unreplaced placeholder {ph!r}!"
+    assert "𝒮" not in doc_xml, "Found overloaded symbol 𝒮 in document XML!"
+    # Verify no raw underscore outside DOIs
+    cleaned = re.sub(r"doi:\s*\S+", "", all_text)
+    assert "_" not in cleaned, f"Found raw underscore outside DOI: {cleaned[cleaned.find('_')-20:cleaned.find('_')+20]!r}"
+    print("Verified full document XML: zero em-dashes, zero placeholders, zero overloaded 𝒮, zero banned words, zero raw underscores.", flush=True)
 
 
 def verify_figure_source(fig_script: Path) -> None:
@@ -1927,7 +1991,7 @@ def main() -> None:
 
     verify_figure_source(Path("src/experiments/make_paper_figures.py"))
     elements, plain_texts = build_body_elements()
-    verify_prose(plain_texts, n_refs=23)
+    verify_prose(plain_texts, n_refs=22)
     verify_arithmetic(plain_texts)
 
     new_doc_xml = DOC_OPEN + "".join(elements) + DOC_CLOSE

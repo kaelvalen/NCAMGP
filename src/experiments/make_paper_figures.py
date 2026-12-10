@@ -28,11 +28,15 @@ PALETTE = {
     "fc_nca_k8": "#F28B66",           # light vermilion (K = 8)
     "fc_nca_k16": "#D94826",          # vermilion (K = 16)
     "fc_nca_k32": "#9E2A12",          # deep vermilion (K = 32)
+    "fc_nca_hybrid": "#9E2A12",       # deep vermilion (Scar-Gated Hybrid)
     "unc_nca": "#2B2B2B",             # charcoal
+    "unc_nca_k32": "#6E6E6E",         # charcoal tint (Unc. NCA K = 32)
     "unc_nca_pinn": "#595959",        # charcoal tint (Soft-Penalty)
     "unc_nca+clamp": "#7A7A7A",       # charcoal tint 1
     "unc_nca+mono_clamp": "#AEAEAE",  # charcoal tint 2
     "unet": "#2E6F95",                # steel blue
+    "unet_nonorm": "#16425B",         # deep navy (No-Norm U-Net)
+    "unet_native128": "#7EB2CC",      # soft steel blue (Native 128 GN U-Net)
     "unet_tiled": "#5E98B8",          # steel blue tint (Tiled Cosine)
     "unet+clamp": "#6CA4C4",          # steel blue tint 1
     "unet+mono_clamp": "#ADCDE0",     # steel blue tint 2
@@ -45,11 +49,15 @@ HATCHES = {
     "fc_nca": None,
     "fc_nca_tau": "//",
     "fc_nca_weak": "//",
+    "fc_nca_hybrid": "//",
     "unc_nca": None,
+    "unc_nca_k32": "//",
     "unc_nca_pinn": "xx",
     "unc_nca+clamp": "//",
     "unc_nca+mono_clamp": "..",
     "unet": None,
+    "unet_nonorm": "\\\\",
+    "unet_native128": "..",
     "unet_tiled": "//",
     "unet+clamp": "//",
     "unet+mono_clamp": "..",
@@ -67,6 +75,8 @@ DISPLAY_NAMES = {
     "unc_nca+clamp": "Unc. NCA + clamp",
     "unc_nca+mono_clamp": "Unc. NCA + mono. clamp",
     "unet": "2D U-Net (GN)",
+    "unet_nonorm": "2D U-Net (No-Norm)",
+    "unet_native128": "2D U-Net (GN, Native 128)",
     "unet_tiled": "2D U-Net (Tiled Cosine)",
     "unet+clamp": "2D U-Net + clamp",
     "unet+mono_clamp": "2D U-Net + mono. clamp",
@@ -166,18 +176,29 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax.set_title("(a) Zero-shot 256×256 scaling IoU", pad=6)
     ax.grid(axis="x", visible=False)
 
-    # --- Panel (b): Clean vs. Misspecified 64x64 IoU ---
+    # --- Panel (b): Clean vs. Misspecified 64x64 IoU (+ Scar-Gated Hybrid) ---
     ax = axes[0, 1]
     ax.set_axisbelow(True)
+    hybrid_mis = _read_csv(Path("outputs/rebuttal_v2/hybrid_misspec.csv"))
+    hyb_r = next(r for r in hybrid_mis if r["model"] == "fc_nca_hybrid")
     mis_models = [
-        ("FC-NCA", "fc_nca", float(c_row("test64", "fc_nca")["iou_mean"]), float(c_row("test64", "fc_nca")["iou_std"])),
+        ("FC-NCA\n(Strict)", "fc_nca", float(c_row("test64", "fc_nca")["iou_mean"]), float(c_row("test64", "fc_nca")["iou_std"])),
+        ("Hybrid\nFC-NCA", "fc_nca_hybrid", None, None),
         ("Unc. NCA", "unc_nca", float(c_row("test64", "unc_nca")["iou_mean"]), float(c_row("test64", "unc_nca")["iou_std"])),
         ("Soft-\nPenalty", "unc_nca_pinn", float(p_row("test64")["iou_mean"]), float(p_row("test64")["iou_std"])),
         ("U-Net\n(GN)", "unet", float(c_row("test64", "unet")["iou_mean"]), float(c_row("test64", "unet")["iou_std"])),
     ]
     xm = np.arange(len(mis_models))
-    bwm = 0.34
+    bwm = 0.36
     for j, (lbl, mkey, cm, cs) in enumerate(mis_models):
+        if mkey == "fc_nca_hybrid":
+            mm, ms = float(hyb_r["iou_64_mean"]), float(hyb_r["iou_64_std"])
+            ax.bar(
+                xm[j], mm, width=bwm * 1.10, yerr=_bounded_yerr([mm], [ms], lo=0.0, hi=1.0),
+                color=PALETTE[mkey], alpha=0.72, hatch="//", edgecolor="#1F1F1F", linewidth=0.5,
+                capsize=2.6, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            )
+            continue
         mr = next(r for r in misspec if r["train_regime"] == "trained_on_misspec" and r["model"] == mkey)
         mm, ms = float(mr["iou_mean"]), float(mr["iou_std"])
         ax.bar(
@@ -195,11 +216,11 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             Patch(facecolor="#555555", edgecolor="none", label="Clean simulator"),
             Patch(facecolor="#555555", alpha=0.45, hatch="//", edgecolor="#1F1F1F", label="Misspecified (smoldering)"),
         ],
-        frameon=False, loc="upper right", fontsize=8.0, ncol=1,
+        frameon=False, loc="upper right", fontsize=7.8, ncol=1,
     )
     ax.set_xticks(xm)
-    ax.set_xticklabels([x[0] for x in mis_models], fontsize=8.2)
-    ax.set_ylim(0.0, 1.08)
+    ax.set_xticklabels([x[0] for x in mis_models], fontsize=7.6)
+    ax.set_ylim(0.0, 1.12)
     ax.set_ylabel("IoU (64×64)")
     ax.set_title("(b) Clean vs. misspecified physics", pad=6)
     ax.grid(axis="x", visible=False)
@@ -435,9 +456,10 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     ax0.legend(frameon=False, loc="upper right", fontsize=7.6)
     ax0.grid(axis="x", visible=False)
 
-    # --- Panel (b): K-substep reach ablation across Chebyshev distance bands ---
+    # --- Panel (b): K-substep reach ablation across Chebyshev distance bands (+ Unc. NCA K=32) ---
     ax1 = axes[1]
     ax1.set_axisbelow(True)
+    unc_k32 = _read_csv(Path("outputs/rebuttal_v2/ndws_unc_k32.csv"))
     band_specs = [
         ("overall", "All\n(1,689)"),
         ("local_le_8", "≤ 8 km\n(727)"),
@@ -446,35 +468,40 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
         ("jump_gt_32", "> 32 km\n(77)"),
     ]
     x1 = np.arange(len(band_specs))
-    bw1 = 0.19
+    bw1 = 0.155
     k_series = [
-        (8, "fc_nca_k8", r"FC-NCA ($K = 8$)"),
-        (16, "fc_nca_k16", r"FC-NCA ($K = 16$)"),
-        (32, "fc_nca_k32", r"FC-NCA ($K = 32$)"),
-        (None, "unet", "2D U-Net (GN)"),
+        ("fc_k8", "fc_nca_k8", r"FC-NCA ($K = 8$)"),
+        ("fc_k16", "fc_nca_k16", r"FC-NCA ($K = 16$)"),
+        ("fc_k32", "fc_nca_k32", r"FC-NCA ($K = 32$)"),
+        ("unc_k32", "unc_nca_k32", r"Unc. NCA ($K = 32$)"),
+        ("unet", "unet", "2D U-Net (GN)"),
     ]
-    for j, (k_val, pkey, lbl) in enumerate(k_series):
+    for j, (src_key, pkey, lbl) in enumerate(k_series):
         ms, sd = [], []
         for sk, _ in band_specs:
-            if k_val is None:
+            if src_key == "unet":
                 rec = u_bands[sk]
+            elif src_key == "unc_k32":
+                rec = next(r for r in unc_k32 if r["model"] == "unc_nca_k32" and r["subset"] == sk)
             else:
-                rec = next(r for r in k_ab if int(r["K"]) == k_val and r["subset"] == sk)
+                kv = int(src_key.split("k")[1])
+                rec = next(r for r in k_ab if int(r["K"]) == kv and r["subset"] == sk)
             ms.append(float(rec["pr_auc_mean"]))
             sd.append(float(rec["pr_auc_std"]))
         ax1.bar(
-            x1 + (j - 1.5) * bw1, ms, width=bw1 * 0.92,
+            x1 + (j - 2.0) * bw1, ms, width=bw1 * 0.90,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=1.0),
-            color=PALETTE[pkey], capsize=2.0,
-            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
+            capsize=1.8, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
             label=lbl,
         )
     ax1.set_xticks(x1)
-    ax1.set_xticklabels([lbl for _, lbl in band_specs], fontsize=7.8)
+    ax1.set_xticklabels([lbl for _, lbl in band_specs], fontsize=7.6)
     ax1.set_ylim(0.0, 0.44)
     ax1.set_ylabel("PR-AUC (valid pixels)")
     ax1.set_title(r"(b) $K$-substep reach by Chebyshev ($L_\infty$) band", pad=6)
-    ax1.legend(frameon=False, loc="upper right", fontsize=7.6)
+    ax1.legend(frameon=False, loc="upper right", fontsize=7.3)
     ax1.grid(axis="x", visible=False)
 
     # --- Panel (c): Internal K = 8 fuel violations ---
@@ -519,21 +546,23 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
 def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     horizons = _read_csv(Path("outputs/wsts/wsts_horizons.csv"))
     reb_horizons = _read_csv(Path("outputs/rebuttal/wsts_rebuttal_horizons.csv"))
+    strong_h = _read_csv(Path("outputs/rebuttal_v2/wsts_strong_unet_horizons.csv"))
     summary = _read_csv(Path("outputs/wsts/wsts_summary.csv"))
     weak_sup = _read_csv(Path("outputs/rebuttal/wsts_weak_fuel_sup.csv"))
+    strong_sup = _read_csv(Path("outputs/rebuttal_v2/wsts_strong_unet.csv"))
 
-    all_h = horizons + reb_horizons
+    all_h = horizons + reb_horizons + strong_h
     days = np.arange(1, 6)
-    fig, axes = plt.subplots(1, 3, figsize=(15.4, 4.4))
+    fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.5))
 
     for ax, gsize, marker, title, model_list in (
         (
             axes[0], 64, "o", "(a) 64×64 test horizon curve (375 m)",
-            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "persistence"),
+            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence"),
         ),
         (
-            axes[1], 128, "s", "(b) Zero-shot 128×128 horizon curve",
-            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_tiled_cosine", "persistence"),
+            axes[1], 128, "s", "(b) 128×128 horizon curve (zero-shot & native)",
+            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "unet_native128", "persistence"),
         ),
     ):
         for m in model_list:
@@ -543,20 +572,26 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
             )
             ms = np.array([float(r["pr_auc_mean"]) for r in sub])
             sd = np.array([float(r["pr_auc_std"]) for r in sub])
-            pkey = "unet_tiled" if m == "unet_tiled_cosine" else m
             lw = 2.2 if m.startswith("fc_nca") else 1.7
-            ls = "--" if m in ("persistence", "fc_nca") else (":" if m == "unet_tiled_cosine" else "-")
-            lbl = DISPLAY_NAMES[pkey] if m != "fc_nca" else "FC-NCA (Baseline)"
+            if m in ("persistence", "fc_nca"):
+                ls = "--"
+            elif m == "unet_nonorm":
+                ls = "-."
+            elif m == "unet_native128":
+                ls = ":"
+            else:
+                ls = "-"
+            lbl = DISPLAY_NAMES[m] if m != "fc_nca" else "FC-NCA (Baseline)"
             ax.plot(
-                days, ms, marker=marker, markersize=4.8, linewidth=lw,
-                linestyle=ls, color=PALETTE[pkey], label=lbl,
+                days, ms, marker=marker, markersize=4.6, linewidth=lw,
+                linestyle=ls, color=PALETTE[m], label=lbl,
             )
-            if np.any(sd > 0) and m not in ("unet_tiled_cosine",):
-                ax.fill_between(days, np.maximum(0.0, ms - sd), ms + sd, color=PALETTE[pkey], alpha=0.12)
+            if np.any(sd > 0) and m not in ("unet_native128",):
+                ax.fill_between(days, np.maximum(0.0, ms - sd), ms + sd, color=PALETTE[m], alpha=0.10)
         ax.set_xticks(days)
         ax.set_xlabel("Forecast horizon (days)")
         ax.set_ylabel("PR-AUC (valid pixels)")
-        ax.set_ylim(0.0, 0.38)
+        ax.set_ylim(0.0, 0.39)
         ax.set_title(title, pad=6)
 
     # --- Panel (c): Multi-day Re-burn FP (%) ---
@@ -564,8 +599,8 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.set_axisbelow(True)
     grids = (64, 128)
     x2 = np.arange(len(grids))
-    bar_models = ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "persistence")
-    bw2 = 0.16
+    bar_models = ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence")
+    bw2 = 0.135
     for j, m in enumerate(bar_models):
         ms, sd = [], []
         for g in grids:
@@ -573,16 +608,20 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
                 rec = next(r for r in weak_sup if int(r["grid_size"]) == g and r["model"] == "fc_nca_weak")
                 ms.append(float(rec["reburn_fp_pct_mean"]))
                 sd.append(float(rec["reburn_fp_pct_std"]))
+            elif m == "unet_nonorm":
+                rec = next(r for r in strong_sup if int(r["grid_size"]) == g and r["model"] == "unet_nonorm")
+                ms.append(float(rec["reburn_fp_pct_mean"]))
+                sd.append(float(rec["reburn_fp_pct_std"]))
             else:
                 rec = next(r for r in summary if int(r["grid_size"]) == g and r["model"] == m)
                 ms.append(100.0 * float(rec["reburn_rate_mean"]))
                 sd.append(100.0 * float(rec["reburn_rate_std"]))
         ax2.bar(
-            x2 + (j - 2.0) * bw2, ms, width=bw2 * 0.90,
+            x2 + (j - 2.5) * bw2, ms, width=bw2 * 0.88,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=100.0),
-            color=PALETTE[m], hatch=HATCHES[m],
-            edgecolor="#1F1F1F" if HATCHES[m] else "none", linewidth=0.5,
-            capsize=2.0, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            color=PALETTE[m], hatch=HATCHES.get(m),
+            edgecolor="#1F1F1F" if HATCHES.get(m) else "none", linewidth=0.5,
+            capsize=1.8, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax2.set_xticks(x2)
     ax2.set_xticklabels(["64×64 test", "128×128 zero-shot"])
@@ -592,8 +631,8 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.grid(axis="x", visible=False)
 
     handles, labels = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=3, frameon=False, fontsize=8.4)
-    fig.tight_layout(rect=(0.0, 0.11, 1.0, 1.0))
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=4, frameon=False, fontsize=8.1)
+    fig.tight_layout(rect=(0.0, 0.12, 1.0, 1.0))
     fig.savefig(out_dir / "fig4_wsts_benchmark.png", dpi=300)
     plt.close(fig)
 
