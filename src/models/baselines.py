@@ -182,6 +182,8 @@ def _make_norm(norm_type: str, out_ch: int, num_groups: int) -> nn.Module:
         return nn.BatchNorm2d(out_ch)
     if norm_type == "pixel_layernorm":
         return _PixelLayerNorm2d(out_ch)
+    if norm_type == "none":
+        return nn.Identity()
     raise ValueError(f"Unsupported norm_type: {norm_type!r}")
 
 
@@ -190,11 +192,12 @@ class _ConvBlock(nn.Module):
 
     def __init__(self, in_ch: int, out_ch: int, num_groups: int = 8, norm_type: str = "group") -> None:
         super().__init__()
+        use_bias = norm_type == "none"
         self.net = nn.Sequential(
-            nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1, bias=False),
+            nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1, bias=use_bias),
             _make_norm(norm_type, out_ch, num_groups),
             nn.SiLU(),
-            nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1, bias=False),
+            nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1, bias=use_bias),
             _make_norm(norm_type, out_ch, num_groups),
             nn.SiLU(),
         )
