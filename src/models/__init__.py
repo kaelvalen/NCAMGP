@@ -2,10 +2,12 @@
 
 from src.models.baselines import PersistenceBaseline, RuleBasedCA, WildfireUNet
 from src.models.fc_nca import FuelConservingNCA
+from src.models.tiling import TiledUNetWrapper
 
 __all__ = [
     "FuelConservingNCA",
     "PersistenceBaseline",
     "RuleBasedCA",
+    "TiledUNetWrapper",
     "WildfireUNet",
 ]
