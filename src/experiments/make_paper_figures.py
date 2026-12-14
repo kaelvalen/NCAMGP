@@ -38,7 +38,8 @@ PALETTE = {
     "unc_nca+mono_clamp": "#AEAEAE",  # charcoal tint 2
     "unet": "#2E6F95",                # steel blue (2D U-Net GN)
     "unet_nonorm": "#16425B",         # deep navy (2D U-Net No-Norm)
-    "unet_nonorm_reach": "#4A89AA",   # medium steel blue (No-Norm + Reach. Mask)
+    "unet_nonorm_reach": "#4A89AA",   # medium steel blue (No-Norm + Post-Hoc Reach.)
+    "unet_nonorm_tt": "#0B2938",      # darkest navy (No-Norm + Train-Time Reach.)
     "unet_native128": "#7EB2CC",      # soft steel blue (Native 128 GN U-Net)
     "unet_tiled": "#5E98B8",          # steel blue tint (Tiled Cosine)
     "unet+clamp": "#6CA4C4",          # steel blue tint 1
@@ -62,6 +63,7 @@ HATCHES = {
     "unet": None,
     "unet_nonorm": "\\\\",
     "unet_nonorm_reach": "//",
+    "unet_nonorm_tt": "xx",
     "unet_native128": "..",
     "unet_tiled": "//",
     "unet+clamp": "//",
@@ -142,6 +144,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     syn_v3 = _read_csv(Path("outputs/rebuttal_v3/synthetic_nonorm_unet.csv"))
     reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
     hyb_v3 = _read_csv(Path("outputs/rebuttal_v3/hybrid_agnostic_misspec.csv"))
+    tt_v4 = _read_csv(Path("outputs/rebuttal_v4/unet_nonorm_traintime_mask.csv"))
 
     def c_row(reg: str, var: str) -> dict:
         return next(r for r in clamp if r["regime"] == reg and r["variant"] == var)
@@ -167,6 +170,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     nn_64 = s3_row("test64", "unet_nonorm")
     nn_256 = s3_row("zeroshot256", "unet_nonorm")
     nn_reach = r3_row("unet_nonorm")
+    nn_tt_syn = next(r for r in tt_v4 if r["benchmark"] == "Synthetic_64_256")
 
     fig, axes = plt.subplots(2, 3, figsize=(15.8, 8.2))
 
@@ -176,12 +180,12 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     scale_items = [
         ("FC-NCA\n(Final)", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
         ("Unc.\nNCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
-        ("Soft-\nPenalty", float(p_row("zeroshot256")["iou_mean"]), float(p_row("zeroshot256")["iou_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
         ("U-Net\n(Tiled)", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
         ("U-Net\n(LN)", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
-        ("U-Net\n(No-Norm)", float(nn_256["iou_mean"]), float(nn_256["iou_std"]), "unet_nonorm"),
-        ("No-Norm\n+ Reach.", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
+        ("U-Net\nNo-Norm", float(nn_256["iou_mean"]), float(nn_256["iou_std"]), "unet_nonorm"),
+        ("No-Norm\n+ PH", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
+        ("No-Norm\n+ TT", float(nn_tt_syn["iou_256_mean"]), float(nn_tt_syn["iou_256_std"]), "unet_nonorm_tt"),
     ]
     xs = np.arange(len(scale_items))
     for j, (lbl, m, s, key) in enumerate(scale_items):
@@ -460,13 +464,15 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     unc_k32 = _read_csv(Path("outputs/rebuttal_v2/ndws_unc_k32.csv"))
     tau_cb = _read_csv(Path("outputs/rebuttal_v2/cross_benchmark_tau.csv"))
     reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
+    tt_v4 = _read_csv(Path("outputs/rebuttal_v4/unet_nonorm_traintime_mask.csv"))
 
     fc_fin_ndws = next(r for r in tau_cb if r["benchmark"] == "NDWS_K8" and abs(float(r["tau"]) - 0.01) < 1e-9)
     unc_reach_k8 = next(r for r in reach if r["benchmark"] == "NDWS" and r["model"] == "unc_nca_k8")
+    unet_tt_ndws = next(r for r in tt_v4 if r["benchmark"] == "NDWS_K8")
 
     fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.4))
 
-    # --- Panel (a): Overall NDWS performance (including Unc. NCA + Reach. Mask) ---
+    # --- Panel (a): Overall NDWS performance (including 2x2 TT-Masked No-Norm U-Net) ---
     ax0 = axes[0]
     ax0.set_axisbelow(True)
     metrics = [("pr_auc", "PR-AUC"), ("f1", "F1"), ("iou", "IoU")]
@@ -474,9 +480,9 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     series_a = [
         ("fc_nca", r"FC-NCA (Final, $K = 8$)", fc_fin_ndws),
         ("unc_nca", "Unconstrained NCA", summary["unc_nca"]),
-        ("unc_nca_reach", "Unc. NCA + Reach. Mask", unc_reach_k8),
-        ("unet", "2D U-Net (GN)", summary["unet"]),
-        ("persistence", "Persistence", summary["persistence"]),
+        ("unc_nca_reach", "Unc. NCA + PH Mask", unc_reach_k8),
+        ("unet_nonorm_tt", r"No-Norm U-Net + TT Mask ($K = 8$)", unet_tt_ndws),
+        ("unet", "2D U-Net (GN, unmasked)", summary["unet"]),
     ]
     bw0 = 0.16
     for j, (pkey, lbl, rec) in enumerate(series_a):
@@ -492,10 +498,10 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
         )
     ax0.set_xticks(x0)
     ax0.set_xticklabels([lbl for _, lbl in metrics])
-    ax0.set_ylim(0.0, 0.45)
+    ax0.set_ylim(0.0, 0.48)
     ax0.set_ylabel("Score (valid pixels)")
     ax0.set_title(r"(a) Overall NDWS test ($N = 1{,}689$)", pad=6)
-    ax0.legend(frameon=False, loc="upper right", fontsize=7.2)
+    ax0.legend(frameon=False, loc="upper right", fontsize=6.9)
     ax0.grid(axis="x", visible=False)
 
     # --- Panel (b): K-substep reach ablation across Chebyshev distance bands (+ Unc. NCA K=32) ---
