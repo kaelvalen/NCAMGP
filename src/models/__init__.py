@@ -2,14 +2,23 @@
 
 from src.models.baselines import PersistenceBaseline, RuleBasedCA, WildfireUNet
 from src.models.fc_nca import FuelConservingNCA
-from src.models.hybrid_nca import ScarGatedHybridNCA
+from src.models.hybrid_nca import AgnosticScarGatedHybridNCA, ScarGatedHybridNCA
+from src.models.reachability import (
+    PostHocReachabilityWrapper,
+    TrainTimeReachabilityWrapper,
+    geodesic_reachability_mask,
+)
 from src.models.tiling import TiledUNetWrapper
 
 __all__ = [
+    "AgnosticScarGatedHybridNCA",
     "FuelConservingNCA",
     "PersistenceBaseline",
+    "PostHocReachabilityWrapper",
     "RuleBasedCA",
     "ScarGatedHybridNCA",
     "TiledUNetWrapper",
+    "TrainTimeReachabilityWrapper",
     "WildfireUNet",
+    "geodesic_reachability_mask",
 ]
