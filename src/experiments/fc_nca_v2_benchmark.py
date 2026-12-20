@@ -19,7 +19,12 @@ import torch
 import torch.nn as nn
 import yaml
 
+from src.data.dataset import SyntheticWildfireDataset
+from src.eval import _mean_std
 from src.experiments.case_studies import _place_downwind_firebreak
+from src.experiments.clamp_ablation import eval_firebreak, eval_split, firebreak_scenarios
+from src.experiments.rebuttal_round3 import _eval_step1_dataset
+from src.experiments.rebuttal_round4 import _train_synthetic_generic
 from src.experiments.rebuttal_round5 import _measure_flops_and_latency
 from src.models import (
     AnisotropicFCNCA,
@@ -755,17 +760,232 @@ def run_thinning_existing(cfg: dict, seeds: Sequence[int], device: torch.device)
     return summary
 
 
+# =============================================================================
+# Stage 1A Part 2: 3-Seed Synthetic Root-Cause Control (v1 + 8-fire vs. v2)
+# =============================================================================
+
+
+def run_syn_root_cause(
+    cfg: dict,
+    seeds: Sequence[int],
+    device: torch.device,
+    skip_existing: bool = True,
+) -> dict:
+    """Train and evaluate `v1_8fire` (~16.1k) vs `v2_surface` (~9.0k) on synthetic + thinning."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    sim_cfg = SimulatorConfig.from_dict(cfg["simulator"])
+    dcfg = cfg["data"]
+    ecfg = cfg["evaluation"]
+    cc = ecfg["case_studies"]
+    eps = float(ecfg.get("violation_eps", 1.0e-3))
+    thr = float(ecfg["fire_threshold"])
+
+    # Datasets (exact parity with fc_nca_final_syn & unet_nonorm_tt_syn: p_t0 = 0.25)
+    train_ds = SyntheticWildfireDataset(
+        num_episodes=int(dcfg["n_train"]),
+        grid_size=int(cfg["simulator"]["train_grid_size"]),
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["train_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+        p_t0=0.25,
+    )
+    val_ds = SyntheticWildfireDataset(
+        num_episodes=int(dcfg["n_val"]),
+        grid_size=int(cfg["simulator"]["train_grid_size"]),
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["val_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
+    test64 = SyntheticWildfireDataset(
+        num_episodes=int(dcfg["n_test"]),
+        grid_size=int(cfg["simulator"]["train_grid_size"]),
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["test_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
+    test128 = SyntheticWildfireDataset(
+        num_episodes=int(cc["zero_shot_episodes"]),
+        grid_size=128,
+        episode_steps=int(cc["zero_shot_steps"]),
+        seed_offset=20000 + 128 * 10,
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
+    test256 = SyntheticWildfireDataset(
+        num_episodes=int(cc["zero_shot_episodes"]),
+        grid_size=256,
+        episode_steps=int(cc["zero_shot_steps"]),
+        seed_offset=20000 + 256 * 10,
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
+    fb_widths = [int(w) for w in cc["firebreak_widths"]]
+    fb_scens = {w: firebreak_scenarios(cfg, w, device) for w in fb_widths}
+    thin_scens = build_thinning_scenarios(cfg, width=3, device=device)
+
+    specs = [
+        (
+            "v1_8fire",
+            lambda: FuelConservingNCA8Fire(4, 6, (128, 64), fire_eps=1.0e-2),
+            CKPT_DIR / "syn_v1_8fire",
+        ),
+        (
+            "v2_surface",
+            lambda: AnisotropicFCNCA(4, use_spotting=False, fire_eps=1.0e-2),
+            CKPT_DIR / "syn_v2_surface",
+        ),
+    ]
+
+    trained_models: Dict[str, Dict[int, nn.Module]] = {name: {} for name, _, _ in specs}
+    eval_rows: List[dict] = []
+
+    for name, fn, ckpt_root in specs:
+        per_seed: List[dict] = []
+        n_params = fn().count_parameters()
+        for s in seeds:
+            best_pt = _train_synthetic_generic(
+                model_fn=fn,
+                model_tag=name,
+                cfg=cfg,
+                train_ds=train_ds,
+                val_ds=val_ds,
+                save_dir=ckpt_root / f"seed_{s}",
+                device=device,
+                seed=s,
+                skip_existing=skip_existing,
+            )
+            m = fn().to(device)
+            m.load_state_dict(_load_ckpt_state(best_pt, device))
+            m.eval()
+            trained_models[name][s] = m
+
+            m64 = eval_split(m, test64, 32, cfg, device, batch_size=16)
+            m128 = eval_split(m, test128, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
+            m256 = eval_split(m, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
+            step1_iou = float(_eval_step1_dataset(m, test64, thr, device))
+            fb_res = {w: eval_firebreak(m, fb_scens[w], cfg, eps) for w in fb_widths}
+
+            rec = {
+                "seed": s,
+                "iou_64": m64["iou"],
+                "pr_auc_64": m64["pr_auc"],
+                "neg_fuel_64": m64["neg_fuel_pct"],
+                "fuel_inc_64": m64["fuel_inc_pct"],
+                "fuel_drift_64": m64["fuel_drift_pct"],
+                "step1_iou": step1_iou,
+                "iou_128": m128["iou"],
+                "iou_256": m256["iou"],
+                "pr_auc_256": m256["pr_auc"],
+                "fuel_drift_256": m256["fuel_drift_pct"],
+                "fb_w1_cnt": fb_res[1]["containment_pct"],
+                "fb_w2_cnt": fb_res[2]["containment_pct"],
+                "fb_w3_cnt": fb_res[3]["containment_pct"],
+            }
+            per_seed.append(rec)
+            print(
+                f"  [{name:10s} s={s}] 64={rec['iou_64']:.4f} 128={rec['iou_128']:.4f} "
+                f"256={rec['iou_256']:.4f} PR256={rec['pr_auc_256']:.4f} t1={rec['step1_iou']:.4f} "
+                f"viol={rec['neg_fuel_64']:.2f}/{rec['fuel_inc_64']:.2f} "
+                f"FB={rec['fb_w1_cnt']:.0f}/{rec['fb_w2_cnt']:.0f}/{rec['fb_w3_cnt']:.0f}",
+                flush=True,
+            )
+
+        agg = {"model": name, "params": n_params, "n_seeds": len(seeds)}
+        for k in per_seed[0]:
+            if k == "seed":
+                continue
+            mu, sd = _mean_std([r[k] for r in per_seed])
+            agg[f"{k}_mean"] = round(mu, 4)
+            agg[f"{k}_std"] = round(sd, 4)
+        eval_rows.append(agg)
+
+    _write_csv(OUT_DIR / "syn_root_cause_summary.csv", eval_rows)
+
+    # Evaluate thinning (Protocols B and A) comparing v1_8fire & v2_surface against existing fair baselines
+    model_bank = load_existing_synthetic_models(seeds=seeds, device=device)
+    model_bank["v1_8fire"] = trained_models["v1_8fire"]
+    model_bank["v2_surface"] = trained_models["v2_surface"]
+
+    thin_summary: dict = {"seeds": list(seeds), "device": str(device), "protocols": {}}
+    for proto in ("B", "A"):
+        t_rows, t_stats = evaluate_models_on_thinning(model_bank, thin_scens, cfg, protocol=proto)
+        _write_csv(OUT_DIR / f"thinning_v2_protocol_{proto.lower()}.csv", t_rows)
+
+        verdicts = {}
+        for cand in ("fc_nca_v1", "v1_8fire", "v2_surface"):
+            verdicts[f"{cand}_vs_unet_nonorm_tt"] = evaluate_thinning_criterion(
+                err_fc_per_scen=t_stats[cand]["scen_err_criterion"],
+                err_unet_per_scen=t_stats["unet_nonorm_tt"]["scen_err_criterion"],
+                mean_iou_fc=t_stats[cand]["mean_iou_criterion"],
+                mean_iou_unet=t_stats["unet_nonorm_tt"]["mean_iou_criterion"],
+            )
+        thin_summary["protocols"][proto] = {
+            "verdicts": verdicts,
+            "model_summaries": {
+                k: {
+                    "mean_norm_err_5r": round(float(np.mean(v["scen_err_criterion"])), 4),
+                    "mean_iou_partial4": round(v["mean_iou_criterion"], 4),
+                    "micro_mae_5r": round(v["micro_mae_5r"], 4),
+                    "micro_mae_partial4": round(v["micro_mae_partial4"], 4),
+                }
+                for k, v in t_stats.items()
+            },
+        }
+        print(f"\n=== Synthetic Root-Cause Thinning Protocol {proto} (seeds={list(seeds)}) ===", flush=True)
+        for m in ("ground_truth", "v2_surface", "v1_8fire", "fc_nca_v1", "unet_nonorm_tt", "unet_nonorm_unmasked"):
+            m_rows = [row for row in t_rows if row["model"] == m]
+            parts = " | ".join(
+                f"r={row['retained_ratio']:.2f}: att={row['att_micro_mean']:.3f} "
+                f"IoU={row['post_barrier_iou_mean']:.3f} cnt={row['contained_mean']:.1f}"
+                for row in m_rows
+                if row["retained_ratio"] in (1.0, 0.5, 0.4, 0.3, 0.2, 0.0)
+            )
+            print(f"  {m:20s} -> {parts}", flush=True)
+        for k_v, v_d in verdicts.items():
+            print(
+                f"  Criterion [{k_v}] Proto {proto}: err={v_d['err_fc_mean']:.4f} vs {v_d['err_unet_mean']:.4f} "
+                f"(p={v_d['wilcoxon_p']:.4f}), IoU={v_d['mean_iou_fc']:.4f} vs {v_d['mean_iou_unet']:.4f} "
+                f"=> SUPPORTED={v_d['supported']}",
+                flush=True,
+            )
+
+    with open(OUT_DIR / "thinning_v2_significance.json", "w", encoding="utf-8") as f:
+        json.dump(thin_summary, f, indent=2)
+
+    print("\n=== Synthetic Root-Cause Summary (mean ± std) ===", flush=True)
+    for r in eval_rows:
+        print(
+            f"  {r['model']:12s} params={r['params']:6d} | "
+            f"64={r['iou_64_mean']:.4f}±{r['iou_64_std']:.4f} | "
+            f"128={r['iou_128_mean']:.4f}±{r['iou_128_std']:.4f} | "
+            f"256={r['iou_256_mean']:.4f}±{r['iou_256_std']:.4f} | "
+            f"PR256={r['pr_auc_256_mean']:.4f} | t1={r['step1_iou_mean']:.4f} | "
+            f"FB={r['fb_w1_cnt_mean']:.0f}/{r['fb_w2_cnt_mean']:.0f}/{r['fb_w3_cnt_mean']:.0f}",
+            flush=True,
+        )
+    return {"eval_rows": eval_rows, "thinning": thin_summary}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="FC-NCA v2 Benchmark Suite")
     parser.add_argument(
         "--task",
         type=str,
         required=True,
-        choices=("stage0_audit", "thinning_existing"),
+        choices=("stage0_audit", "thinning_existing", "syn_root_cause"),
     )
     parser.add_argument("--config", type=str, default="configs/default.yaml")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()
 
     cfg = yaml.safe_load(open(args.config, encoding="utf-8"))
@@ -775,6 +995,8 @@ def main() -> None:
         run_stage0_audit(device=device, run_compile=not args.no_compile)
     elif args.task == "thinning_existing":
         run_thinning_existing(cfg=cfg, seeds=args.seeds, device=device)
+    elif args.task == "syn_root_cause":
+        run_syn_root_cause(cfg=cfg, seeds=args.seeds, device=device, skip_existing=args.skip_existing)
 
 
 if __name__ == "__main__":
