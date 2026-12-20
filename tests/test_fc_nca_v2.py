@@ -175,3 +175,83 @@ def test_v1_plus_spotting_control():
     f_e, u_e = wrapped.rollout(static, torch.zeros_like(f0), u0, steps=4, spotting_active=True)
     assert float(f_e.abs().max().item()) == 0.0
     assert float((u_e - u0.unsqueeze(1)).abs().max().item()) == 0.0
+
+
+def test_thinning_protocol_b_gt_anchoring():
+    import pytest
+    import yaml
+    from src.experiments.fc_nca_v2_benchmark import (
+        THINNING_RATIOS,
+        build_thinning_scenarios,
+        evaluate_thinning_criterion,
+        rollout_model_thinning,
+    )
+    from src.models import TrainTimeReachabilityWrapper, WildfireUNet
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA required to lock exact Case Study 2 CUDA micro thinning anchors")
+
+    cfg = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
+    device = torch.device("cuda")
+
+    # Lock 1: exact CUDA micro attenuation anchors and containment counts on seeds 30000..30015 (width=3, t=8)
+    scenarios = build_thinning_scenarios(cfg, width=3, device=device)
+    assert len(scenarios) == 16
+    assert tuple(THINNING_RATIOS) == (1.00, 0.70, 0.50, 0.40, 0.30, 0.20, 0.00)
+
+    expected_micro = [1.000, 0.852, 0.639, 0.419, 0.124, 0.000, 0.000]
+    expected_contained = [0, 0, 1, 2, 11, 16, 16]
+
+    base_total = sum(sc["gt_burned"][1.00] for sc in scenarios)
+    assert base_total > 0.0
+    for r, exp_att, exp_cnt in zip(THINNING_RATIOS, expected_micro, expected_contained):
+        micro_att = sum(sc["gt_burned"][r] for sc in scenarios) / base_total
+        cnt = sum(1 for sc in scenarios if sc["gt_burned"][r] == 0.0)
+        assert abs(micro_att - exp_att) < 0.002, f"r={r}: micro_att={micro_att:.4f} vs {exp_att}"
+        assert cnt == exp_cnt, f"r={r}: contained={cnt} vs {exp_cnt}"
+
+    # Verify Protocol B mechanics on both NCA (teacher-forced c_8) and TT-masked U-Net (mask updated on thinned u_8)
+    sc0 = scenarios[0]
+    nca = AnisotropicFCNCA(static_channels=4, use_spotting=False).to(device).eval()
+    unet_tt = TrainTimeReachabilityWrapper(
+        WildfireUNet(base_channels=24, norm_type="none"), tau=1.0e-2
+    ).to(device).eval()
+
+    for model in (nca, unet_tt):
+        f_r0, u_r0 = rollout_model_thinning(model, sc0, retained_ratio=0.0, protocol="B")
+        f_r1, u_r1 = rollout_model_thinning(model, sc0, retained_ratio=1.0, protocol="B")
+        assert f_r0.shape == (1, 28, 1, 64, 64)
+        assert u_r0.shape == (1, 28, 1, 64, 64)
+        assert f_r1.shape == (1, 28, 1, 64, 64)
+        # Zero-fuel strip at t=8 blocks all fire behind barrier under both surface FC-NCA and TT-masked U-Net
+        behind = sc0["protected"]
+        assert float((f_r0.max(dim=1).values[behind]).max().item()) == 0.0
+
+    # Verify exact Wilcoxon sign direction (alternative='less' on err_fc - err_unet) and IoU gate
+    err_low = [0.05] * 16
+    err_high = [0.25] * 16
+    verdict_pass = evaluate_thinning_criterion(
+        err_fc_per_scen=err_low,
+        err_unet_per_scen=err_high,
+        mean_iou_fc=0.80,
+        mean_iou_unet=0.70,
+    )
+    assert verdict_pass["supported"] is True
+    assert verdict_pass["wilcoxon_p"] < 0.05
+
+    verdict_fail_iou = evaluate_thinning_criterion(
+        err_fc_per_scen=err_low,
+        err_unet_per_scen=err_high,
+        mean_iou_fc=0.65,
+        mean_iou_unet=0.70,
+    )
+    assert verdict_fail_iou["supported"] is False
+
+    verdict_fail_sign = evaluate_thinning_criterion(
+        err_fc_per_scen=err_high,
+        err_unet_per_scen=err_low,
+        mean_iou_fc=0.80,
+        mean_iou_unet=0.70,
+    )
+    assert verdict_fail_sign["supported"] is False
+    assert verdict_fail_sign["wilcoxon_p"] > 0.95
