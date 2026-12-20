@@ -842,6 +842,13 @@ def run_syn_root_cause(
             lambda: AnisotropicFCNCA(4, use_spotting=False, fire_eps=1.0e-2),
             CKPT_DIR / "syn_v2_surface",
         ),
+        (
+            "v2_wide",
+            lambda: AnisotropicFCNCA(
+                4, hidden_channels=6, hidden_dims=(128, 64), use_spotting=False, fire_eps=1.0e-2
+            ),
+            CKPT_DIR / "syn_v2_wide",
+        ),
     ]
 
     trained_models: Dict[str, Dict[int, nn.Module]] = {name: {} for name, _, _ in specs}
@@ -909,10 +916,11 @@ def run_syn_root_cause(
 
     _write_csv(OUT_DIR / "syn_root_cause_summary.csv", eval_rows)
 
-    # Evaluate thinning (Protocols B and A) comparing v1_8fire & v2_surface against existing fair baselines
+    # Evaluate thinning (Protocols B and A) comparing v1_8fire, v2_surface, & v2_wide against existing fair baselines
     model_bank = load_existing_synthetic_models(seeds=seeds, device=device)
     model_bank["v1_8fire"] = trained_models["v1_8fire"]
     model_bank["v2_surface"] = trained_models["v2_surface"]
+    model_bank["v2_wide"] = trained_models["v2_wide"]
 
     thin_summary: dict = {"seeds": list(seeds), "device": str(device), "protocols": {}}
     for proto in ("B", "A"):
@@ -920,7 +928,7 @@ def run_syn_root_cause(
         _write_csv(OUT_DIR / f"thinning_v2_protocol_{proto.lower()}.csv", t_rows)
 
         verdicts = {}
-        for cand in ("fc_nca_v1", "v1_8fire", "v2_surface"):
+        for cand in ("fc_nca_v1", "v1_8fire", "v2_surface", "v2_wide"):
             verdicts[f"{cand}_vs_unet_nonorm_tt"] = evaluate_thinning_criterion(
                 err_fc_per_scen=t_stats[cand]["scen_err_criterion"],
                 err_unet_per_scen=t_stats["unet_nonorm_tt"]["scen_err_criterion"],
@@ -940,7 +948,15 @@ def run_syn_root_cause(
             },
         }
         print(f"\n=== Synthetic Root-Cause Thinning Protocol {proto} (seeds={list(seeds)}) ===", flush=True)
-        for m in ("ground_truth", "v2_surface", "v1_8fire", "fc_nca_v1", "unet_nonorm_tt", "unet_nonorm_unmasked"):
+        for m in (
+            "ground_truth",
+            "v2_wide",
+            "v2_surface",
+            "v1_8fire",
+            "fc_nca_v1",
+            "unet_nonorm_tt",
+            "unet_nonorm_unmasked",
+        ):
             m_rows = [row for row in t_rows if row["model"] == m]
             parts = " | ".join(
                 f"r={row['retained_ratio']:.2f}: att={row['att_micro_mean']:.3f} "
