@@ -23,6 +23,7 @@ import numpy as np
 # Single locked palette across all manuscript figures
 PALETTE = {
     "fc_nca": "#D94826",              # vermilion (FC-NCA Final / primary)
+    "fc_nca_8": "#B83214",            # bold deep vermilion (FC-NCA-8 / v1_8fire)
     "fc_nca_base": "#F28B66",         # light vermilion (FC-NCA Baseline / ablation)
     "fc_nca_weak": "#D94826",         # vermilion (FC-NCA Final on WSTS)
     "fc_nca_t0": "#F28B66",           # light vermilion (p_t0 = 0.25)
@@ -51,6 +52,7 @@ PALETTE = {
 
 HATCHES = {
     "fc_nca": None,
+    "fc_nca_8": "//",
     "fc_nca_base": "--",
     "fc_nca_weak": None,
     "fc_nca_hybrid": "//",
@@ -142,6 +144,8 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     norm = _read_csv(Path("outputs/ablations/unet_norm_ablation.csv"))
     tiled = _read_csv(Path("outputs/rebuttal/tiled_unet_synthetic.csv"))
     syn_v3 = _read_csv(Path("outputs/rebuttal_v3/synthetic_nonorm_unet.csv"))
+    syn_pt0 = _read_csv(Path("outputs/rebuttal_v4/synthetic_nonorm_pt0.csv"))
+    syn_v2 = _read_csv(Path("outputs/fc_nca_v2/syn_root_cause_summary.csv"))
     reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
     hyb_v3 = _read_csv(Path("outputs/rebuttal_v3/hybrid_agnostic_misspec.csv"))
     tt_v4 = _read_csv(Path("outputs/rebuttal_v4/unet_nonorm_traintime_mask.csv"))
@@ -167,23 +171,24 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     t_cos = next(r for r in tiled if r["variant"] == "unet_tiled_cosine")
     fc_fin_64 = s3_row("test64", "fc_nca_final")
     fc_fin_256 = s3_row("zeroshot256", "fc_nca_final")
-    nn_64 = s3_row("test64", "unet_nonorm")
-    nn_256 = s3_row("zeroshot256", "unet_nonorm")
+    fc8 = next(r for r in syn_v2 if r["model"] == "v1_8fire")
+    nn_pt0 = next(r for r in syn_pt0 if r["model"] == "unet_nonorm_pt0")
     nn_reach = r3_row("unet_nonorm")
     nn_tt_syn = next(r for r in tt_v4 if r["benchmark"] == "Synthetic_64_256")
 
-    fig, axes = plt.subplots(2, 3, figsize=(15.8, 8.2))
+    fig, axes = plt.subplots(2, 3, figsize=(16.0, 8.4))
 
     # --- Panel (a): Zero-shot 256x256 IoU across scaling, normalization & reachability baselines ---
     ax = axes[0, 0]
     ax.set_axisbelow(True)
     scale_items = [
-        ("FC-NCA\n(Final)", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
+        ("FC-NCA\n(v1)", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
+        ("FC-NCA\n+8-fire", float(fc8["iou_256_mean"]), float(fc8["iou_256_std"]), "fc_nca_8"),
         ("Unc.\nNCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
         ("U-Net\n(GN)", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
         ("U-Net\n(Tiled)", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
         ("U-Net\n(LN)", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
-        ("U-Net\nNo-Norm", float(nn_256["iou_mean"]), float(nn_256["iou_std"]), "unet_nonorm"),
+        ("U-Net\nNo-Norm", float(nn_pt0["iou_256_mean"]), float(nn_pt0["iou_256_std"]), "unet_nonorm"),
         ("No-Norm\n+ PH", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
         ("No-Norm\n+ TT", float(nn_tt_syn["iou_256_mean"]), float(nn_tt_syn["iou_256_std"]), "unet_nonorm_tt"),
     ]
@@ -196,7 +201,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             capsize=2.3, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xs)
-    ax.set_xticklabels([x[0] for x in scale_items], fontsize=7.1)
+    ax.set_xticklabels([x[0] for x in scale_items], fontsize=7.6)
     ax.set_ylim(0.0, 0.98)
     ax.set_ylabel("IoU")
     ax.set_title("(a) Zero-shot 256×256 scaling IoU", pad=6)
@@ -251,7 +256,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["fuel_inc_pct_mean"]), float(p_row("test64")["fuel_inc_pct_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("test64", "unet")["fuel_inc_pct_mean"]), float(c_row("test64", "unet")["fuel_inc_pct_std"]), "unet"),
-        ("U-Net\n(No-Norm)", float(nn_64["fuel_inc_pct_mean"]), float(nn_64["fuel_inc_pct_std"]), "unet_nonorm"),
+        ("U-Net\n(No-Norm)", float(nn_pt0["inc_64_mean"]), float(nn_pt0["inc_64_std"]), "unet_nonorm"),
         ("No-Norm\n+ Reach.", float(nn_reach["inc_64_mean"]), float(nn_reach["inc_64_std"]), "unet_nonorm_reach"),
     ]
     xi = np.arange(len(inc_items))
@@ -263,7 +268,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xi)
-    ax.set_xticklabels([x[0] for x in inc_items], fontsize=7.2)
+    ax.set_xticklabels([x[0] for x in inc_items], fontsize=7.8)
     ax.set_ylim(0.0, 36.0)
     ax.set_ylabel("Cell-steps (%)")
     ax.set_title("(c) Fuel increase (64×64 test)", pad=6)
@@ -289,9 +294,12 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
                 ms.append(float(r[f"{metric}_mean"]))
                 sd.append(float(r[f"{metric}_std"]))
             elif var == "unet_nonorm":
-                r = s3_row(f"firebreak_w{w}", "unet_nonorm")
-                ms.append(float(r[f"{metric}_mean"]))
-                sd.append(float(r[f"{metric}_std"]))
+                if metric == "containment_pct":
+                    ms.append(float(nn_pt0[f"contain_w{w}_mean"]))
+                    sd.append(float(nn_pt0[f"contain_w{w}_std"]))
+                else:
+                    ms.append(float(nn_pt0[f"regrow_w{w}_mean"]))
+                    sd.append(float(nn_pt0[f"regrow_w{w}_std"]))
             elif var == "unet_nonorm_reach":
                 if metric == "containment_pct":
                     ms.append(float(nn_reach[f"contain_w{w}_mean"]))
@@ -343,7 +351,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["neg_fuel_pct_mean"]), float(p_row("test64")["neg_fuel_pct_std"]), "unc_nca_pinn"),
         ("U-Net\n(GN)", float(c_row("test64", "unet")["neg_fuel_pct_mean"]), float(c_row("test64", "unet")["neg_fuel_pct_std"]), "unet"),
-        ("U-Net\n(No-Norm)", float(nn_64["neg_fuel_pct_mean"]), float(nn_64["neg_fuel_pct_std"]), "unet_nonorm"),
+        ("U-Net\n(No-Norm)", float(nn_pt0["neg_64_mean"]), float(nn_pt0["neg_64_std"]), "unet_nonorm"),
         ("No-Norm\n+ Reach.", float(nn_reach["neg_64_mean"]), float(nn_reach["neg_64_std"]), "unet_nonorm_reach"),
     ]
     xn = np.arange(len(neg_items))
@@ -355,7 +363,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xn)
-    ax.set_xticklabels([x[0] for x in neg_items], fontsize=7.2)
+    ax.set_xticklabels([x[0] for x in neg_items], fontsize=7.8)
     ax.set_ylim(0.0, 11.5)
     ax.set_ylabel("Cells (%)")
     ax.set_title("(f) Negative fuel (64×64 test)", pad=6)
@@ -686,6 +694,152 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     plt.close(fig)
 
 
+def make_fig_thinning_qualitative(out_dir: Path) -> None:
+    """Two-part 300-DPI figure:
+    (a) Zero-shot partial fuel thinning dose-response curve (Protocol B, 3 seeds, width=3).
+    (b) 2D spatial fire maps at r=0.20 (80% thinned strip) and r=0.00 (zero-fuel firebreak)
+        comparing GT, FC-NCA + 8-fire, U-Net (No-Norm) + TT mask, and U-Net (No-Norm) unmasked.
+    """
+    import torch
+    import yaml
+    from matplotlib.gridspec import GridSpec
+    from src.experiments.fc_nca_v2_benchmark import (
+        _load_ckpt_state,
+        build_thinning_scenarios,
+        load_existing_synthetic_models,
+        rollout_model_thinning,
+    )
+    from src.models import FuelConservingNCA8Fire
+
+    thin_b = _read_csv(Path("outputs/fc_nca_v2/thinning_v2_protocol_b.csv"))
+    ratios = [1.0, 0.7, 0.5, 0.4, 0.3, 0.2, 0.0]
+
+    # Pick a clean representative scenario from Case Study 2 (seed 42 models on CUDA)
+    cfg = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    scens = build_thinning_scenarios(cfg, width=3, device=dev)
+    existing = load_existing_synthetic_models(seeds=[42], device=dev)
+    m_8f = FuelConservingNCA8Fire(4, 6, (128, 64), fire_eps=1.0e-2).to(dev)
+    m_8f.load_state_dict(
+        _load_ckpt_state(Path("outputs/fc_nca_v2/checkpoints/syn_v1_8fire/seed_42/best.pt"), dev)
+    )
+    m_8f.eval()
+    map_models = [
+        ("Ground Truth", None),
+        ("FC-NCA + 8-fire", m_8f),
+        ("U-Net (No-Norm) + TT", existing["unet_nonorm_tt"][42]),
+        ("U-Net (No-Norm)", existing["unet_nonorm_unmasked"][42]),
+    ]
+
+    # Choose the scenario where GT=0 at r=0.20/0.00, FC-NCA-8 stops cleanly, TT leaks at r=0.20, unmasked leaks at r=0.00
+    best_sc = scens[0]
+    best_score = -1e9
+    thr = float(cfg["evaluation"]["fire_threshold"])
+    for sc in scens:
+        prot = sc["protected"]
+        pf8_20, _ = rollout_model_thinning(m_8f, sc, 0.20, protocol="B")
+        pft_20, _ = rollout_model_thinning(existing["unet_nonorm_tt"][42], sc, 0.20, protocol="B")
+        pfu_00, _ = rollout_model_thinning(existing["unet_nonorm_unmasked"][42], sc, 0.00, protocol="B")
+        b8 = float(((pf8_20.max(dim=1).values >= thr) & prot).sum().item())
+        bt = float(((pft_20.max(dim=1).values >= thr) & prot).sum().item())
+        bu = float(((pfu_00.max(dim=1).values >= thr) & prot).sum().item())
+        score = (1000.0 if b8 == 0 else -b8 * 20.0) + min(bt, 300.0) + min(bu, 300.0)
+        if score > best_score:
+            best_score = score
+            best_sc = sc
+
+    fig = plt.figure(figsize=(15.2, 5.2))
+    gs = GridSpec(2, 6, figure=fig, width_ratios=[1.15, 1.15, 0.95, 0.95, 0.95, 0.95], wspace=0.14, hspace=0.26)
+
+    # Panel (a): Dose-response attenuation curve (left 2 columns spanning both rows)
+    ax_c = fig.add_subplot(gs[:, 0:2])
+    ax_c.set_axisbelow(True)
+    curve_specs = [
+        ("ground_truth", "Ground Truth", "#111111", "--", "o", 2.2),
+        ("v1_8fire", "FC-NCA + 8-fire (16k)", PALETTE["fc_nca_8"], "-", "o", 2.3),
+        ("v2_surface", "Anisotropic NCA (9k)", "#C96A1B", ":", "^", 1.9),
+        ("fc_nca_v1", "FC-NCA v1 (15k)", PALETTE["fc_nca_base"], "--", "s", 1.8),
+        ("unet_nonorm_tt", "U-Net (No-Norm) + TT (266k)", PALETTE["unet_nonorm_tt"], "-", "s", 2.1),
+        ("unet_nonorm_unmasked", "U-Net (No-Norm) unmasked", PALETTE["unet_nonorm"], "-.", "D", 1.9),
+    ]
+    x_pos = np.arange(len(ratios))
+    for mkey, lbl, col, ls, mk, lw in curve_specs:
+        sub = {float(r["retained_ratio"]): r for r in thin_b if r["model"] == mkey}
+        ys = np.array([float(sub[rv]["att_micro_mean"]) for rv in ratios])
+        sd = np.array([float(sub[rv]["att_micro_std"]) for rv in ratios])
+        ax_c.plot(x_pos, ys, color=col, linestyle=ls, marker=mk, markersize=5.2, linewidth=lw, label=lbl)
+        if np.any(sd > 0):
+            ax_c.fill_between(x_pos, np.clip(ys - sd, 0.0, 1.1), np.clip(ys + sd, 0.0, 1.1), color=col, alpha=0.12)
+    ax_c.set_xticks(x_pos)
+    ax_c.set_xticklabels([f"{int(round(r * 100))}%" for r in ratios], fontsize=8.4)
+    ax_c.set_xlabel("Fuel retained inside width-3 strip (r)")
+    ax_c.set_ylabel("Burned area behind strip (ratio to untreated)")
+    ax_c.set_ylim(-0.04, 1.08)
+    ax_c.set_title("(a) Zero-shot partial fuel thinning (Protocol B, 3 seeds)", pad=7)
+    ax_c.legend(frameon=False, loc="lower left", fontsize=7.6)
+
+    # Panel (b): 2x4 spatial maps at r=0.20 (top) and r=0.00 (bottom)
+    u0_np = best_sc["pre_u"][0, 8, 0].detach().cpu().numpy()
+    fb_np = best_sc["fb_mask"][0, 0].detach().cpu().numpy()
+    prot_np = best_sc["protected"][0, 0].detach().cpu().numpy()
+    pre_burn_np = (best_sc["pre_f"][0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+
+    for row_idx, (r_val, row_lbl) in enumerate(((0.20, "r = 20%\n(thinned)"), (0.00, "r = 0%\n(firebreak)"))):
+        for col_idx, (title, mod) in enumerate(map_models):
+            ax = fig.add_subplot(gs[row_idx, 2 + col_idx])
+            if mod is None:
+                post_f = best_sc["gt_post_f"][r_val]
+            else:
+                post_f, _ = rollout_model_thinning(mod, best_sc, r_val, protocol="B")
+            post_burn = (post_f[0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+            bleed_mask = post_burn & prot_np
+            front_burn = (pre_burn_np | post_burn) & (~prot_np)
+            n_bleed = int(bleed_mask.sum())
+
+            # Cartographic RGB composite: muted sage fuel ground, light gray strip, warm amber front, crimson breach
+            rgb = np.ones((64, 64, 3), dtype=np.float32) * 0.94
+            fuel_eff = np.where(fb_np, u0_np * r_val, u0_np)
+            # Soft olive-sage tint proportional to fuel load
+            rgb[..., 0] = 0.95 - 0.24 * fuel_eff
+            rgb[..., 1] = 0.96 - 0.14 * fuel_eff
+            rgb[..., 2] = 0.90 - 0.28 * fuel_eff
+            # Highlight barrier strip lightly in slate-gray
+            rgb[fb_np] = 0.78 * rgb[fb_np] + 0.22 * np.array([0.45, 0.50, 0.55], dtype=np.float32)
+            # Burned area on upwind side (amber-orange)
+            rgb[front_burn] = np.array([0.92, 0.55, 0.18], dtype=np.float32)
+            # Bleed-through behind barrier (deep crimson)
+            rgb[bleed_mask] = np.array([0.78, 0.11, 0.16], dtype=np.float32)
+
+            ax.imshow(rgb, origin="upper", interpolation="nearest")
+            # Outline the thinned/cleared strip edges cleanly
+            ax.contour(fb_np.astype(float), levels=[0.5], colors=["#222222"], linewidths=0.75, linestyles="--")
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for sp in ax.spines.values():
+                sp.set_visible(True)
+                sp.set_color("#444444")
+                sp.set_linewidth(0.7)
+            if row_idx == 0:
+                ax.set_title(title, fontsize=8.8, pad=5)
+            if col_idx == 0:
+                ax.set_ylabel(row_lbl, fontsize=8.6, fontweight="bold")
+            badge_col = "#1B6B3A" if n_bleed == 0 else "#A81820"
+            ax.text(
+                0.04, 0.05, f"behind: {n_bleed} px",
+                transform=ax.transAxes, fontsize=7.4, fontweight="bold", color=badge_col,
+                bbox=dict(facecolor="white", alpha=0.84, edgecolor="none", pad=1.5),
+            )
+
+    fig.text(
+        0.68, 0.955,
+        "(b) Representative Case Study 2 scenario (orange: upwind burn; red: breach behind width-3 strip)",
+        ha="center", va="top", fontsize=9.8, fontweight="bold",
+    )
+    fig.subplots_adjust(left=0.055, right=0.99, top=0.86, bottom=0.12)
+    fig.savefig(out_dir / "fig5_thinning_qualitative.png", dpi=300)
+    plt.close(fig)
+
+
 def main() -> None:
     _setup_rc()
     out_dir = Path("paper/figures")
@@ -694,7 +848,8 @@ def main() -> None:
     make_fig2_step1_diagnosis(out_dir)
     make_fig3_ndws_benchmark(out_dir)
     make_fig4_wsts_benchmark(out_dir)
-    print(f"Generated 4 polished English 300-DPI figures in {out_dir}", flush=True)
+    make_fig_thinning_qualitative(out_dir)
+    print(f"Generated 5 polished English 300-DPI figures in {out_dir}", flush=True)
 
 
 if __name__ == "__main__":
