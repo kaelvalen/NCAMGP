@@ -11,7 +11,15 @@ runs/
 outputs/
 checkpoints/
 data_cache/
-paper/
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
 resume.txt
 .measure/
 .claude/

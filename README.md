@@ -45,6 +45,11 @@ src/
   demo/
     server.py                    # FastAPI + WebSocket backend for Synthetic, lazy NDWS 1km, and lazy WSTS 375m
     static/index.html            # Map workbench: error map, fuel-below-zero ledger as timeline, all-models view
+paper/
+  FC-NCA_paper_final.pdf         # Final 6-page IEEE two-column manuscript (PDF)
+  FC-NCA_paper_final.docx        # Final manuscript (DOCX)
+  fc_nca_paper_latex.zip         # Camera-ready LaTeX source bundle (IEEEtran + figures)
+  figures/                       # 300-DPI unified-palette figures and demo screenshot
 tests/                           # 66 unit tests for physics invariants, scaling, VRAM budget, NDWS, WSTS, reachability, demo
 ```
 
@@ -118,7 +123,6 @@ uv run python -m src.experiments.rebuttal_round4 --task all
 uv run python -m src.experiments.rebuttal_round5 --task all
 uv run python -m src.experiments.audit_paper_numbers
 uv run python -m src.experiments.make_paper_figures
-uv run python paper/build_paper_docx.py
 ```
 
 ## Benchmark Summary (3 Seeds: 42, 43, 44; RTX 5060 Laptop)
