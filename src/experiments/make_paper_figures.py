@@ -602,22 +602,24 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     horizons = _read_csv(Path("outputs/wsts/wsts_horizons.csv"))
     reb_horizons = _read_csv(Path("outputs/rebuttal/wsts_rebuttal_horizons.csv"))
     strong_h = _read_csv(Path("outputs/rebuttal_v2/wsts_strong_unet_horizons.csv"))
+    v2_h = _read_csv(Path("outputs/fc_nca_v2/wsts_v1_8fire_horizons.csv"))
     summary = _read_csv(Path("outputs/wsts/wsts_summary.csv"))
     weak_sup = _read_csv(Path("outputs/rebuttal/wsts_weak_fuel_sup.csv"))
     strong_sup = _read_csv(Path("outputs/rebuttal_v2/wsts_strong_unet.csv"))
+    v2_sup = _read_csv(Path("outputs/fc_nca_v2/wsts_surface_summary.csv"))
 
-    all_h = horizons + reb_horizons + strong_h
+    all_h = horizons + reb_horizons + strong_h + v2_h
     days = np.arange(1, 6)
     fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.5))
 
     for ax, gsize, marker, title, model_list in (
         (
             axes[0], 64, "o", "(a) 64×64 test horizon curve (375 m)",
-            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence"),
+            ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence"),
         ),
         (
             axes[1], 128, "s", "(b) 128×128 horizon curve (zero-shot & native)",
-            ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "unet_native128", "persistence"),
+            ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "unet_native128", "persistence"),
         ),
     ):
         for m in model_list:
@@ -627,8 +629,8 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
             )
             ms = np.array([float(r["pr_auc_mean"]) for r in sub])
             sd = np.array([float(r["pr_auc_std"]) for r in sub])
-            lw = 2.2 if m == "fc_nca_weak" else 1.7
-            pkey = "fc_nca_base" if m == "fc_nca" else m
+            lw = 2.3 if m == "v1_8fire_K6" else (1.9 if m == "fc_nca_weak" else 1.6)
+            pkey = "fc_nca_8" if m == "v1_8fire_K6" else ("fc_nca_base" if m == "fc_nca" else m)
             if m in ("persistence", "fc_nca"):
                 ls = "--"
             elif m == "unet_nonorm":
@@ -637,7 +639,14 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
                 ls = ":"
             else:
                 ls = "-"
-            lbl = "FC-NCA (Final)" if m == "fc_nca_weak" else ("FC-NCA (Baseline)" if m == "fc_nca" else DISPLAY_NAMES[m])
+            if m == "v1_8fire_K6":
+                lbl = "FC-NCA + 8-fire (K=6)"
+            elif m == "fc_nca_weak":
+                lbl = "FC-NCA v1 (weak fuel)"
+            elif m == "fc_nca":
+                lbl = "FC-NCA v1 (no weak fuel)"
+            else:
+                lbl = DISPLAY_NAMES[m]
             ax.plot(
                 days, ms, marker=marker, markersize=4.6, linewidth=lw,
                 linestyle=ls, color=PALETTE[pkey], label=lbl,
@@ -655,12 +664,16 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.set_axisbelow(True)
     grids = (64, 128)
     x2 = np.arange(len(grids))
-    bar_models = ("fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence")
-    bw2 = 0.135
+    bar_models = ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence")
+    bw2 = 0.115
     for j, m in enumerate(bar_models):
         ms, sd = [], []
         for g in grids:
-            if m == "fc_nca_weak":
+            if m == "v1_8fire_K6":
+                rec = next(r for r in v2_sup if int(r["grid_size"]) == g and r["model"] == "v1_8fire_K6")
+                ms.append(float(rec["reburn_fp_pct_mean"]))
+                sd.append(float(rec["reburn_fp_pct_std"]))
+            elif m == "fc_nca_weak":
                 rec = next(r for r in weak_sup if int(r["grid_size"]) == g and r["model"] == "fc_nca_weak")
                 ms.append(float(rec["reburn_fp_pct_mean"]))
                 sd.append(float(rec["reburn_fp_pct_std"]))
@@ -672,9 +685,9 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
                 rec = next(r for r in summary if int(r["grid_size"]) == g and r["model"] == m)
                 ms.append(100.0 * float(rec["reburn_rate_mean"]))
                 sd.append(100.0 * float(rec["reburn_rate_std"]))
-        pkey = "fc_nca_base" if m == "fc_nca" else m
+        pkey = "fc_nca_8" if m == "v1_8fire_K6" else ("fc_nca_base" if m == "fc_nca" else m)
         ax2.bar(
-            x2 + (j - 2.5) * bw2, ms, width=bw2 * 0.88,
+            x2 + (j - 3.0) * bw2, ms, width=bw2 * 0.88,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=100.0),
             color=PALETTE[pkey], hatch=HATCHES.get(pkey),
             edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
@@ -727,23 +740,23 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
     map_models = [
         ("Ground Truth", None),
         ("FC-NCA + 8-fire", m_8f),
+        ("U-Net (No-Norm) + PH", existing["unet_nonorm_ph_pt0"][42]),
         ("U-Net (No-Norm) + TT", existing["unet_nonorm_tt"][42]),
-        ("U-Net (No-Norm)", existing["unet_nonorm_unmasked"][42]),
     ]
 
-    # Choose the scenario where GT=0 at r=0.20/0.00, FC-NCA-8 stops cleanly, TT leaks at r=0.20, unmasked leaks at r=0.00
+    # Choose scenario where GT=0, FC-NCA-8=0, U-Net+PH=0 at r=0.20/0.00, while U-Net+TT leaks at r=0.20
     best_sc = scens[0]
     best_score = -1e9
     thr = float(cfg["evaluation"]["fire_threshold"])
     for sc in scens:
         prot = sc["protected"]
         pf8_20, _ = rollout_model_thinning(m_8f, sc, 0.20, protocol="B")
+        pfph_20, _ = rollout_model_thinning(existing["unet_nonorm_ph_pt0"][42], sc, 0.20, protocol="B")
         pft_20, _ = rollout_model_thinning(existing["unet_nonorm_tt"][42], sc, 0.20, protocol="B")
-        pfu_00, _ = rollout_model_thinning(existing["unet_nonorm_unmasked"][42], sc, 0.00, protocol="B")
         b8 = float(((pf8_20.max(dim=1).values >= thr) & prot).sum().item())
+        bph = float(((pfph_20.max(dim=1).values >= thr) & prot).sum().item())
         bt = float(((pft_20.max(dim=1).values >= thr) & prot).sum().item())
-        bu = float(((pfu_00.max(dim=1).values >= thr) & prot).sum().item())
-        score = (1000.0 if b8 == 0 else -b8 * 20.0) + min(bt, 300.0) + min(bu, 300.0)
+        score = (1000.0 if b8 == 0 else -b8 * 20.0) + (800.0 if bph == 0 else -bph * 10.0) + min(bt, 400.0)
         if score > best_score:
             best_score = score
             best_sc = sc
@@ -758,9 +771,10 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
         ("ground_truth", "Ground Truth", "#111111", "--", "o", 2.2),
         ("v1_8fire", "FC-NCA + 8-fire (16k)", PALETTE["fc_nca_8"], "-", "o", 2.3),
         ("v2_surface", "Anisotropic NCA (9k)", "#C96A1B", ":", "^", 1.9),
+        ("unet_nonorm_ph_pt0", "U-Net (No-Norm) + PH (266k)", PALETTE["unet_nonorm_reach"], "-", "v", 2.1),
         ("fc_nca_v1", "FC-NCA v1 (15k)", PALETTE["fc_nca_base"], "--", "s", 1.8),
         ("unet_nonorm_tt", "U-Net (No-Norm) + TT (266k)", PALETTE["unet_nonorm_tt"], "-", "s", 2.1),
-        ("unet_nonorm_unmasked", "U-Net (No-Norm) unmasked", PALETTE["unet_nonorm"], "-.", "D", 1.9),
+        ("unet_nonorm_unmasked", "U-Net (No-Norm) unmasked", PALETTE["unet_nonorm"], "-.", "D", 1.7),
     ]
     x_pos = np.arange(len(ratios))
     for mkey, lbl, col, ls, mk, lw in curve_specs:

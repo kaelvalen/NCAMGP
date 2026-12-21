@@ -536,10 +536,12 @@ def load_existing_synthetic_models(
     seeds: Sequence[int],
     device: torch.device,
 ) -> Dict[str, Dict[int, nn.Module]]:
-    """Load exact fair p_t0=0.25 synthetic checkpoints (Lock 2)."""
+    """Load exact fair p_t0=0.25 synthetic checkpoints plus post-hoc masked U-Net controls."""
     models: Dict[str, Dict[int, nn.Module]] = {
         "fc_nca_v1": {},
         "unet_nonorm_tt": {},
+        "unet_nonorm_ph_pt0": {},
+        "unet_nonorm_ph_unif": {},
         "unet_nonorm_unmasked": {},
         "unc_nca_fair": {},
     }
@@ -551,7 +553,7 @@ def load_existing_synthetic_models(
         )
         models["fc_nca_v1"][s] = m_fc.eval()
 
-        # Opponent: U-Net (No-Norm) + Train-Time Reachability Mask (tau=1e-2, p_t0=0.25)
+        # Opponent 1: U-Net (No-Norm) + Train-Time Reachability Mask (tau=1e-2, p_t0=0.25)
         m_tt = TrainTimeReachabilityWrapper(
             WildfireUNet(base_channels=24, norm_type="none"), tau=1.0e-2, monotonic_fuel=True
         ).to(device)
@@ -559,6 +561,24 @@ def load_existing_synthetic_models(
             _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/unet_nonorm_tt_syn/seed_{s}/best.pt"), device)
         )
         models["unet_nonorm_tt"][s] = m_tt.eval()
+
+        # Opponent 2: U-Net (No-Norm, p_t0=0.25) + Post-Hoc Reachability Mask (tau=1e-2)
+        m_ph_pt0_inner = WildfireUNet(base_channels=24, norm_type="none").to(device)
+        m_ph_pt0_inner.load_state_dict(
+            _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/syn_unet_nonorm_pt0/seed_{s}/best.pt"), device)
+        )
+        models["unet_nonorm_ph_pt0"][s] = PostHocReachabilityWrapper(
+            m_ph_pt0_inner.eval(), tau=1.0e-2, monotonic_fuel=True
+        ).eval()
+
+        # Opponent 3: U-Net (No-Norm, uniform) + Post-Hoc Reachability Mask (exact Table I row)
+        m_ph_u_inner = WildfireUNet(base_channels=24, norm_type="none").to(device)
+        m_ph_u_inner.load_state_dict(
+            _load_ckpt_state(Path(f"outputs/rebuttal_v3/checkpoints/syn_unet_nonorm/seed_{s}/best.pt"), device)
+        )
+        models["unet_nonorm_ph_unif"][s] = PostHocReachabilityWrapper(
+            m_ph_u_inner.eval(), tau=1.0e-2, monotonic_fuel=True
+        ).eval()
 
         # Unmasked No-Norm U-Net control (p_t0=0.25)
         m_un = WildfireUNet(base_channels=24, norm_type="none").to(device)
@@ -947,12 +967,13 @@ def run_syn_root_cause(
 
         verdicts = {}
         for cand in ("fc_nca_v1", "v1_8fire", "v2_surface", "v2_wide"):
-            verdicts[f"{cand}_vs_unet_nonorm_tt"] = evaluate_thinning_criterion(
-                err_fc_per_scen=t_stats[cand]["scen_err_criterion"],
-                err_unet_per_scen=t_stats["unet_nonorm_tt"]["scen_err_criterion"],
-                mean_iou_fc=t_stats[cand]["mean_iou_criterion"],
-                mean_iou_unet=t_stats["unet_nonorm_tt"]["mean_iou_criterion"],
-            )
+            for opp in ("unet_nonorm_tt", "unet_nonorm_ph_pt0", "unet_nonorm_ph_unif"):
+                verdicts[f"{cand}_vs_{opp}"] = evaluate_thinning_criterion(
+                    err_fc_per_scen=t_stats[cand]["scen_err_criterion"],
+                    err_unet_per_scen=t_stats[opp]["scen_err_criterion"],
+                    mean_iou_fc=t_stats[cand]["mean_iou_criterion"],
+                    mean_iou_unet=t_stats[opp]["mean_iou_criterion"],
+                )
         thin_summary["protocols"][proto] = {
             "verdicts": verdicts,
             "model_summaries": {
