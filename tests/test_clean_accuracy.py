@@ -1,0 +1,30 @@
+import torch
+
+from src.experiments import exploitation as ex
+from src.experiments.burned_threshold import reduction
+from src.experiments.clean_accuracy import scenario_iou, tune
+from src.experiments.equal_budget_sweep import cell_config
+from src.experiments.train_planning_models import load_config
+
+
+def test_tuned_threshold_undoes_a_miscalibrated_prediction():
+    torch.manual_seed(0)
+    truth = torch.rand(3, 4, 1, 8, 8) * (torch.rand(3, 4, 1, 8, 8) > 0.5)
+    pred = 2 * truth  # same ranking, wrong scale: the right threshold is 0.30
+    assert abs(tune(pred, truth) - 0.30) < 0.011
+    assert (scenario_iou(pred, truth, tune(pred, truth)) > scenario_iou(pred, truth, 0.15)).all()
+    assert (scenario_iou(truth, truth, 0.15) == 1).all()
+
+
+def test_longer_training_scales_the_curriculum_and_leaves_the_config_alone():
+    cfg = load_config()
+    assert cell_config(cfg, 1e-2, 180)["training"]["rollout_schedule"] == [[0, 4], [40, 8], [90, 16]]
+    assert cell_config(cfg, 3e-3, 90)["training"] == cfg["training"] == load_config()["training"]
+
+
+def test_registered_cutoff_reproduces_the_planner_score():
+    sim, cpu = ex.simulator("heat"), torch.device("cpu")
+    scen = ex.build_scenarios(sim, 5000, 2, cpu)
+    rollout, plans = ex.simulator_rollout(sim, scen), torch.rand(2, 12, generator=torch.Generator().manual_seed(1))
+    expected = ex.Evaluator(rollout, scen, 0.3)(plans[:, None])[1][:, 0]
+    assert torch.allclose(reduction(rollout, scen, plans, 0.3)[ex.BURNED], expected)

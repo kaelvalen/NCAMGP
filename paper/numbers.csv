@@ -14,3 +14,5 @@ lossTwin,planning/heat_twin_decomposition.csv,metric=iou;step=sign constraints,v
 lossEnd,planning/heat_twin_decomposition.csv,metric=iou;step=total,value_end,1,3
 lossSign,planning/heat_twin_decomposition.csv,metric=iou;step=sign constraints,gain,1,3
 lossRest,planning/heat_twin_decomposition.csv,metric=iou;step=structure and inputs,gain,1,3
+aucSign,planning/heat_twin_decomposition.csv,metric=pr_auc;step=sign constraints,gain,1,3
+aucTotal,planning/heat_twin_decomposition.csv,metric=pr_auc;step=total,gain,1,3

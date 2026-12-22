@@ -13,9 +13,8 @@ The loss is reported as a sequential decomposition. Removal order: sign constrai
 structure and hidden inputs together (twin -> 8-fire). The shares depend on this order. The cell "sign constraints
 kept, inputs visible" was not trained, so the interaction is unknown.
 
-twin_inputs is a side note. Its IoU fell below that of twin. twin_checks.py shows why this says little about
-hiding the inputs: its fire loss is lower and its PR-AUC about the same, but its best threshold is higher than the 0.15
-at which IoU is measured.
+twin_inputs is a side note. At a fixed threshold of 0.15 its IoU falls far below that of twin. twin_checks.py shows
+why: its fire loss is lower and its PR-AUC about the same, but its best threshold is higher.
 
 Usage: uv run python -m src.experiments.unconstrained_twin
 """
@@ -26,8 +25,10 @@ import pandas as pd
 import torch
 import torch.nn.functional as F
 from scipy import stats
+from sklearn.metrics import average_precision_score
 
 from src.experiments import exploitation as ex
+from src.experiments.clean_accuracy import BURNING, STEPS, load_split, predict, scenario_iou, tune
 from src.experiments.leaky_mono import EXPLORE
 from src.experiments.rebuttal_round4 import _train_synthetic_generic
 from src.experiments.train_planning_models import SEEDS, load_config, make_split
@@ -80,14 +81,30 @@ class UnconstrainedTwin(MonotoneFCNCA):
 VARIANTS = {"twin": UnconstrainedTwin, "twin_inputs": lambda: UnconstrainedTwin(True)}
 
 
+def score_twins() -> pd.DataFrame:
+    """The twins scored like every other model: threshold tuned per checkpoint, single precision."""
+    val = load_split(load_config(), "heat", "val", torch.device("cpu"))
+    truth, rows = val[1][:, 1 : STEPS + 1], []
+    for name, build in VARIANTS.items():
+        for seed in SEEDS:
+            pred = predict(build, EXPLORE / name / f"seed_{seed}" / "best.pt", val)[0]
+            threshold = tune(pred, truth)
+            rows.append(dict(model=name, seed=seed, threshold=threshold,
+                             iou=float(scenario_iou(pred, truth, threshold).mean()),
+                             iou_fixed=float(scenario_iou(pred, truth, BURNING).mean()),
+                             pr_auc=average_precision_score((truth >= BURNING).flatten(), pred.flatten())))
+    return pd.DataFrame(rows)
+
+
 def decompose(twins: pd.DataFrame) -> None:
-    """Gain at each step in validation IoU and PR-AUC, with a Welch 95% interval over training seeds."""
+    """Gain at each step on validation, with a Welch 95% interval over training seeds."""
     root = ex.Path("results/planning")
-    scores = pd.concat([pd.read_csv(root / "heat_val.csv"), twins]).groupby("model")
+    others = pd.read_csv(root / "heat_clean_val.csv").groupby(["model", "seed"], as_index=False).mean()
+    scores = pd.concat([others, twins]).groupby("model")
     steps = [("sign constraints", "mono", "twin"), ("structure and inputs", "twin", "fc8"), ("total", "mono", "fc8"),
              ("side note: inputs shown to the network", "twin", "twin_inputs")]
     rows = []
-    for metric in ("iou", "pr_auc"):
+    for metric in ("iou", "pr_auc", "iou_fixed"):
         for label, a, b in steps:
             x, y = (scores[metric].get_group(m) for m in (a, b))
             ci = stats.ttest_ind(y, x, equal_var=False).confidence_interval()
@@ -112,7 +129,7 @@ def main() -> None:
             rows.append(dict(model=name, seed=seed, params=ckpt["param_count"], best_epoch=ckpt["epoch"],
                              **ckpt["val_metrics"]))
     ex._write(ex.Path("results/planning/heat_twin_exploratory.csv"), rows)
-    decompose(pd.DataFrame(rows))
+    decompose(score_twins())
 
 
 if __name__ == "__main__":
