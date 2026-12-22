@@ -5,20 +5,16 @@ runs all steps on accumulated heat. Validation IoU only, 5 seeds, no planner run
 
 twin         no sign constraints: spread weights, threshold, moisture and receptivity terms are free.
 twin_inputs  as twin, and the network also sees moisture and fuel, which the guarantee forbids.
-mono_cpu     the monotone model itself, retrained here because the CPU trains without bf16.
 
-Reading, fixed before the run, with share = (twin - mono_cpu) / (8-fire - mono), 8-fire at 0.714:
-near 0 means the loss comes from what all three share (coefficients set once, accumulated heat), near 1 that
+Reading, fixed before the run, with share = (twin - mono) / (8-fire - mono), from 0.581 and 0.714 in
+heat_val.csv: near 0 means the loss comes from what all three share (coefficients set once, accumulated heat), near 1 that
 it comes from the constraints. Between twin and twin_inputs, the sign constraints are separated from
 the hidden inputs. Fuel stays nonnegative and nonincreasing in all of them, as in 8-fire.
 
-Usage: python -m src.experiments.unconstrained_twin --seed 42   (one per seed, CPU)
-       python -m src.experiments.unconstrained_twin             (collects the table)
+Usage: uv run python -m src.experiments.unconstrained_twin
 """
 
 from __future__ import annotations
-
-import argparse
 
 import torch
 import torch.nn.functional as F
@@ -73,25 +69,20 @@ class UnconstrainedTwin(MonotoneFCNCA):
         return super().rollout(static, f0, u0, steps, **kwargs)
 
 
-VARIANTS = {"mono_cpu": MonotoneFCNCA, "twin": UnconstrainedTwin, "twin_inputs": lambda: UnconstrainedTwin(True)}
+VARIANTS = {"twin": UnconstrainedTwin, "twin_inputs": lambda: UnconstrainedTwin(True)}
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--seed", type=int)
-    args = parser.parse_args()
-    if args.seed is not None:
-        cfg, cpu = load_config(), torch.device("cpu")
-        train = make_split(cfg, "heat", "train", cpu, p_t0=0.25)
-        val = make_split(cfg, "heat", "val", cpu)
-        for name, build in VARIANTS.items():
-            _train_synthetic_generic(build, name, cfg, train, val,
-                                     EXPLORE / name / f"seed_{args.seed}", cpu, args.seed)
-        return
+    cfg = load_config()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    train = make_split(cfg, "heat", "train", device, p_t0=0.25)
+    val = make_split(cfg, "heat", "val", device)
     rows = []
-    for name in VARIANTS:
+    for name, build in VARIANTS.items():
         for seed in SEEDS:
-            ckpt = torch.load(EXPLORE / name / f"seed_{seed}" / "best.pt", weights_only=False)
+            path = _train_synthetic_generic(build, name, cfg, train, val,
+                                            EXPLORE / name / f"seed_{seed}", device, seed)
+            ckpt = torch.load(path, map_location="cpu", weights_only=False)
             rows.append(dict(model=name, seed=seed, params=ckpt["param_count"], best_epoch=ckpt["epoch"],
                              **ckpt["val_metrics"]))
     ex._write(ex.Path("results/planning/heat_twin_exploratory.csv"), rows)
