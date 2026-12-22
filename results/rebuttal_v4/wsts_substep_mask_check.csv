@@ -1,0 +1,9 @@
+width,mode,display_name,n_seeds,n_windows,n_preexisting_d0_in_prot,breach_all_pct_mean,breach_all_pct_std,breach_no_d0_spot_pct_mean,breach_no_d0_spot_pct_std,breach_preexisting_d0_pct_mean,breach_preexisting_d0_pct_std,bleed_cells_all_mean,bleed_cells_all_std
+2,unet_nonorm_day_R6,2D U-Net (No-Norm) + Day-Level R6 (static u0),5,92,1,0.21739130434782608,0.4861017342390847,0.0,0.0,20.0,44.721359549995796,0.021739130434782608,0.04861017342390846
+3,unet_nonorm_day_R6,2D U-Net (No-Norm) + Day-Level R6 (static u0),5,91,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+2,unet_nonorm_substep_R1,2D U-Net (No-Norm) + Substep 6x R1 (depleting u),5,92,1,0.21739130434782608,0.4861017342390847,0.0,0.0,20.0,44.721359549995796,0.017391304347826087,0.038888138739126776
+3,unet_nonorm_substep_R1,2D U-Net (No-Norm) + Substep 6x R1 (depleting u),5,91,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+2,unc_nca_substep_R1,Unc. NCA + Substep 6x R1 (monotonic u),5,92,1,1.0869565217391304,0.0,0.0,0.0,100.0,0.0,0.021739130434782608,0.0
+3,unc_nca_substep_R1,Unc. NCA + Substep 6x R1 (monotonic u),5,91,1,0.8791208791208792,0.4914435115384153,0.0,0.0,80.0,44.721359549995796,0.008791208791208791,0.004914435115384154
+2,fc_nca_final,"FC-NCA (Final, tau=1e-2)",5,92,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+3,fc_nca_final,"FC-NCA (Final, tau=1e-2)",5,91,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0

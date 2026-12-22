@@ -1,0 +1,78 @@
+{
+  "fc_nca_weak_vs_unet_nat128_nonorm": {
+    "pr_auc": {
+      "n_fires": 25,
+      "n_nonzero": 24,
+      "wilcoxon_W": 148.0,
+      "wilcoxon_p": 0.954431397113681,
+      "mean_diff": 0.01312091452121772,
+      "ci95_lo": -0.003747736164013326,
+      "ci95_hi": 0.035111286736906125,
+      "wins": 10,
+      "losses": 14,
+      "ties": 1
+    },
+    "f1": {
+      "n_fires": 25,
+      "n_nonzero": 23,
+      "wilcoxon_W": 56.0,
+      "wilcoxon_p": 0.012630323368642548,
+      "mean_diff": 0.02283128210359309,
+      "ci95_lo": 0.007420256043425,
+      "ci95_hi": 0.0393654528993077,
+      "wins": 17,
+      "losses": 6,
+      "ties": 2
+    },
+    "iou": {
+      "n_fires": 25,
+      "n_nonzero": 23,
+      "wilcoxon_W": 56.0,
+      "wilcoxon_p": 0.012630323368642548,
+      "mean_diff": 0.01380331573044777,
+      "ci95_lo": 0.004621278195023284,
+      "ci95_hi": 0.023731336995468116,
+      "wins": 17,
+      "losses": 6,
+      "ties": 2
+    }
+  },
+  "fc_nca_weak_vs_fc_nca_base": {
+    "pr_auc": {
+      "n_fires": 25,
+      "n_nonzero": 24,
+      "wilcoxon_W": 148.0,
+      "wilcoxon_p": 0.954431397113681,
+      "mean_diff": 0.0004823727546686879,
+      "ci95_lo": -0.00512656037775061,
+      "ci95_hi": 0.006112812487096897,
+      "wins": 11,
+      "losses": 13,
+      "ties": 1
+    },
+    "f1": {
+      "n_fires": 25,
+      "n_nonzero": 23,
+      "wilcoxon_W": 112.0,
+      "wilcoxon_p": 0.429067256009819,
+      "mean_diff": 0.005251112561381034,
+      "ci95_lo": -0.004627222346600364,
+      "ci95_hi": 0.017294148654259302,
+      "wins": 8,
+      "losses": 15,
+      "ties": 2
+    },
+    "iou": {
+      "n_fires": 25,
+      "n_nonzero": 23,
+      "wilcoxon_W": 110.0,
+      "wilcoxon_p": 0.3944257624523617,
+      "mean_diff": 0.003938931580858218,
+      "ci95_lo": -0.0026613778516872584,
+      "ci95_hi": 0.012064553595969571,
+      "wins": 8,
+      "losses": 15,
+      "ties": 2
+    }
+  }
+}

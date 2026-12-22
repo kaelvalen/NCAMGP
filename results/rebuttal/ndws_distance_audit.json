@@ -1,0 +1,25 @@
+{
+  "code_location": "src/experiments/ndws_benchmark.py:448-451",
+  "exact_metric_in_code": "Chebyshev (L_inf) via F.max_pool2d(f0, kernel_size=2*K+1, stride=1, padding=K) > 0.5",
+  "theoretical_reason": "Each 3x3 NCA step has an 8-connected Moore neighborhood (L_inf radius 1 cell = 1 km). After K steps, the exact causal receptive field is a (2K+1)x(2K+1) square: L_inf <= K km (diagonal Euclidean reach = K * sqrt(2) km: 11.31 km at K=8, 22.63 km at K=16, 45.25 km at K=32).",
+  "n_test_chips": 1689,
+  "chebyshev_L_inf_counts": {
+    "local_le_8": 727,
+    "nonlocal_gt_8": 760,
+    "jump_8_to_16": 259,
+    "jump_gt_16": 501,
+    "jump_16_to_32": 424,
+    "jump_gt_32": 77,
+    "clear_extinction_zero_tgt": 157,
+    "cloudy_zero_tgt": 45,
+    "heavy_prev_cloud_overlapping": 99
+  },
+  "euclidean_L_2_counts": {
+    "local_le_8": 676,
+    "nonlocal_gt_8": 811,
+    "jump_8_to_16": 264,
+    "jump_gt_16": 547,
+    "jump_16_to_32": 409,
+    "jump_gt_32": 138
+  }
+}

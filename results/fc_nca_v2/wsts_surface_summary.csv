@@ -1,0 +1,5 @@
+model,k_steps,grid_size,params,n_seeds,val_threshold_mean,val_threshold_std,pr_auc_mean,pr_auc_std,f1_mean,f1_std,iou_mean,iou_std,reburn_fp_pct_mean,reburn_fp_pct_std,neg_fuel_pct_mean,neg_fuel_pct_std,fuel_inc_pct_mean,fuel_inc_pct_std,fb_w2_breach_pct_mean,fb_w2_breach_pct_std,fb_w3_breach_pct_mean,fb_w3_breach_pct_std
+v1_8fire_K6,6,64,22288,5,0.53,0.0274,0.2016,0.0027,0.2796,0.0037,0.1625,0.0025,36.7658,1.6157,0.0,0.0,0.0,0.0,,,,
+v1_8fire_K6,6,128,22288,5,0.53,0.0274,0.1828,0.0029,0.2703,0.0025,0.1563,0.0017,33.9776,1.8798,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+v1_8fire_K3,3,64,22288,5,0.56,0.0224,0.1927,0.0032,0.2778,0.0051,0.1613,0.0034,35.5396,5.7344,0.0,0.0,0.0,0.0,,,,
+v1_8fire_K3,3,128,22288,5,0.56,0.0224,0.1727,0.0025,0.2669,0.0057,0.154,0.0038,33.5787,6.1146,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
