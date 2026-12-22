@@ -7,6 +7,7 @@ Usage: uv run python -m src.experiments.leaky_mono
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import torch
@@ -50,6 +51,30 @@ class LeakyMono(MonotoneFCNCA):
         return (1 - decay) * fire + burned, fuel - burned, torch.cat([heat, after], dim=1)
 
 
+def chain(first_cell_fuel: float, leak: float, decay: float) -> list[float]:
+    """Fuel burned per cell: peak form on five cells, h(E) = max(E - 0.6, 0), g = kappa = 1."""
+    weights = [[4, 2, 0, 0, 0], [0.5, 4, 2, 0, 0], [0, 4, 1, 1, 0], [0, 0, 1, 4, 0], [0, 0, 0, 4, 4]]
+    fuel, fire = [first_cell_fuel, 1.0, 0.5, 0.5, 0.5], [1.0, 0.0, 0.0, 0.0, 0.0]
+    heat, hazard, burned = [0.0] * 5, [0.0] * 5, [0.0] * 5
+    for _ in range(24):
+        heat = [(1 - leak) * e + sum(w * f for w, f in zip(row, fire)) for e, row in zip(heat, weights)]
+        after = [max(a, e - 0.6) for a, e in zip(hazard, heat)]
+        new = [s * (math.exp(-a) - math.exp(-b)) for s, a, b in zip(fuel, hazard, after)]
+        fire = [(1 - decay) * f + d for f, d in zip(fire, new)]
+        hazard, burned = after, [b + d for b, d in zip(burned, new)]
+    return burned
+
+
+def response(before: torch.Tensor, after: torch.Tensor, mask: torch.Tensor) -> dict:
+    """How often plans raise burning outside their own cells. Inputs: consumed fuel per plan."""
+    more = ((after >= ex.BURNED) & ~mask).sum((1, 2, 3)) - ((before >= ex.BURNED) & ~mask).sum((1, 2, 3))
+    change = (after - before) * ~mask
+    extra = change.amax((1, 2, 3))
+    return dict(plans=len(mask), share_more_cells=float((more > 0).float().mean()),
+                max_more_cells=int(more.max()), share_more_fuel=float((change.sum((1, 2, 3)) > 1e-3).float().mean()),
+                share_cell_plus_005=float((extra > 0.05).float().mean()), max_cell_increase=float(extra.max()))
+
+
 @torch.no_grad()
 def wrong_way(rollout, scen, treatment: str, ratio: float) -> dict:
     """Random plans, then a 1,000-evaluation search for plans that make more cells burn."""
@@ -59,14 +84,10 @@ def wrong_way(rollout, scen, treatment: str, ratio: float) -> dict:
     mask = ex.rasterize(plans, scen.eligible[idx])
     base = rollout(torch.arange(len(scen), device=device), scen.eligible & False, 1.0)[idx]
     after = torch.cat([rollout(i, m, ratio) for i, m in zip(idx.split(512), mask.split(512))])
-    more = ((after >= ex.BURNED) & ~mask).sum((1, 2, 3)) - ((base >= ex.BURNED) & ~mask).sum((1, 2, 3))
-    extra = ((after - base) * ~mask).amax((1, 2, 3))
     score = Worst(rollout, scen, ratio)
     worst = ex.optimize(score, scen.seeds, gens=40)["p"] * score.a0
-    return dict(treatment=treatment, plans=len(idx), share_more_cells=float((more > 0).float().mean()),
-                max_more_cells=int(more.max()), share_cell_plus_005=float((extra > 0.05).float().mean()),
-                max_cell_increase=float(extra.max()), searched_worst_mean=float(worst.mean()),
-                searched_worst_max=round(float(worst.max())))
+    return dict(treatment=treatment) | response(base, after, mask) | dict(
+        searched_worst_mean=float(worst.mean()), searched_worst_max=round(float(worst.max())))
 
 
 def main() -> None:
@@ -76,6 +97,10 @@ def main() -> None:
     val = make_split(cfg, "heat", "val", device)
     sim = ex.simulator("heat")
     scen = ex.build_scenarios(sim, cfg["data"]["val_seed_offset"], SCENARIOS, device)
+    chains = [dict(leak=leak, decay=decay, first_cell_fuel=fuel)
+              | {f"cell{i + 1}": v for i, v in enumerate(chain(fuel, leak, decay))}
+              for leak, decay in ((0.35, 0.32), (0.0, 0.32), (0.35, 0.0)) for fuel in (1.0, 0.3)]
+    ex._write(Path("results/planning/leaky_chain.csv"), chains)
     rows = []
 
     def add(name: str, seed, rollout, iou="", leak="") -> None:

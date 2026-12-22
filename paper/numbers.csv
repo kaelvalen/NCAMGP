@@ -1,3 +1,6 @@
 name,file,where,column,scale,digits
 chainFull,planning/weather_chain.csv,weather=worsening;cut=0,cell3,1,3
 chainCut,planning/weather_chain.csv,weather=worsening;cut=1,cell3,1,3
+leakFourFull,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=1.0,cell4,1,2
+leakFourThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell4,1,2
+leakFiveThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell5,1,2

@@ -46,17 +46,18 @@ where the last line sums \eqref{eq:fire}. All terms are nondecreasing in $C_{T-1
 
 Two consequences matter here. A planner working inside this model cannot find a fuel treatment that the model expects to backfire. And since \eqref{eq:cum} is also monotone in $q$, two rollouts at the extremes of uncertain fuel, moisture and initial fire bound the burned fuel in every cell. Neither statement says that the model is accurate; they concern its response, not its error.
 
-\subsection{When Weather Changes: Delay Can Hurt}
-\label{sec:weather}
+\subsection{Timing Can Reverse the Effect of a Treatment}
+\label{sec:timing}
 
-Proposition 1 needs weights that are constant in time. If they vary, summation by parts gives
-\begin{equation}
-E_T = E_a + \kappa(s) g(q)\Bigl[W_{T-1}C_{T-1} + \sum_{t=a}^{T-2}(W_t-W_{t+1})\,C_t\Bigr],
-\label{eq:weather}
-\end{equation}
-so the result still holds if spread conditions only ease, with decay not falling and $h$ fixed. If they worsen, it can fail, and for a physical reason. Take three cells in a row with weights that rise from \const{0.5} to 2 halfway. Clearing the first cell raises the fuel burned in the third from \chainFull{} to \chainCut{}: the treatment holds the fire back until conditions are worse. Floyd et al.~\cite{floyd} note the same effect for vaccination when transmission varies over time. A model that excluded it would be wrong, so we claim no monotone response on data with daily weather.
+Proposition 1 orders how much has burned, not when. A treatment can also delay fire, and the proof needs this delay to be harmless: heat from a burning neighbor must count the same whenever it arrives. We give two examples where it does not.
 
-The effect was small in our simulators. We let wind strengthen and moisture fall midway through eight fires, and searched for the firebreak that made the most additional cells burn. The worst case was one additional cell. For treatments of this size and duration, delay into worse weather is possible but does not drive burned area.
+\textit{Worsening weather.} Take three cells in a row with spread weights that rise from \const{0.5} to 2 halfway. Clearing the first cell raises the fuel burned in the third from \chainFull{} to \chainCut{}. The treatment holds the fire back until conditions are worse.
+
+\textit{Heat that leaks.} Let stored heat leak by 35\% per step, let fire decay by 32\%, and let a cell burn when its heat reaches a new maximum. In a row of five cells, thinning the first to 30\% of its fuel raises the fuel burned in the fourth from \leakFourFull{} to \leakFourThin{}, and the fifth, which did not burn before, now burns \leakFiveThin{}. Heat pulses that used to arrive apart now overlap and carry the fire past a cell that had stopped it.
+
+Floyd et al.~\cite{floyd} describe the first mechanism for vaccination: when transmission varies over time, protecting one person can delay an infection until it spreads more easily. The second has the same origin, a delay, but needs memory of past exposure that fades, which their network model does not have. We do not claim that these are the only ways in which the guarantee can fail. A model that excluded such effects where they are real would be wrong, so we claim no monotone response on data with daily weather. In our second simulator heat leaks, and we report how often it responds the wrong way and what the assumption costs in accuracy.
+
+In simulation the weather effect was small. We let wind strengthen and moisture fall midway through eight fires in each simulator and searched for the firebreak that made the most additional cells burn. The worst case was one additional cell.
 
 \subsection{Two Simulators}
 \label{sec:sims}
