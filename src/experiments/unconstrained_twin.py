@@ -6,18 +6,30 @@ runs all steps on accumulated heat. Validation IoU only, 5 seeds, no planner run
 twin         no sign constraints: spread weights, threshold, moisture and receptivity terms are free.
 twin_inputs  as twin, and the network also sees moisture and fuel, which the guarantee forbids.
 
-Reading, fixed before the run, with share = (twin - mono) / (8-fire - mono), from 0.581 and 0.714 in
-heat_val.csv: near 0 means the loss comes from what all three share (coefficients set once, accumulated heat), near 1 that
-it comes from the constraints. Between twin and twin_inputs, the sign constraints are separated from
-the hidden inputs. Fuel stays nonnegative and nonincreasing in all of them, as in 8-fire.
+Trained like the monotone model and 8-fire in heat_val.csv (GPU, bf16, same data, epochs and seeds), so
+both can be compared with the twins directly.
+
+The loss is reported as a sequential decomposition, constraints removed in this order:
+  1. sign constraints          mono -> twin
+  2. inputs hidden from the net   twin -> twin_inputs
+  3. remainder                 twin_inputs -> 8-fire: coefficients set once, accumulated heat, hidden state
+The shares depend on the order. The cell "sign constraints kept, inputs visible" was not trained, so the
+interaction of 1 and 2 is unknown and step 2 is its effect only after the sign constraints are gone.
+
+Added after the run: step 2 came out negative. twin_inputs reaches a lower training loss than twin but a lower
+IoU, on training episodes as well as validation ones, so this is not overfitting. A model that sees more
+cannot fit worse in principle; the training loss and the IoU disagree. Step 2 is therefore not a measure of what
+hiding the inputs costs, and the remainder is not a clean measure of the structure.
 
 Usage: uv run python -m src.experiments.unconstrained_twin
 """
 
 from __future__ import annotations
 
+import pandas as pd
 import torch
 import torch.nn.functional as F
+from scipy import stats
 
 from src.experiments import exploitation as ex
 from src.experiments.leaky_mono import EXPLORE
@@ -72,6 +84,25 @@ class UnconstrainedTwin(MonotoneFCNCA):
 VARIANTS = {"twin": UnconstrainedTwin, "twin_inputs": lambda: UnconstrainedTwin(True)}
 
 
+def decompose(twins: pd.DataFrame) -> None:
+    """Validation IoU gained at each step, with a Welch 95% interval over training seeds."""
+    root = ex.Path("results/planning")
+    iou = pd.concat([pd.read_csv(root / "heat_val.csv"), twins]).groupby("model").iou
+    path = ["mono", "twin", "twin_inputs", "fc8"]
+    labels = ["sign constraints", "hidden inputs", "remainder"]
+    total = iou.mean()["fc8"] - iou.mean()["mono"]
+    rows = []
+    for label, a, b in zip(labels + ["total"], path[:-1] + ["mono"], path[1:] + ["fc8"]):
+        x, y = iou.get_group(a), iou.get_group(b)
+        ci = stats.ttest_ind(y, x, equal_var=False).confidence_interval()
+        gain = y.mean() - x.mean()
+        rows.append(dict(step=label, start=a, end=b, iou_start=x.mean(), iou_end=y.mean(), gain=gain,
+                         ci_low=ci.low, ci_high=ci.high, share=gain / total))
+    table = pd.DataFrame(rows)
+    table.to_csv(root / "heat_twin_decomposition.csv", index=False)
+    print(table.round(4).to_string(index=False))
+
+
 def main() -> None:
     cfg = load_config()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -86,6 +117,7 @@ def main() -> None:
             rows.append(dict(model=name, seed=seed, params=ckpt["param_count"], best_epoch=ckpt["epoch"],
                              **ckpt["val_metrics"]))
     ex._write(ex.Path("results/planning/heat_twin_exploratory.csv"), rows)
+    decompose(pd.DataFrame(rows))
 
 
 if __name__ == "__main__":
