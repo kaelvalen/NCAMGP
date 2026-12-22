@@ -17,7 +17,8 @@ def _fake(gap_unc, regret_unc, mono_shift=0.0):
                     noise = rng.normal(0, 0.02, 2)
                     rows.append(dict(model=model, seed=seed, scenario=scenario, treatment=treatment,
                                      gap=gap + noise[0], regret=regret + noise[1]))
-    return hypotheses(pd.DataFrame(rows)).set_index(["hypothesis", "a", "b"]).supported
+    table = hypotheses(pd.DataFrame(rows))
+    return table[table.treatment == "both"].set_index(["hypothesis", "a", "b"]).supported
 
 
 def test_h1_needs_both_outcomes_and_h2_uses_the_margin():
