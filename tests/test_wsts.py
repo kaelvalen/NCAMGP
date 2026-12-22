@@ -67,7 +67,9 @@ def _make_mock_wsts_event(L: int = 10, H: int = 160, W: int = 160):
 def _write_mock_wsts_zarr(zarr_dir, horizon: int = 5):
     raw = _make_mock_wsts_event(L=10, H=160, W=160)
     proc = preprocess_wsts_event(raw)
-    win = extract_windows_from_event(proc, horizon=horizon, chip_size=128, stride=1, max_windows_per_fire=4)
+    win = extract_windows_from_event(
+        proc, horizon=horizon, chip_size=128, stride=1, max_windows_per_fire=4
+    )
     assert win, "Expected valid windows from mock WSTS event"
     grp = zarr.open_group(store=str(zarr_dir), mode="w")
     for k, arr in win.items():
@@ -117,8 +119,12 @@ def test_wsts_dataset_contract_and_64_vs_128_crops(tmp_path):
     zdir = tmp_path / "mock_wsts.zarr"
     _write_mock_wsts_zarr(zdir, horizon=5)
 
-    ds64 = WildfireSpreadTSDataset(split="test", zarr_path=zdir, crop_size=64, random_crop=False)
-    ds128 = WildfireSpreadTSDataset(split="test", zarr_path=zdir, crop_size=128, random_crop=False)
+    ds64 = WildfireSpreadTSDataset(
+        split="test", zarr_path=zdir, crop_size=64, random_crop=False
+    )
+    ds128 = WildfireSpreadTSDataset(
+        split="test", zarr_path=zdir, crop_size=128, random_crop=False
+    )
 
     assert isinstance(ds64, WildfireEpisodeSource)
     assert len(ds64) == len(ds128) >= 2
@@ -142,7 +148,12 @@ def test_wsts_dataset_contract_and_64_vs_128_crops(tmp_path):
     # WildfireEpisodeSource contract
     ep = ds128.get_episode(0)
     assert ep.static.shape == (7, 128, 128)
-    assert ep.dynamic_forcing is not None and ep.dynamic_forcing.shape == (5, 9, 128, 128)
+    assert ep.dynamic_forcing is not None and ep.dynamic_forcing.shape == (
+        5,
+        9,
+        128,
+        128,
+    )
     assert ep.valid_mask is not None and ep.valid_mask.shape == (6, 1, 128, 128)
     assert ep.fire.shape == (6, 1, 128, 128)
     assert ep.fuel.shape == (6, 1, 128, 128)

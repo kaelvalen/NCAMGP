@@ -71,7 +71,9 @@ class MisspecifiedWildfireSimulator(WildfireSimulator):
         step_seed: Optional[int] = None,
     ) -> WildfireState:
         """Advance state by one step with base Rothermel spread plus misspecification terms."""
-        base_next = super().step(state, enable_spotting=enable_spotting, step_seed=step_seed)
+        base_next = super().step(
+            state, enable_spotting=enable_spotting, step_seed=step_seed
+        )
         mc = self.misspec
 
         wx = state.static[:, 1:2]
@@ -85,7 +87,11 @@ class MisspecifiedWildfireSimulator(WildfireSimulator):
         # 1. Fuel availability recovery (violates monotonic u_{t+1} <= u_t).
         # Applies strictly to burned non-rock cells whose fuel dropped below the duff ceiling.
         u_rec = mc.recovery_cap * (1.0 - 0.3 * h)
-        in_scar = (u_curr > mc.rock_eps) & (u_base < u_rec) & (f_curr < mc.recovery_fire_thresh)
+        in_scar = (
+            (u_curr > mc.rock_eps)
+            & (u_base < u_rec)
+            & (f_curr < mc.recovery_fire_thresh)
+        )
         du_rec = mc.recovery_rate * in_scar.to(u_base.dtype) * F.relu(u_rec - u_base)
         u_next = (u_base + du_rec).clamp(0.0, 1.0)
 
@@ -131,7 +137,9 @@ class MisspecifiedWildfireDataset:
         self.grid_size = int(grid_size)
         self.episode_steps = int(episode_steps)
         self.seed_offset = int(seed_offset)
-        self.sim = MisspecifiedWildfireSimulator(config=sim_config, misspec_config=misspec_config)
+        self.sim = MisspecifiedWildfireSimulator(
+            config=sim_config, misspec_config=misspec_config
+        )
         self.window_steps = window_steps
         self.p_t0 = float(p_t0)
 
@@ -147,7 +155,9 @@ class MisspecifiedWildfireDataset:
                     seed=ep_seed,
                     device=dev,
                 )
-                fire_seq, fuel_seq, _ = self.sim.rollout(init, steps=self.episode_steps, seed=ep_seed)
+                fire_seq, fuel_seq, _ = self.sim.rollout(
+                    init, steps=self.episode_steps, seed=ep_seed
+                )
                 episodes.append(
                     WildfireEpisode(
                         static=init.static[0].cpu(),
@@ -182,4 +192,3 @@ class MisspecifiedWildfireDataset:
             "fire": ep.fire[t0:t1],
             "fuel": ep.fuel[t0:t1],
         }
-

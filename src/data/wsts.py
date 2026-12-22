@@ -75,7 +75,9 @@ DAILY_FORCING_CHANNELS: Tuple[str, ...] = (
     "day_valid",
 )
 
-TOTAL_FORCING_CHANNELS: int = len(STATIC_TERRAIN_CHANNELS) + len(DAILY_FORCING_CHANNELS)  # 16
+TOTAL_FORCING_CHANNELS: int = len(STATIC_TERRAIN_CHANNELS) + len(
+    DAILY_FORCING_CHANNELS
+)  # 16
 
 # MODIS IGBP classes grouped into physically meaningful fuel classes:
 #   forest: 1..5 (needleleaf/broadleaf/mixed), 8 (woody savanna)
@@ -142,7 +144,9 @@ class _HTTPRangeFile(io.RawIOBase):
         last_err: Optional[Exception] = None
         for attempt in range(4):
             try:
-                resp = self.client.get(self.url, headers={"Range": f"bytes={self.pos}-{end}"})
+                resp = self.client.get(
+                    self.url, headers={"Range": f"bytes={self.pos}-{end}"}
+                )
                 resp.raise_for_status()
                 data = resp.content
                 self.pos += len(data)
@@ -208,7 +212,11 @@ def build_wsts_manifest(
     eligible_by_year: Dict[str, int] = {}
 
     for year in ("2018", "2019", "2021", "2020"):
-        sub = elig[elig["year_str"] == year].sort_values("ml:fire_id").reset_index(drop=True)
+        sub = (
+            elig[elig["year_str"] == year]
+            .sort_values("ml:fire_id")
+            .reset_index(drop=True)
+        )
         eligible_by_year[year] = int(len(sub))
         quota = min(int(year_quotas.get(year, len(sub))), len(sub))
         if quota < len(sub):
@@ -302,7 +310,9 @@ def preprocess_wsts_event(
     slope_raw = raw["slope"].astype(np.float32, copy=False)
     aspect_raw = raw["aspect"].astype(np.float32, copy=False)
 
-    topo_valid = np.isfinite(elev_raw) & np.isfinite(slope_raw) & np.isfinite(aspect_raw)
+    topo_valid = (
+        np.isfinite(elev_raw) & np.isfinite(slope_raw) & np.isfinite(aspect_raw)
+    )
 
     elev = _minmax_scale_nan(elev_raw, *bounds["elevation"])
     slope = _minmax_scale_nan(slope_raw, *bounds["slope"])
@@ -370,7 +380,9 @@ def preprocess_wsts_event(
 
     ndvi_fuel = _minmax_scale_nan(raw["ndvi"], *bounds["NDVI"])
     # Enforce zero initial fuel on non-burnable cover (water, urban, snow/ice, barren).
-    ndvi_fuel = np.where(lc_nonburn[None, :, :] > 0.5, 0.0, ndvi_fuel).astype(np.float32)
+    ndvi_fuel = np.where(lc_nonburn[None, :, :] > 0.5, 0.0, ndvi_fuel).astype(
+        np.float32
+    )
 
     # Zero out fire on invalid pixels (tracked explicitly by valid_mask).
     fire_bin = np.where(valid_mask, fire_bin, 0.0).astype(np.float32)
@@ -464,13 +476,17 @@ def extract_windows_from_event(
     }
 
 
-def _parse_local_zip_member(buf: bytes, rel_offset: int, zinfo: zipfile.ZipInfo) -> bytes:
+def _parse_local_zip_member(
+    buf: bytes, rel_offset: int, zinfo: zipfile.ZipInfo
+) -> bytes:
     """Extract raw member bytes from a pre-fetched contiguous slice of a ZIP archive."""
     sig, _, _, comp_type, _, _, _, _, _, fname_len, extra_len = struct.unpack_from(
         "<IHHHHHIIIHH", buf, rel_offset
     )
     if sig != 0x04034B50:
-        raise ValueError(f"Bad ZIP local header signature {sig:#x} for {zinfo.filename}")
+        raise ValueError(
+            f"Bad ZIP local header signature {sig:#x} for {zinfo.filename}"
+        )
     data_start = rel_offset + 30 + fname_len + extra_len
     data_end = data_start + zinfo.compress_size
     payload = buf[data_start:data_end]
@@ -480,7 +496,9 @@ def _parse_local_zip_member(buf: bytes, rel_offset: int, zinfo: zipfile.ZipInfo)
         import zlib
 
         return zlib.decompress(payload, -zlib.MAX_WBITS)
-    raise ValueError(f"Unsupported ZIP compression type {comp_type} for {zinfo.filename}")
+    raise ValueError(
+        f"Unsupported ZIP compression type {comp_type} for {zinfo.filename}"
+    )
 
 
 def _fetch_event_from_remote_zip(
@@ -501,7 +519,9 @@ def _fetch_event_from_remote_zip(
     buf = b""
     for attempt in range(4):
         try:
-            resp = client.get(zip_url, headers={"Range": f"bytes={min_off}-{max_end - 1}"})
+            resp = client.get(
+                zip_url, headers={"Range": f"bytes={min_off}-{max_end - 1}"}
+            )
             resp.raise_for_status()
             buf = resp.content
             break
@@ -544,7 +564,9 @@ def _fetch_event_from_remote_zip(
         "tmmn": temp[:, 0],  # band 0 = gridMET daily min temp (K)
         "tmmx": temp[:, 1],  # band 1 = gridMET daily max temp (K)
         "sph": hum[:, 0],  # band 0 = gridMET observed specific humidity
-        "pr": precip[:, 0],  # band 0 = gridMET observed precip (excludes inconsistent GFS band 1)
+        "pr": precip[
+            :, 0
+        ],  # band 0 = gridMET observed precip (excludes inconsistent GFS band 1)
         "erc": erc,
         "pdsi": pdsi,
     }
@@ -582,7 +604,10 @@ def ensure_wsts_prepared(
 
     t_start = time.perf_counter()
     fires = manifest["fires"]
-    print(f"[WSTS] Preparing {len(fires)} fires via parallel HTTP range fetch from {repo_id}...", flush=True)
+    print(
+        f"[WSTS] Preparing {len(fires)} fires via parallel HTTP range fetch from {repo_id}...",
+        flush=True,
+    )
 
     # Read ZIP central directory once (~2 MB) to map member byte offsets.
     with httpx.Client(follow_redirects=True, timeout=120.0) as client:
@@ -597,11 +622,17 @@ def ensure_wsts_prepared(
         head.raise_for_status()
         resolved_url = str(head.url)
 
-    def _worker(idx_rec: Tuple[int, dict]) -> Tuple[int, dict, Dict[str, np.ndarray], int]:
+    def _worker(
+        idx_rec: Tuple[int, dict],
+    ) -> Tuple[int, dict, Dict[str, np.ndarray], int]:
         idx, rec = idx_rec
         with httpx.Client(follow_redirects=True, timeout=120.0) as worker_client:
             raw, nbytes = _fetch_event_from_remote_zip(
-                worker_client, resolved_url, info_map, rec["taco_idx"], int(rec["frames"])
+                worker_client,
+                resolved_url,
+                info_map,
+                rec["taco_idx"],
+                int(rec["frames"]),
             )
         proc = preprocess_wsts_event(raw, clip_bounds=clip_bounds)
         stride = train_stride if rec["split"] == "train" else eval_stride
@@ -655,9 +686,18 @@ def ensure_wsts_prepared(
         n_w = int(win["fire"].shape[0])
         local_fid = len(split_fire_ids[split])
         split_fire_ids[split].append(rec["fire_id"])
-        for k in ("static_topo", "daily_forcing", "fire", "u0", "valid_mask", "start_day"):
+        for k in (
+            "static_topo",
+            "daily_forcing",
+            "fire",
+            "u0",
+            "valid_mask",
+            "start_day",
+        ):
             split_buckets[split][k].append(win[k])
-        split_buckets[split]["fire_idx"].append(np.full((n_w,), local_fid, dtype=np.int32))
+        split_buckets[split]["fire_idx"].append(
+            np.full((n_w,), local_fid, dtype=np.int32)
+        )
 
     total_mb = total_bytes / (1024**2)
 
@@ -676,7 +716,15 @@ def ensure_wsts_prepared(
         zpath = root / f"{split}.zarr"
         grp = zarr.open_group(store=str(zpath), mode="w")
         n_win = 0
-        for k in ("static_topo", "daily_forcing", "fire", "u0", "valid_mask", "start_day", "fire_idx"):
+        for k in (
+            "static_topo",
+            "daily_forcing",
+            "fire",
+            "u0",
+            "valid_mask",
+            "start_day",
+            "fire_idx",
+        ):
             arr = np.concatenate(b[k], axis=0)
             if k == "fire":
                 n_win = int(arr.shape[0])
@@ -719,7 +767,11 @@ class WildfireSpreadTSDataset(Dataset, WildfireEpisodeSource):
         self.random_crop = bool(random_crop)
         self.jitter_radius = int(jitter_radius)
 
-        path = Path(zarr_path) if zarr_path is not None else Path(data_dir) / f"{split}.zarr"
+        path = (
+            Path(zarr_path)
+            if zarr_path is not None
+            else Path(data_dir) / f"{split}.zarr"
+        )
         if not path.exists():
             raise FileNotFoundError(
                 f"WSTS split Zarr not found at {path}. Run ensure_wsts_prepared() first."
@@ -728,18 +780,30 @@ class WildfireSpreadTSDataset(Dataset, WildfireEpisodeSource):
         grp = zarr.open_group(store=str(path), mode="r")
         sl = slice(0, max_samples) if max_samples is not None else slice(None)
 
-        self.static_topo = torch.from_numpy(np.asarray(grp["static_topo"][sl], dtype=np.float16))  # (N, 7, H, W)
-        self.daily_forcing = torch.from_numpy(np.asarray(grp["daily_forcing"][sl], dtype=np.float16))  # (N, T, 9, H, W)
-        self.fire = torch.from_numpy(np.asarray(grp["fire"][sl], dtype=np.uint8))  # (N, T+1, 1, H, W)
-        self.u0 = torch.from_numpy(np.asarray(grp["u0"][sl], dtype=np.float16))  # (N, 1, H, W)
-        self.valid_mask = torch.from_numpy(np.asarray(grp["valid_mask"][sl], dtype=bool))  # (N, T+1, 1, H, W)
+        self.static_topo = torch.from_numpy(
+            np.asarray(grp["static_topo"][sl], dtype=np.float16)
+        )  # (N, 7, H, W)
+        self.daily_forcing = torch.from_numpy(
+            np.asarray(grp["daily_forcing"][sl], dtype=np.float16)
+        )  # (N, T, 9, H, W)
+        self.fire = torch.from_numpy(
+            np.asarray(grp["fire"][sl], dtype=np.uint8)
+        )  # (N, T+1, 1, H, W)
+        self.u0 = torch.from_numpy(
+            np.asarray(grp["u0"][sl], dtype=np.float16)
+        )  # (N, 1, H, W)
+        self.valid_mask = torch.from_numpy(
+            np.asarray(grp["valid_mask"][sl], dtype=bool)
+        )  # (N, T+1, 1, H, W)
         self.fire_idx = np.asarray(grp["fire_idx"][sl], dtype=np.int32)
         self.start_day = np.asarray(grp["start_day"][sl], dtype=np.int32)
 
         self.full_size = int(self.static_topo.shape[-1])
         self.horizon = int(self.daily_forcing.shape[1])
         if self.crop_size > self.full_size:
-            raise ValueError(f"crop_size={self.crop_size} exceeds stored chip size={self.full_size}")
+            raise ValueError(
+                f"crop_size={self.crop_size} exceeds stored chip size={self.full_size}"
+            )
 
     def __len__(self) -> int:
         return int(self.static_topo.shape[0])
@@ -756,7 +820,9 @@ class WildfireSpreadTSDataset(Dataset, WildfireEpisodeSource):
         x0 = int(torch.randint(lo, hi + 1, (1,)).item())
         return y0, x0
 
-    def _slice_item(self, idx: int, deterministic: bool) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _slice_item(
+        self, idx: int, deterministic: bool
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         y0, x0 = self._crop_bounds(deterministic=deterministic)
         y1, x1 = y0 + self.crop_size, x0 + self.crop_size
 

@@ -114,7 +114,9 @@ def run_model_on_dataset(
     steps: int,
     device: torch.device,
     batch_size: int = 16,
-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+) -> Tuple[
+    torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor
+]:
     """Run autoregressive rollouts over an entire dataset, returning CPU tensors."""
     model.eval()
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False)
@@ -148,6 +150,7 @@ def run_model_on_dataset(
 
 def aggregate_model_runs(per_seed_runs: List[dict], horizons: Sequence[int]) -> dict:
     """Aggregate evaluation dictionaries across seeds into mean and std."""
+
     def agg_section(section_key: str) -> Dict[str, Dict[str, float]]:
         keys = list(per_seed_runs[0][section_key].keys())
         out = {}
@@ -205,16 +208,37 @@ def plot_horizon_curves(results: Dict[str, dict], out_path: Path, n_seeds: int) 
             sd = np.array([s[f"{key}_std"] for s in per_step])
             lw = 2.4 if name == "fc_nca" else 1.7
             ls = "-" if name in NEURAL_MODELS else "--"
-            ax.plot(xs, ys, label=MODEL_DISPLAY[name], color=MODEL_COLORS[name], linewidth=lw, linestyle=ls)
+            ax.plot(
+                xs,
+                ys,
+                label=MODEL_DISPLAY[name],
+                color=MODEL_COLORS[name],
+                linewidth=lw,
+                linestyle=ls,
+            )
             if np.any(sd > 0):
-                ax.fill_between(xs, np.clip(ys - sd, 0.0, 1.0), np.clip(ys + sd, 0.0, 1.0), color=MODEL_COLORS[name], alpha=0.16)
+                ax.fill_between(
+                    xs,
+                    np.clip(ys - sd, 0.0, 1.0),
+                    np.clip(ys + sd, 0.0, 1.0),
+                    color=MODEL_COLORS[name],
+                    alpha=0.16,
+                )
         ax.set_xlabel("Rollout Step")
         ax.set_ylabel(ylabel)
         ax.set_ylim(-0.02, 1.02)
         ax.grid(True, alpha=0.25)
 
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.94), ncol=5, frameon=False, fontsize=9)
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.94),
+        ncol=5,
+        frameon=False,
+        fontsize=9,
+    )
     fig.suptitle(
         f"Wildfire Spread Prediction Across Rollout Horizon (64x64 Test Set, mean ± std over {n_seeds} seeds)",
         fontsize=11,
@@ -225,7 +249,9 @@ def plot_horizon_curves(results: Dict[str, dict], out_path: Path, n_seeds: int) 
     plt.close(fig)
 
 
-def plot_physical_consistency(results: Dict[str, dict], out_path: Path, n_seeds: int) -> None:
+def plot_physical_consistency(
+    results: Dict[str, dict], out_path: Path, n_seeds: int
+) -> None:
     names = [n for n in ALL_MODEL_ORDER if n in results]
     labels = [MODEL_DISPLAY[n] for n in names]
     colors = [MODEL_COLORS[n] for n in names]
@@ -233,14 +259,34 @@ def plot_physical_consistency(results: Dict[str, dict], out_path: Path, n_seeds:
 
     fig, axes = plt.subplots(1, 3, figsize=(14.0, 4.0))
     specs = [
-        ("fuel_increase_rate", "fuel_inc_mag_violating", "Fuel Increase Violation (>1e-3)", 100.0, "%"),
-        ("neg_fuel_rate", "neg_fuel_mag_violating", "Negative Fuel Violation (<-1e-3)", 100.0, "%"),
+        (
+            "fuel_increase_rate",
+            "fuel_inc_mag_violating",
+            "Fuel Increase Violation (>1e-3)",
+            100.0,
+            "%",
+        ),
+        (
+            "neg_fuel_rate",
+            "neg_fuel_mag_violating",
+            "Negative Fuel Violation (<-1e-3)",
+            100.0,
+            "%",
+        ),
         ("fuel_conservation_drift", None, "Final Total Fuel Drift", 100.0, "%"),
     ]
     for ax, (key, mag_key, title, scale, unit) in zip(axes, specs):
         means = [results[n]["physical"][key]["mean"] * scale for n in names]
         stds = [results[n]["physical"][key]["std"] * scale for n in names]
-        bars = ax.bar(x, means, yerr=stds, capsize=3.5, color=colors, width=0.60, error_kw={"elinewidth": 1.1})
+        bars = ax.bar(
+            x,
+            means,
+            yerr=stds,
+            capsize=3.5,
+            color=colors,
+            width=0.60,
+            error_kw={"elinewidth": 1.1},
+        )
         ax.set_title(title, fontsize=9.8)
         ax.set_xticks(x)
         ax.set_xticklabels(labels, rotation=22, ha="right", fontsize=8.5)
@@ -284,9 +330,13 @@ def plot_qualitative_rollout(
     rows = [("Ground Truth", f_true, u_true)]
     for name in ("fc_nca", "unc_nca", "unet", "rule_ca"):
         if name in sample_preds:
-            rows.append((MODEL_DISPLAY[name], sample_preds[name][0], sample_preds[name][1]))
+            rows.append(
+                (MODEL_DISPLAY[name], sample_preds[name][0], sample_preds[name][1])
+            )
 
-    fig, axes = plt.subplots(len(rows), len(snap_steps), figsize=(2.4 * len(snap_steps), 2.2 * len(rows)))
+    fig, axes = plt.subplots(
+        len(rows), len(snap_steps), figsize=(2.4 * len(snap_steps), 2.2 * len(rows))
+    )
     for r_idx, (title, f_seq, u_seq) in enumerate(rows):
         for c_idx, step in enumerate(snap_steps):
             ax = axes[r_idx, c_idx]
@@ -312,7 +362,7 @@ def plot_qualitative_rollout(
                 [
                     np.clip(0.95 + 0.05 * f_c, 0.0, 1.0),
                     np.clip(0.20 + 0.78 * f_c, 0.0, 1.0),
-                    np.clip(0.05 + 0.25 * (f_c ** 2), 0.0, 1.0),
+                    np.clip(0.05 + 0.25 * (f_c**2), 0.0, 1.0),
                 ],
                 axis=-1,
             )
@@ -325,14 +375,19 @@ def plot_qualitative_rollout(
             if c_idx == 0:
                 ax.set_ylabel(title, fontsize=9)
 
-    fig.suptitle("Qualitative Rollout Comparison (Fuel = Green, Fire = Orange/Yellow, Negative Fuel = Cyan)", fontsize=10.5)
+    fig.suptitle(
+        "Qualitative Rollout Comparison (Fuel = Green, Fire = Orange/Yellow, Negative Fuel = Cyan)",
+        fontsize=10.5,
+    )
     fig.tight_layout()
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate trained wildfire models across seeds and baselines.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate trained wildfire models across seeds and baselines."
+    )
     parser.add_argument("--config", type=str, default="configs/default.yaml")
     parser.add_argument("--output-dir", type=str, default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
@@ -378,12 +433,19 @@ def main() -> None:
         "rule_ca": load_rule_based_ca(ckpt_root, device),
     }
     for name, model in base_models.items():
-        fp, up, ft, ut, f0, u0 = run_model_on_dataset(model, test_ds, steps=max_steps, device=device)
+        fp, up, ft, ut, f0, u0 = run_model_on_dataset(
+            model, test_ds, steps=max_steps, device=device
+        )
         if sample_gt is None:
             sample_gt = (ft[0], ut[0], f0[0], u0[0])
         sample_preds[name] = (fp[0], up[0])
         ev = evaluate_rollout_horizons(
-            fp, up, ft, ut, f0, u0,
+            fp,
+            up,
+            ft,
+            ut,
+            f0,
+            u0,
             horizons=horizons,
             fire_threshold=fire_threshold,
             depleted_fuel_threshold=depleted_thresh,
@@ -391,7 +453,9 @@ def main() -> None:
         )
         ev["seed"] = 0
         ev["param_count"] = int(model.count_parameters())
-        ev["latency_ms_per_step"] = round(benchmark_inference_latency(model, grid_size=grid_size, device=device), 4)
+        ev["latency_ms_per_step"] = round(
+            benchmark_inference_latency(model, grid_size=grid_size, device=device), 4
+        )
         per_model_seed_runs[name].append(ev)
 
     # Neural models evaluated across all seeds.
@@ -399,11 +463,18 @@ def main() -> None:
         models_s = load_models_for_seed(cfg, ckpt_root, seed, device)
         for name in NEURAL_MODELS:
             model = models_s[name]
-            fp, up, ft, ut, f0, u0 = run_model_on_dataset(model, test_ds, steps=max_steps, device=device)
+            fp, up, ft, ut, f0, u0 = run_model_on_dataset(
+                model, test_ds, steps=max_steps, device=device
+            )
             if seed == seeds[0]:
                 sample_preds[name] = (fp[0], up[0])
             ev = evaluate_rollout_horizons(
-                fp, up, ft, ut, f0, u0,
+                fp,
+                up,
+                ft,
+                ut,
+                f0,
+                u0,
                 horizons=horizons,
                 fire_threshold=fire_threshold,
                 depleted_fuel_threshold=depleted_thresh,
@@ -411,11 +482,16 @@ def main() -> None:
             )
             ev["seed"] = seed
             ev["param_count"] = int(model.count_parameters())
-            ev["latency_ms_per_step"] = round(benchmark_inference_latency(model, grid_size=grid_size, device=device), 4)
+            ev["latency_ms_per_step"] = round(
+                benchmark_inference_latency(model, grid_size=grid_size, device=device),
+                4,
+            )
             per_model_seed_runs[name].append(ev)
 
     results: Dict[str, dict] = {}
-    print(f"\n=== Multi-Seed Evaluation ({len(seeds)} seeds: {seeds}, violation_eps={violation_eps:.0e}) ===")
+    print(
+        f"\n=== Multi-Seed Evaluation ({len(seeds)} seeds: {seeds}, violation_eps={violation_eps:.0e}) ==="
+    )
     for name in ("persistence", "rule_ca", "unet", "unc_nca", "fc_nca"):
         agg = aggregate_model_runs(per_model_seed_runs[name], horizons)
         results[name] = agg
@@ -428,13 +504,17 @@ def main() -> None:
             f"F1={ov['f1']['mean']:.4f}±{ov['f1']['std']:.4f} "
             f"PR-AUC={ov['pr_auc']['mean']:.4f}±{ov['pr_auc']['std']:.4f} | "
             f"IoU(t={max_steps})={t32['iou_mean']:.4f}±{t32['iou_std']:.4f} | "
-            f"neg_u={ph['neg_fuel_rate']['mean']*100:5.2f}% (mag={ph['neg_fuel_mag_violating']['mean']:.4f}) "
-            f"u_inc={ph['fuel_increase_rate']['mean']*100:5.2f}% (mag={ph['fuel_inc_mag_violating']['mean']:.4f}) "
-            f"drift={ph['fuel_conservation_drift']['mean']*100:5.2f}%"
+            f"neg_u={ph['neg_fuel_rate']['mean'] * 100:5.2f}% (mag={ph['neg_fuel_mag_violating']['mean']:.4f}) "
+            f"u_inc={ph['fuel_increase_rate']['mean'] * 100:5.2f}% (mag={ph['fuel_inc_mag_violating']['mean']:.4f}) "
+            f"drift={ph['fuel_conservation_drift']['mean'] * 100:5.2f}%"
         )
 
     with open(out_dir / "eval_summary.json", "w", encoding="utf-8") as f:
-        json.dump({"seeds": seeds, "violation_eps": violation_eps, "models": results}, f, indent=2)
+        json.dump(
+            {"seeds": seeds, "violation_eps": violation_eps, "models": results},
+            f,
+            indent=2,
+        )
 
     # Save flat aggregated CSV summary.
     summary_rows = []
@@ -492,7 +572,9 @@ def main() -> None:
         writer.writerows(horizon_rows)
 
     plot_horizon_curves(results, fig_dir / "horizon_curves.png", n_seeds=len(seeds))
-    plot_physical_consistency(results, fig_dir / "physical_consistency.png", n_seeds=len(seeds))
+    plot_physical_consistency(
+        results, fig_dir / "physical_consistency.png", n_seeds=len(seeds)
+    )
     assert sample_gt is not None
     plot_qualitative_rollout(
         sample_preds=sample_preds,

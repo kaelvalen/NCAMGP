@@ -45,15 +45,37 @@ class ScarGatedHybridNCA(nn.Module):
         self.u_scar = float(u_scar)
         self.rock_eps = float(rock_eps)
 
-        self.state_channels = self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        self.state_channels = (
+            self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        )
         self.perception_channels = self.state_channels * 4
         # Outputs: [z_burn, z_decay, z_recovery, z_smolder, delta_c...]
         self.out_channels = 4 + self.hidden_channels
 
-        ident = torch.tensor([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32)
-        sobel_x = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], dtype=torch.float32) / 8.0
-        sobel_y = torch.tensor([[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]], dtype=torch.float32) / 8.0
-        laplacian = torch.tensor([[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]], dtype=torch.float32) / 8.0
+        ident = torch.tensor(
+            [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32
+        )
+        sobel_x = (
+            torch.tensor(
+                [[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        sobel_y = (
+            torch.tensor(
+                [[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        laplacian = (
+            torch.tensor(
+                [[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
         bank = torch.stack([ident, sobel_x, sobel_y, laplacian], dim=0)
         kernels = bank.repeat(self.state_channels, 1, 1).unsqueeze(1)
         self.register_buffer("perception_kernels", kernels)
@@ -88,7 +110,9 @@ class ScarGatedHybridNCA(nn.Module):
 
     def init_hidden(self, fire: torch.Tensor) -> torch.Tensor:
         b, _, h, w = fire.shape
-        return torch.zeros((b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device)
+        return torch.zeros(
+            (b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device
+        )
 
     def perceive(
         self,
@@ -133,7 +157,9 @@ class ScarGatedHybridNCA(nn.Module):
         m_t = (nb_fire > self.fire_eps).to(fire.dtype)
 
         # 2. Scar gate: strictly non-rock cells where fire previously passed or fuel is in scar band.
-        g_scar = (non_rock & ((scar_mask > 0.5) | (u_safe < self.u_scar))).to(fire.dtype)
+        g_scar = (non_rock & ((scar_mask > 0.5) | (u_safe < self.u_scar))).to(
+            fire.dtype
+        )
 
         # 3. Non-negative fuel consumption + bounded scar-only fuel recovery.
         du_t = m_t * r_t * u_safe
@@ -146,8 +172,12 @@ class ScarGatedHybridNCA(nn.Module):
         df_smolder = g_scar * has_scar_fuel * eta_t * (1.0 - fire).clamp_min(0.0)
         f_next = ((1.0 - delta_t) * fire + du_t + df_smolder).clamp(0.0, 1.0)
 
-        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(delta_c)
-        scar_next = torch.maximum(scar_mask, ((f_next > self.fire_eps) & non_rock).to(fire.dtype))
+        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(
+            delta_c
+        )
+        scar_next = torch.maximum(
+            scar_mask, ((f_next > self.fire_eps) & non_rock).to(fire.dtype)
+        )
         return f_next, u_next, c_next, scar_next
 
     def rollout(
@@ -175,7 +205,9 @@ class ScarGatedHybridNCA(nn.Module):
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
                 scar = torch.where(fb_mask, torch.zeros_like(scar), scar)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             f, u, c, scar = self.step(st_t, f, u, c, scar)
             fires.append(f)
             fuels.append(u)
@@ -216,14 +248,36 @@ class AgnosticScarGatedHybridNCA(nn.Module):
         self.hidden_alpha = float(hidden_alpha)
         self.rock_eps = float(rock_eps)
 
-        self.state_channels = self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        self.state_channels = (
+            self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        )
         self.perception_channels = self.state_channels * 4
         self.out_channels = 4 + self.hidden_channels
 
-        ident = torch.tensor([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32)
-        sobel_x = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], dtype=torch.float32) / 8.0
-        sobel_y = torch.tensor([[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]], dtype=torch.float32) / 8.0
-        laplacian = torch.tensor([[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]], dtype=torch.float32) / 8.0
+        ident = torch.tensor(
+            [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32
+        )
+        sobel_x = (
+            torch.tensor(
+                [[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        sobel_y = (
+            torch.tensor(
+                [[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        laplacian = (
+            torch.tensor(
+                [[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
         bank = torch.stack([ident, sobel_x, sobel_y, laplacian], dim=0)
         kernels = bank.repeat(self.state_channels, 1, 1).unsqueeze(1)
         self.register_buffer("perception_kernels", kernels)
@@ -237,7 +291,9 @@ class AgnosticScarGatedHybridNCA(nn.Module):
         self.mlp = nn.Sequential(*layers)
         self.head = nn.Conv2d(in_dim, self.out_channels, kernel_size=1)
         # Neutral scalar parameter for learned recovery ceiling u_thresh = sigmoid(theta_u) (init 0.50).
-        self.theta_u = nn.Parameter(torch.tensor(float(init_theta_u), dtype=torch.float32))
+        self.theta_u = nn.Parameter(
+            torch.tensor(float(init_theta_u), dtype=torch.float32)
+        )
         self._init_weights()
 
     def _init_weights(self) -> None:
@@ -264,7 +320,9 @@ class AgnosticScarGatedHybridNCA(nn.Module):
 
     def init_hidden(self, fire: torch.Tensor) -> torch.Tensor:
         b, _, h, w = fire.shape
-        return torch.zeros((b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device)
+        return torch.zeros(
+            (b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device
+        )
 
     def perceive(
         self,
@@ -324,7 +382,9 @@ class AgnosticScarGatedHybridNCA(nn.Module):
         df_smolder = g_scar * has_scar_fuel * eta_t * (1.0 - fire).clamp_min(0.0)
         f_next = ((1.0 - delta_t) * fire + du_t + df_smolder).clamp(0.0, 1.0)
 
-        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(delta_c)
+        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(
+            delta_c
+        )
         return f_next, u_next, c_next, b_next
 
     def rollout(
@@ -353,7 +413,9 @@ class AgnosticScarGatedHybridNCA(nn.Module):
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
                 b = torch.where(fb_mask, torch.zeros_like(b), b)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             f, u, c, b = self.step(st_t, f, u, c, b)
             fires.append(f)
             fuels.append(u)

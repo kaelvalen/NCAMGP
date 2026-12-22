@@ -8,8 +8,12 @@ from src.models.fc_nca import FuelConservingNCA
 
 
 def test_parameter_parity_and_capacity():
-    fc = FuelConservingNCA(hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=True)
-    unc = FuelConservingNCA(hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=False)
+    fc = FuelConservingNCA(
+        hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=True
+    )
+    unc = FuelConservingNCA(
+        hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=False
+    )
     n_fc = fc.count_parameters()
     n_unc = unc.count_parameters()
     assert n_fc == n_unc
@@ -27,7 +31,9 @@ def test_exact_fuel_monotonicity_and_non_negativity():
 
     for _ in range(20):
         f_next, u_next, c = model.step(static, f, u, c)
-        assert torch.all(u_next <= u + 1e-7), f"Fuel increased: max delta={(u_next - u).max().item()}"
+        assert torch.all(u_next <= u + 1e-7), (
+            f"Fuel increased: max delta={(u_next - u).max().item()}"
+        )
         assert torch.all(u_next >= 0.0), f"Negative fuel: min={u_next.min().item()}"
         assert torch.all(f_next >= 0.0) and torch.all(f_next <= 1.0)
         f, u = f_next, u_next

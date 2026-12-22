@@ -21,7 +21,10 @@ from fastapi.responses import FileResponse
 from src.data.ndws import NDWSDataset
 from src.data.wsts import WildfireSpreadTSDataset
 from src.eval import load_all_models
-from src.experiments.ndws_benchmark import build_ndws_model, compute_masked_binary_metrics
+from src.experiments.ndws_benchmark import (
+    build_ndws_model,
+    compute_masked_binary_metrics,
+)
 from src.experiments.wsts_benchmark import build_wsts_model
 from src.metrics import compute_fire_mask_metrics
 from src.sim.wildfire import SimulatorConfig, WildfireSimulator, WildfireState
@@ -45,7 +48,13 @@ WSTS_PRESETS = [
 
 def _b64(x: torch.Tensor, scale: float = 255.0) -> str:
     """Pack a [0, 1] field (scale=255) or a boolean mask (scale=1) as base64 uint8 bytes."""
-    a = (x.detach().float().clamp(0.0, 1.0) * scale).round().to(torch.uint8).cpu().numpy()
+    a = (
+        (x.detach().float().clamp(0.0, 1.0) * scale)
+        .round()
+        .to(torch.uint8)
+        .cpu()
+        .numpy()
+    )
     return base64.b64encode(a.tobytes()).decode("ascii")
 
 
@@ -59,7 +68,9 @@ class LiveSession:
 
     MODEL_KEYS = ("gt", "fc_nca", "unc_nca", "unet")
 
-    def __init__(self, cfg: dict, models: Dict[str, torch.nn.Module], device: torch.device) -> None:
+    def __init__(
+        self, cfg: dict, models: Dict[str, torch.nn.Module], device: torch.device
+    ) -> None:
         self.cfg = cfg
         self.models = models
         self.device = device
@@ -145,7 +156,10 @@ class LiveSession:
             "wind": (self.wind_angle_deg, self.wind_speed),
             # Kept on the CPU so long runs on big grids don't fill the GPU.
             "states": {
-                k: {n: (t.to("cpu", copy=True) if t is not None else None) for n, t in st.items()}
+                k: {
+                    n: (t.to("cpu", copy=True) if t is not None else None)
+                    for n, t in st.items()
+                }
                 for k, st in self.states.items()
             },
         }
@@ -165,7 +179,10 @@ class LiveSession:
         self.firebreak_mask = e["firebreak"].clone()
         self.wind_angle_deg, self.wind_speed = e["wind"]
         self.states = {
-            k: {n: (t.to(self.device, copy=True) if t is not None else None) for n, t in st.items()}
+            k: {
+                n: (t.to(self.device, copy=True) if t is not None else None)
+                for n, t in st.items()
+            }
             for k, st in e["states"].items()
         }
 
@@ -177,7 +194,9 @@ class LiveSession:
         rad = math.radians(self.wind_angle_deg)
         wx = (self.wind_speed * math.cos(rad) + self.base_gust_x).clamp(-1.0, 1.0)
         wy = (self.wind_speed * math.sin(rad) + self.base_gust_y).clamp(-1.0, 1.0)
-        self.static = torch.cat([self.static[:, 0:1], wx, wy, self.static[:, 3:4]], dim=1)
+        self.static = torch.cat(
+            [self.static[:, 0:1], wx, wy, self.static[:, 3:4]], dim=1
+        )
         if self.history:
             self._save()
 
@@ -195,19 +214,27 @@ class LiveSession:
             self.firebreak_mask = self.firebreak_mask | brush
             for k in self.MODEL_KEYS:
                 self.states[k]["fuel"] = torch.where(
-                    brush, torch.zeros_like(self.states[k]["fuel"]), self.states[k]["fuel"]
+                    brush,
+                    torch.zeros_like(self.states[k]["fuel"]),
+                    self.states[k]["fuel"],
                 )
                 self.states[k]["fire"] = torch.where(
-                    brush, torch.zeros_like(self.states[k]["fire"]), self.states[k]["fire"]
+                    brush,
+                    torch.zeros_like(self.states[k]["fire"]),
+                    self.states[k]["fire"],
                 )
         elif mode == "ignite":
             spot = (0.85 * torch.exp(-dist2 / max(1.5, r * r * 0.5))).clamp(0.0, 1.0)
             for k in self.MODEL_KEYS:
                 self.states[k]["fuel"] = torch.where(
-                    brush, self.states[k]["fuel"].clamp_min(0.75), self.states[k]["fuel"]
+                    brush,
+                    self.states[k]["fuel"].clamp_min(0.75),
+                    self.states[k]["fuel"],
                 )
                 self.states[k]["fire"] = torch.where(
-                    brush, torch.maximum(self.states[k]["fire"], spot), self.states[k]["fire"]
+                    brush,
+                    torch.maximum(self.states[k]["fire"], spot),
+                    self.states[k]["fire"],
                 )
             self.firebreak_mask = self.firebreak_mask & (~brush)
         self._save()
@@ -234,7 +261,9 @@ class LiveSession:
                 f_cur = self.states[k]["fire"]
                 u_cur = self.states[k]["fuel"]
                 if k in ("fc_nca", "unc_nca"):
-                    f_n, u_n, c_n = model.step(self.static, f_cur, u_cur, self.states[k]["hidden"])
+                    f_n, u_n, c_n = model.step(
+                        self.static, f_cur, u_cur, self.states[k]["hidden"]
+                    )
                     self.states[k]["hidden"] = c_n
                 else:
                     f_n, u_n = model.step(self.static, f_cur, u_cur)
@@ -257,7 +286,9 @@ class LiveSession:
             if k == "gt":
                 iou = 1.0
             else:
-                m = compute_fire_mask_metrics(f_cur, gt_f, fire_threshold=self.fire_threshold)
+                m = compute_fire_mask_metrics(
+                    f_cur, gt_f, fire_threshold=self.fire_threshold
+                )
                 iou = round(m["iou"], 4)
             metrics[k] = {
                 "iou": iou,
@@ -308,7 +339,11 @@ class NDWSRuntime:
         self.cfg: Optional[dict] = None
         self.test_ds: Optional[NDWSDataset] = None
         self.models: Dict[str, torch.nn.Module] = {}
-        self.thresholds: Dict[str, float] = {"fc_nca": 0.30, "unc_nca": 0.45, "unet": 0.15}
+        self.thresholds: Dict[str, float] = {
+            "fc_nca": 0.30,
+            "unc_nca": 0.45,
+            "unet": 0.15,
+        }
         self.checkpoints_loaded: Dict[str, bool] = {}
 
     def ensure_loaded(self) -> None:
@@ -334,7 +369,9 @@ class NDWSRuntime:
             model = build_ndws_model(name, cfg).to(self.device)
             ckpt_path = ckpt_root / name / "best.pt"
             if ckpt_path.exists():
-                payload = torch.load(ckpt_path, map_location=self.device, weights_only=False)
+                payload = torch.load(
+                    ckpt_path, map_location=self.device, weights_only=False
+                )
                 model.load_state_dict(payload["state_dict"])
                 if "val_threshold" in payload:
                     self.thresholds[name] = float(payload["val_threshold"])
@@ -404,7 +441,11 @@ class NDWSSession:
 
     @torch.no_grad()
     def _reset_rollouts(self) -> None:
-        assert self.static is not None and self.f0_eff is not None and self.u0_eff is not None
+        assert (
+            self.static is not None
+            and self.f0_eff is not None
+            and self.u0_eff is not None
+        )
         self.k_step = 0
         self.nca_states = {}
         for name in ("fc_nca", "unc_nca"):
@@ -415,7 +456,9 @@ class NDWSSession:
                 "hidden": m.init_hidden(self.f0_eff),
             }
         # Single-pass 2D U-Net prediction depends only on (static, f0_eff, u0_eff).
-        self.unet_prob = self.runtime.models["unet"].predict_fire_prob(self.static, self.f0_eff, self.u0_eff)
+        self.unet_prob = self.runtime.models["unet"].predict_fire_prob(
+            self.static, self.f0_eff, self.u0_eff
+        )
 
     @torch.no_grad()
     def step(self, n: int = 1) -> None:
@@ -443,7 +486,11 @@ class NDWSSession:
     @torch.no_grad()
     def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
         """Apply counterfactual zero-fuel firebreak or ignition brush on the NDWS chip."""
-        assert self.f0_eff is not None and self.u0_eff is not None and self.firebreak_mask is not None
+        assert (
+            self.f0_eff is not None
+            and self.u0_eff is not None
+            and self.firebreak_mask is not None
+        )
         H, W = self.f0_eff.shape[-2:]
         yy = torch.arange(H, device=self.device, dtype=torch.float32).view(1, 1, H, 1)
         xx = torch.arange(W, device=self.device, dtype=torch.float32).view(1, 1, 1, W)
@@ -487,7 +534,9 @@ class NDWSSession:
         gt_active = int(((self.target_fire >= 0.5) & vm).sum().item())
         prev_active = int(((self.f0_eff >= 0.5) & self.prev_valid).sum().item())
         cloud_pct = round(float((~vm).float().mean().item() * 100.0), 1)
-        prev_cloud_pct = round(float((~self.prev_valid).float().mean().item() * 100.0), 1)
+        prev_cloud_pct = round(
+            float((~self.prev_valid).float().mean().item() * 100.0), 1
+        )
 
         metrics: Dict[str, dict] = {
             "prev": {
@@ -504,7 +553,9 @@ class NDWSSession:
             f_cur = self.nca_states[name]["fire"]
             u_cur = self.nca_states[name]["fuel"]
             tau = self.runtime.thresholds[name]
-            m = compute_masked_binary_metrics(f_cur, self.target_fire, vm, threshold=tau)
+            m = compute_masked_binary_metrics(
+                f_cur, self.target_fire, vm, threshold=tau
+            )
             neg_cells = int(((u_cur < -self.violation_eps) & vm).sum().item())
             active_cells = int(((f_cur >= tau) & vm).sum().item())
             metrics[name] = {
@@ -512,7 +563,9 @@ class NDWSSession:
                 "f1": round(m["f1"], 4),
                 "active_cells": active_cells,
                 "neg_fuel_cells": neg_cells,
-                "mean_fuel": round(float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4),
+                "mean_fuel": round(
+                    float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4
+                ),
                 "threshold": round(tau, 2),
             }
             models[name] = {
@@ -521,7 +574,9 @@ class NDWSSession:
             }
 
         tau_u = self.runtime.thresholds["unet"]
-        m_u = compute_masked_binary_metrics(self.unet_prob, self.target_fire, vm, threshold=tau_u)
+        m_u = compute_masked_binary_metrics(
+            self.unet_prob, self.target_fire, vm, threshold=tau_u
+        )
         metrics["unet"] = {
             "iou": round(m_u["iou"], 4),
             "f1": round(m_u["f1"], 4),
@@ -570,7 +625,11 @@ class WSTSRuntime:
         self.cfg: Optional[dict] = None
         self.test_ds_by_size: Dict[int, WildfireSpreadTSDataset] = {}
         self.models: Dict[str, torch.nn.Module] = {}
-        self.thresholds: Dict[str, float] = {"fc_nca": 0.50, "unc_nca": 0.50, "unet": 0.50}
+        self.thresholds: Dict[str, float] = {
+            "fc_nca": 0.50,
+            "unc_nca": 0.50,
+            "unet": 0.50,
+        }
         self.checkpoints_loaded: Dict[str, bool] = {}
 
     def ensure_loaded(self) -> None:
@@ -599,7 +658,9 @@ class WSTSRuntime:
             model = build_wsts_model(name, cfg).to(self.device)
             ckpt_path = ckpt_root / name / "best.pt"
             if ckpt_path.exists():
-                payload = torch.load(ckpt_path, map_location=self.device, weights_only=False)
+                payload = torch.load(
+                    ckpt_path, map_location=self.device, weights_only=False
+                )
                 model.load_state_dict(payload["state_dict"])
                 if "val_threshold" in payload:
                     self.thresholds[name] = float(payload["val_threshold"])
@@ -652,7 +713,9 @@ class WSTSSession:
         return self.runtime.test_ds_by_size[self.grid_size]
 
     @torch.no_grad()
-    def load_window(self, window_idx: int, grid_size: Optional[int] = None, run_to_day: int = 0) -> None:
+    def load_window(
+        self, window_idx: int, grid_size: Optional[int] = None, run_to_day: int = 0
+    ) -> None:
         if grid_size is not None:
             self.grid_size = 128 if int(grid_size) >= 128 else 64
         n = len(self.ds)
@@ -691,7 +754,11 @@ class WSTSSession:
 
     @torch.no_grad()
     def step(self, n: int = 1) -> None:
-        assert self.forcing is not None and self.u0_eff is not None and self.unet_fire is not None
+        assert (
+            self.forcing is not None
+            and self.u0_eff is not None
+            and self.unet_fire is not None
+        )
         for _ in range(max(1, int(n))):
             if self.day_idx >= self.horizon:
                 break
@@ -720,7 +787,11 @@ class WSTSSession:
     @torch.no_grad()
     def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
         """Apply counterfactual zero-fuel firebreak or ignition brush on day-0 WSTS state."""
-        assert self.f0_eff is not None and self.u0_eff is not None and self.firebreak_mask is not None
+        assert (
+            self.f0_eff is not None
+            and self.u0_eff is not None
+            and self.firebreak_mask is not None
+        )
         H, W = self.f0_eff.shape[-2:]
         yy = torch.arange(H, device=self.device, dtype=torch.float32).view(1, 1, H, 1)
         xx = torch.arange(W, device=self.device, dtype=torch.float32).view(1, 1, 1, W)
@@ -789,7 +860,9 @@ class WSTSSession:
                 "f1": round(m["f1"], 4),
                 "active_cells": active_cells,
                 "neg_fuel_cells": neg_cells,
-                "mean_fuel": round(float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4),
+                "mean_fuel": round(
+                    float(u_cur[vm].mean().item()) if vm.any() else 0.0, 4
+                ),
                 "threshold": round(tau, 2),
             }
             models[name] = {
@@ -798,7 +871,9 @@ class WSTSSession:
             }
 
         tau_u = 0.5 if self.day_idx == 0 else self.runtime.thresholds["unet"]
-        m_u = compute_masked_binary_metrics(self.unet_fire, gt_fire, vm, threshold=tau_u)
+        m_u = compute_masked_binary_metrics(
+            self.unet_fire, gt_fire, vm, threshold=tau_u
+        )
         metrics["unet"] = {
             "iou": round(m_u["iou"], 4),
             "f1": round(m_u["f1"], 4),

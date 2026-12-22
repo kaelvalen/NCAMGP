@@ -27,8 +27,12 @@ class WildfireEpisode:
     fire: torch.Tensor  # (T+1, 1, H, W)
     fuel: torch.Tensor  # (T+1, 1, H, W)
     seed: int
-    dynamic_forcing: Optional[torch.Tensor] = None  # optional (T, C_d, H, W) daily/hourly forcing
-    valid_mask: Optional[torch.Tensor] = None  # optional (T+1, 1, H, W) bool valid-observation mask
+    dynamic_forcing: Optional[torch.Tensor] = (
+        None  # optional (T, C_d, H, W) daily/hourly forcing
+    )
+    valid_mask: Optional[torch.Tensor] = (
+        None  # optional (T+1, 1, H, W) bool valid-observation mask
+    )
 
 
 class WildfireEpisodeSource(ABC):
@@ -72,7 +76,9 @@ class SyntheticWildfireDataset(Dataset, WildfireEpisodeSource):
         if precompute:
             self._episodes = self._generate_all(device=device)
 
-    def _generate_all(self, device: torch.device | str = "cpu") -> List[WildfireEpisode]:
+    def _generate_all(
+        self, device: torch.device | str = "cpu"
+    ) -> List[WildfireEpisode]:
         episodes: List[WildfireEpisode] = []
         dev = torch.device(device)
         with torch.no_grad():

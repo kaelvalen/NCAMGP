@@ -68,7 +68,9 @@ class WildfireLoss(nn.Module):
 
         bce = -(y * torch.log(p) + (1.0 - y) * torch.log(1.0 - p))
         focal = (p - y).abs().pow(self.focal_gamma)
-        pos_w = torch.where(y > 0.05, torch.full_like(y, self.pos_weight), torch.ones_like(y))
+        pos_w = torch.where(
+            y > 0.05, torch.full_like(y, self.pos_weight), torch.ones_like(y)
+        )
         loss_focal_bce = (pos_w * focal * bce).mean()
 
         inter = (p * y).sum(dim=(1, 2, 3, 4))
@@ -148,7 +150,9 @@ def evaluate_val_rollout(
         fuel = batch["fuel"].to(device)
         f0 = fire[:, 0]
         u0 = fuel[:, 0]
-        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+        with torch.amp.autocast(
+            device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")
+        ):
             f_pred, u_pred = model.rollout(static, f0, u0, steps=steps)
         all_f_pred.append(f_pred.float().cpu())
         all_f_true.append(fire[:, 1 : steps + 1].float().cpu())
@@ -176,9 +180,15 @@ def calibrate_rule_based_ca(
     t0 = time.perf_counter()
     val_ds.set_window_steps(None)
     # Stack entire validation split once on device for fast deterministic evaluation.
-    static = torch.stack([val_ds.get_episode(i).static for i in range(len(val_ds))], dim=0).to(device)
-    fire_all = torch.stack([val_ds.get_episode(i).fire for i in range(len(val_ds))], dim=0).to(device)
-    fuel_all = torch.stack([val_ds.get_episode(i).fuel for i in range(len(val_ds))], dim=0).to(device)
+    static = torch.stack(
+        [val_ds.get_episode(i).static for i in range(len(val_ds))], dim=0
+    ).to(device)
+    fire_all = torch.stack(
+        [val_ds.get_episode(i).fire for i in range(len(val_ds))], dim=0
+    ).to(device)
+    fuel_all = torch.stack(
+        [val_ds.get_episode(i).fuel for i in range(len(val_ds))], dim=0
+    ).to(device)
     f0 = fire_all[:, 0]
     u0 = fuel_all[:, 0]
     f_true = fire_all[:, 1 : steps + 1]
@@ -242,7 +252,9 @@ def calibrate_rule_based_ca(
     # Final validation metrics with full PR-AUC / F1 / fuel MAE.
     best_model = RuleBasedCA.from_param_dict(best_params).to(device)
     fp, up = best_model.rollout(static, f0, u0, steps=steps)
-    val_metrics = compute_fire_mask_metrics(fp.cpu(), f_true.cpu(), fire_threshold=fire_threshold)
+    val_metrics = compute_fire_mask_metrics(
+        fp.cpu(), f_true.cpu(), fire_threshold=fire_threshold
+    )
     val_metrics["fuel_mae"] = float((up - u_true).abs().mean().item())
 
     payload = {
@@ -287,7 +299,11 @@ def train_single_model(
     epochs = int(epochs_override if epochs_override is not None else tcfg["epochs"])
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = WildfireLoss(
@@ -303,7 +319,9 @@ def train_single_model(
         lr=float(tcfg["lr"]),
         weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     ckpt_dir = out_dir / "checkpoints" / f"seed_{seed}" / model_name
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -348,7 +366,11 @@ def train_single_model(
             u_target = fuel[:, 1 : k_steps + 1]
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_pred, u_pred = model.rollout(static, f0, u0, steps=k_steps)
                 loss, parts = criterion(f_pred, u_pred, f_target, u_target)
 
@@ -377,7 +399,12 @@ def train_single_model(
         if should_val:
             val_ds.set_window_steps(None)
             val_metrics = evaluate_val_rollout(
-                model, val_ds, steps=val_steps, fire_threshold=fire_threshold, device=device, amp_dtype=amp_dtype
+                model,
+                val_ds,
+                steps=val_steps,
+                fire_threshold=fire_threshold,
+                device=device,
+                amp_dtype=amp_dtype,
             )
             record["val_iou"] = val_metrics["iou"]
             record["val_f1"] = val_metrics["f1"]
@@ -411,7 +438,9 @@ def train_single_model(
 
     elapsed_s = time.perf_counter() - t_start
     peak_vram_gib = (
-        torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
     )
 
     torch.save(
@@ -442,7 +471,9 @@ def train_single_model(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train FC-NCA, Unconstrained NCA, 2D U-Net, and calibrate RuleBasedCA.")
+    parser = argparse.ArgumentParser(
+        description="Train FC-NCA, Unconstrained NCA, 2D U-Net, and calibrate RuleBasedCA."
+    )
     parser.add_argument("--config", type=str, default="configs/default.yaml")
     parser.add_argument(
         "--models",
@@ -459,7 +490,11 @@ def main() -> None:
     with open(args.config, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
-    seeds = args.seeds if args.seeds is not None else [int(s) for s in cfg.get("seeds", [cfg["seed"]])]
+    seeds = (
+        args.seeds
+        if args.seeds is not None
+        else [int(s) for s in cfg.get("seeds", [cfg["seed"]])]
+    )
     out_dir = Path(args.output_dir or cfg["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -505,7 +540,9 @@ def main() -> None:
     if "rule_ca" in args.models:
         val_steps = min(32, ep_steps)
         fire_threshold = float(cfg["evaluation"]["fire_threshold"])
-        cal = calibrate_rule_based_ca(val_ds, val_steps, fire_threshold, out_dir, device)
+        cal = calibrate_rule_based_ca(
+            val_ds, val_steps, fire_threshold, out_dir, device
+        )
         existing["rule_ca"] = cal
 
     neural_models = [m for m in args.models if m in ("fc_nca", "unc_nca", "unet")]
@@ -515,7 +552,10 @@ def main() -> None:
         for m in neural_models:
             ckpt_best = out_dir / "checkpoints" / seed_key / m / "best.pt"
             if args.skip_existing and ckpt_best.exists():
-                print(f"[seed={seed} | {m}] skipping existing checkpoint {ckpt_best}", flush=True)
+                print(
+                    f"[seed={seed} | {m}] skipping existing checkpoint {ckpt_best}",
+                    flush=True,
+                )
                 continue
             res = train_single_model(
                 model_name=m,
@@ -527,7 +567,9 @@ def main() -> None:
                 seed=seed,
                 epochs_override=args.epochs,
             )
-            existing[seed_key][m] = {kk: vv for kk, vv in res.items() if kk != "history"}
+            existing[seed_key][m] = {
+                kk: vv for kk, vv in res.items() if kk != "history"
+            }
             with open(summary_path, "w", encoding="utf-8") as f:
                 json.dump(existing, f, indent=2)
 

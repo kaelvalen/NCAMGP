@@ -22,7 +22,11 @@ def test_blend_window_strictly_positive_and_partition_of_unity():
     # Half-overlap Hann sum equals 1.0 identically in the overlap zone.
     w1d = w_cos[0, 0, 32, :]
     overlap_sum = w1d[32:] + w1d[:32]
-    assert torch.allclose(overlap_sum, torch.full_like(overlap_sum, float(w1d.max()) + float(w1d.min())), atol=1e-5)
+    assert torch.allclose(
+        overlap_sum,
+        torch.full_like(overlap_sum, float(w1d.max()) + float(w1d.min())),
+        atol=1e-5,
+    )
 
     w_uni = make_blend_window(64, 64, blend="uniform")
     assert torch.all(w_uni == 1.0)
@@ -31,7 +35,9 @@ def test_blend_window_strictly_positive_and_partition_of_unity():
 @pytest.mark.parametrize("blend", ["cosine", "uniform"])
 def test_tiled_wrapper_is_exact_identity_at_native_tile_size(blend: str):
     torch.manual_seed(0)
-    unet = WildfireUNet(in_channels=6, base_channels=8, num_groups=4, out_channels=2).eval()
+    unet = WildfireUNet(
+        in_channels=6, base_channels=8, num_groups=4, out_channels=2
+    ).eval()
     wrapped = TiledUNetWrapper(unet, tile_size=16, stride=8, blend=blend).eval()
     static = torch.randn(2, 4, 16, 16)
     f0 = torch.rand(2, 1, 16, 16)
@@ -47,9 +53,15 @@ def test_tiled_wrapper_is_exact_identity_at_native_tile_size(blend: str):
 def test_tiled_wrapper_synthetic_and_satellite_shapes_and_chunk_invariance(blend: str):
     torch.manual_seed(1)
     # Synthetic 2-channel rollout on 32x32 with 16x16 tiles, stride 8.
-    unet_syn = WildfireUNet(in_channels=6, base_channels=8, num_groups=4, out_channels=2).eval()
-    w_big = TiledUNetWrapper(unet_syn, tile_size=16, stride=8, blend=blend, max_tile_batch=64).eval()
-    w_small = TiledUNetWrapper(unet_syn, tile_size=16, stride=8, blend=blend, max_tile_batch=2).eval()
+    unet_syn = WildfireUNet(
+        in_channels=6, base_channels=8, num_groups=4, out_channels=2
+    ).eval()
+    w_big = TiledUNetWrapper(
+        unet_syn, tile_size=16, stride=8, blend=blend, max_tile_batch=64
+    ).eval()
+    w_small = TiledUNetWrapper(
+        unet_syn, tile_size=16, stride=8, blend=blend, max_tile_batch=2
+    ).eval()
 
     static = torch.randn(2, 4, 32, 32)
     f0 = torch.rand(2, 1, 32, 32)
@@ -65,9 +77,15 @@ def test_tiled_wrapper_synthetic_and_satellite_shapes_and_chunk_invariance(blend
     assert torch.allclose(u_a, u_b, atol=1e-5)
 
     # Satellite 1-channel autoregressive rollout on 32x32 with time-varying forcing.
-    unet_sat = WildfireUNet(in_channels=10, base_channels=8, num_groups=4, out_channels=1).eval()
-    ws_big = TiledUNetWrapper(unet_sat, tile_size=16, stride=8, blend=blend, max_tile_batch=64).eval()
-    ws_small = TiledUNetWrapper(unet_sat, tile_size=16, stride=8, blend=blend, max_tile_batch=3).eval()
+    unet_sat = WildfireUNet(
+        in_channels=10, base_channels=8, num_groups=4, out_channels=1
+    ).eval()
+    ws_big = TiledUNetWrapper(
+        unet_sat, tile_size=16, stride=8, blend=blend, max_tile_batch=64
+    ).eval()
+    ws_small = TiledUNetWrapper(
+        unet_sat, tile_size=16, stride=8, blend=blend, max_tile_batch=3
+    ).eval()
     forcing = torch.randn(2, 3, 8, 32, 32)
     with torch.no_grad():
         p_a = ws_big.rollout_fire_probs(forcing, f0, u0, steps=3)

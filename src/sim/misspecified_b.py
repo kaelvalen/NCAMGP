@@ -73,7 +73,9 @@ class MisspecifiedBSimulator(WildfireSimulator):
         enable_spotting: Optional[bool] = None,
         step_seed: Optional[int] = None,
     ) -> tuple[WildfireState, torch.Tensor]:
-        base_next = super().step(state, enable_spotting=enable_spotting, step_seed=step_seed)
+        base_next = super().step(
+            state, enable_spotting=enable_spotting, step_seed=step_seed
+        )
         mc = self.misspec
 
         z = state.static[:, 0:1]
@@ -90,9 +92,19 @@ class MisspecifiedBSimulator(WildfireSimulator):
 
         # 1. Moisture-driven high-cap canopy needle-drop replenishment strictly in burned scars.
         u_rec_b = mc.cap_scale * (0.40 + 0.60 * h)
-        in_scar = burned_next & non_rock & (u_base < u_rec_b) & (f_curr < mc.recovery_fire_thresh)
+        in_scar = (
+            burned_next
+            & non_rock
+            & (u_base < u_rec_b)
+            & (f_curr < mc.recovery_fire_thresh)
+        )
         moist_factor = 0.30 + 0.70 * h
-        du_rec = mc.recovery_rate * moist_factor * in_scar.to(u_base.dtype) * F.relu(u_rec_b - u_base)
+        du_rec = (
+            mc.recovery_rate
+            * moist_factor
+            * in_scar.to(u_base.dtype)
+            * F.relu(u_rec_b - u_base)
+        )
         u_next = (u_base + du_rec).clamp(0.0, 1.0)
 
         # 2. Upslope + wind thermal scorch rebound inside replenished burned scars.
@@ -105,7 +117,13 @@ class MisspecifiedBSimulator(WildfireSimulator):
             & (u_next < mc.rebound_u_max)
             & (f_curr < mc.rebound_fire_max)
         ).to(f_base.dtype)
-        df_rebound = mc.rebound_rate * rebound_zone * (0.35 + 4.0 * slope_mag) * (0.25 + wind_mag) * u_next
+        df_rebound = (
+            mc.rebound_rate
+            * rebound_zone
+            * (0.35 + 4.0 * slope_mag)
+            * (0.25 + wind_mag)
+            * u_next
+        )
         f_next = (f_base + df_rebound).clamp(0.0, 1.0)
 
         burned_next = burned_next | ((f_next > mc.burn_fire_thresh) & non_rock)
@@ -124,7 +142,9 @@ class MisspecifiedBSimulator(WildfireSimulator):
             fire=init_state.fire.clone(),
             fuel=init_state.fuel.clone(),
         )
-        burned_ever = (state.fire > self.misspec.burn_fire_thresh) & (state.fuel > self.misspec.rock_eps)
+        burned_ever = (state.fire > self.misspec.burn_fire_thresh) & (
+            state.fuel > self.misspec.rock_eps
+        )
         fires = [state.fire]
         fuels = [state.fuel]
         fb_mask = None
@@ -133,15 +153,22 @@ class MisspecifiedBSimulator(WildfireSimulator):
             if firebreak_at is not None and t == firebreak_at[0]:
                 spec = firebreak_at[1]
                 _, _, H, W = state.fuel.shape
-                fb_mask = self.build_firebreak_mask(H, W, spec, device=state.fuel.device)
+                fb_mask = self.build_firebreak_mask(
+                    H, W, spec, device=state.fuel.device
+                )
                 state = WildfireState(
                     static=state.static,
                     fire=torch.where(fb_mask, torch.zeros_like(state.fire), state.fire),
                     fuel=torch.where(fb_mask, torch.zeros_like(state.fuel), state.fuel),
                 )
-                burned_ever = torch.where(fb_mask, torch.zeros_like(burned_ever), burned_ever)
+                burned_ever = torch.where(
+                    fb_mask, torch.zeros_like(burned_ever), burned_ever
+                )
             state, burned_ever = self.step_with_burn_history(
-                state, burned_ever, enable_spotting=enable_spotting, step_seed=seed * 1000 + t
+                state,
+                burned_ever,
+                enable_spotting=enable_spotting,
+                step_seed=seed * 1000 + t,
             )
             fires.append(state.fire)
             fuels.append(state.fuel)
@@ -170,7 +197,9 @@ class MisspecifiedBDataset:
         self.grid_size = int(grid_size)
         self.episode_steps = int(episode_steps)
         self.seed_offset = int(seed_offset)
-        self.sim = MisspecifiedBSimulator(config=sim_config, misspec_config=misspec_config)
+        self.sim = MisspecifiedBSimulator(
+            config=sim_config, misspec_config=misspec_config
+        )
         self.window_steps = window_steps
         self.p_t0 = float(p_t0)
 
@@ -186,7 +215,9 @@ class MisspecifiedBDataset:
                     seed=ep_seed,
                     device=dev,
                 )
-                fire_seq, fuel_seq, _ = self.sim.rollout(init, steps=self.episode_steps, seed=ep_seed)
+                fire_seq, fuel_seq, _ = self.sim.rollout(
+                    init, steps=self.episode_steps, seed=ep_seed
+                )
                 episodes.append(
                     WildfireEpisode(
                         static=init.static[0].cpu(),
@@ -221,7 +252,9 @@ class MisspecifiedBDataset:
             b0 = torch.zeros_like(ep.fuel[0])
         else:
             # Exact causal cumulative fuel burned prior to t0 (0 at t0=0, strictly aligned with deploy).
-            du_prior = F.relu(ep.fuel[:t0] - ep.fuel[1 : t0 + 1]).sum(dim=0).clamp(0.0, 1.0)
+            du_prior = (
+                F.relu(ep.fuel[:t0] - ep.fuel[1 : t0 + 1]).sum(dim=0).clamp(0.0, 1.0)
+            )
             b0 = du_prior
         return {
             "static": ep.static,

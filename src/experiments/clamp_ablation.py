@@ -159,9 +159,17 @@ def mean_std(vals: List[float]) -> Tuple[float, float]:
 @torch.no_grad()
 def eval_split(model, ds, steps, cfg, device, batch_size) -> Dict[str, float]:
     ecfg = cfg["evaluation"]
-    fp, up, ft, ut, f0, u0 = run_model_on_dataset(model, ds, steps=steps, device=device, batch_size=batch_size)
+    fp, up, ft, ut, f0, u0 = run_model_on_dataset(
+        model, ds, steps=steps, device=device, batch_size=batch_size
+    )
     ev = evaluate_rollout_horizons(
-        fp, up, ft, ut, f0, u0, horizons=(steps,),
+        fp,
+        up,
+        ft,
+        ut,
+        f0,
+        u0,
+        horizons=(steps,),
         fire_threshold=float(ecfg["fire_threshold"]),
         depleted_fuel_threshold=float(ecfg["depleted_fuel_threshold"]),
         violation_eps=float(ecfg.get("violation_eps", 1.0e-3)),
@@ -183,17 +191,32 @@ def firebreak_scenarios(cfg: dict, width: int, device: torch.device) -> list:
     """Same scenarios as Case Study 2 (episode seeds 30000+i, break inserted at firebreak_step)."""
     cc = cfg["evaluation"]["case_studies"]
     sim = WildfireSimulator(SimulatorConfig.from_dict(cfg["simulator"]))
-    size, steps, fb_step = int(cc["firebreak_grid_size"]), int(cc["firebreak_steps"]), int(cc["firebreak_step"])
+    size, steps, fb_step = (
+        int(cc["firebreak_grid_size"]),
+        int(cc["firebreak_steps"]),
+        int(cc["firebreak_step"]),
+    )
     out = []
     for i in range(int(cc["firebreak_episodes"])):
         seed = 30000 + i
-        init = sim.generate_initial_state(height=size, width=size, batch_size=1, seed=seed, device=device,
-                                          n_ignitions=1, ignition_margin=size // 3)
+        init = sim.generate_initial_state(
+            height=size,
+            width=size,
+            batch_size=1,
+            seed=seed,
+            device=device,
+            n_ignitions=1,
+            ignition_margin=size // 3,
+        )
         pre_f, _, _ = sim.rollout(init, steps=fb_step, seed=seed)
-        spec, protected = _place_downwind_firebreak(pre_f[:, -1], init.static, width=float(width), margin_cells=3.5)
+        spec, protected = _place_downwind_firebreak(
+            pre_f[:, -1], init.static, width=float(width), margin_cells=3.5
+        )
         if protected.float().mean().item() < 0.05:
             continue
-        gt_f, _, fb_mask = sim.rollout(init, steps=steps, seed=seed, firebreak_at=(fb_step, spec))
+        gt_f, _, fb_mask = sim.rollout(
+            init, steps=steps, seed=seed, firebreak_at=(fb_step, spec)
+        )
         out.append((init, gt_f, fb_mask, protected))
     return out
 
@@ -205,7 +228,13 @@ def eval_firebreak(model, scenarios, cfg, eps: float) -> Dict[str, float]:
     thr = float(cfg["evaluation"]["fire_threshold"])
     contained, bleed, regrow, inc, ious = [], [], [], [], []
     for init, gt_f, fb_mask, protected in scenarios:
-        fp, up = model.rollout(init.static, init.fire, init.fuel, steps=steps, firebreak_at=(fb_step, fb_mask))
+        fp, up = model.rollout(
+            init.static,
+            init.fire,
+            init.fuel,
+            steps=steps,
+            firebreak_at=(fb_step, fb_mask),
+        )
         post_f, post_u = fp[:, fb_step:], up[:, fb_step:]
         n_bleed = int(((post_f.max(dim=1).values >= thr) & protected).sum())
         contained.append(float(n_bleed == 0))
@@ -215,7 +244,11 @@ def eval_firebreak(model, scenarios, cfg, eps: float) -> Dict[str, float]:
         regrow.append(float((post_u[in_break] > eps).float().mean()))
         u_full = torch.cat([init.fuel.unsqueeze(1), up], dim=1)
         inc.append(float(((u_full[:, 1:] - u_full[:, :-1]) > eps).float().mean()))
-        ious.append(compute_fire_mask_metrics(post_f, gt_f[:, 1:][:, fb_step:], fire_threshold=thr)["iou"])
+        ious.append(
+            compute_fire_mask_metrics(
+                post_f, gt_f[:, 1:][:, fb_step:], fire_threshold=thr
+            )["iou"]
+        )
     return {
         "containment_pct": 100.0 * float(np.mean(contained)),
         "bleed_cells": float(np.mean(bleed)),
@@ -243,12 +276,24 @@ def main() -> None:
     cc = cfg["evaluation"]["case_studies"]
 
     test64 = SyntheticWildfireDataset(
-        num_episodes=int(cfg["data"]["n_test"]), grid_size=64, episode_steps=32,
-        seed_offset=int(cfg["data"]["test_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device)
+        num_episodes=int(cfg["data"]["n_test"]),
+        grid_size=64,
+        episode_steps=32,
+        seed_offset=int(cfg["data"]["test_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
     big = max(int(s) for s in cc["zero_shot_sizes"])
     test_big = SyntheticWildfireDataset(
-        num_episodes=int(cc["zero_shot_episodes"]), grid_size=big, episode_steps=int(cc["zero_shot_steps"]),
-        seed_offset=20000 + big * 10, sim_config=sim_cfg, precompute=True, device=device)
+        num_episodes=int(cc["zero_shot_episodes"]),
+        grid_size=big,
+        episode_steps=int(cc["zero_shot_steps"]),
+        seed_offset=20000 + big * 10,
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+    )
     widths = [int(w) for w in cc["firebreak_widths"]]
     scen = {w: firebreak_scenarios(cfg, w, device) for w in widths}
 
@@ -257,20 +302,33 @@ def main() -> None:
         models = load_models_for_seed(cfg, ckpt_root, seed, device)
         for v in VARIANTS:
             m = variant_model(models, v)
-            per.setdefault(("test64", v), []).append(eval_split(m, test64, 32, cfg, device, 16))
+            per.setdefault(("test64", v), []).append(
+                eval_split(m, test64, 32, cfg, device, 16)
+            )
             per.setdefault((f"zeroshot{big}", v), []).append(
-                eval_split(m, test_big, int(cc["zero_shot_steps"]), cfg, device, 4))
+                eval_split(m, test_big, int(cc["zero_shot_steps"]), cfg, device, 4)
+            )
             for w in widths:
-                per.setdefault((f"firebreak_w{w}", v), []).append(eval_firebreak(m, scen[w], cfg, eps))
+                per.setdefault((f"firebreak_w{w}", v), []).append(
+                    eval_firebreak(m, scen[w], cfg, eps)
+                )
         print(f"seed {seed} done", flush=True)
 
     rows = []
     for (regime, v), runs in per.items():
-        row = {"regime": regime, "variant": v, "display_name": DISPLAY[v], "n_seeds": len(runs)}
+        row = {
+            "regime": regime,
+            "variant": v,
+            "display_name": DISPLAY[v],
+            "n_seeds": len(runs),
+        }
         for k in runs[0]:
             row[f"{k}_mean"], row[f"{k}_std"] = mean_std([r[k] for r in runs])
         rows.append(row)
-    keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("regime", "variant", "display_name", "n_seeds"), k))
+    keys = sorted(
+        {k for r in rows for k in r},
+        key=lambda k: (k not in ("regime", "variant", "display_name", "n_seeds"), k),
+    )
     with open(out / "clamp_ablation.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
@@ -291,34 +349,63 @@ def main() -> None:
             x = np.arange(len(widths))
             bw = 0.80 / n_var
             for j, v in enumerate(VARIANTS):
-                r = [next(rr for rr in rows if rr["regime"] == f"firebreak_w{w}" and rr["variant"] == v) for w in widths]
+                r = [
+                    next(
+                        rr
+                        for rr in rows
+                        if rr["regime"] == f"firebreak_w{w}" and rr["variant"] == v
+                    )
+                    for w in widths
+                ]
                 ms = np.array([q[f"{key}_mean"] for q in r], dtype=np.float64)
                 sd = np.array([q[f"{key}_std"] for q in r], dtype=np.float64)
                 yerr = np.vstack([np.minimum(ms, sd), sd])
-                ax.bar(x + (j - (n_var - 1) / 2.0) * bw, ms, bw, yerr=yerr,
-                       color=COLORS[v], label=DISPLAY[v], capsize=2)
+                ax.bar(
+                    x + (j - (n_var - 1) / 2.0) * bw,
+                    ms,
+                    bw,
+                    yerr=yerr,
+                    color=COLORS[v],
+                    label=DISPLAY[v],
+                    capsize=2,
+                )
             ax.set_xticks(x)
             ax.set_xticklabels([f"width {w}" for w in widths])
         else:
-            r = [next(rr for rr in rows if rr["regime"] == regime and rr["variant"] == v) for v in VARIANTS]
+            r = [
+                next(rr for rr in rows if rr["regime"] == regime and rr["variant"] == v)
+                for v in VARIANTS
+            ]
             ms = np.array([q[f"{key}_mean"] for q in r], dtype=np.float64)
             sd = np.array([q[f"{key}_std"] for q in r], dtype=np.float64)
             yerr = np.vstack([np.minimum(ms, sd), sd])
-            ax.bar(range(n_var), ms, yerr=yerr,
-                   color=[COLORS[v] for v in VARIANTS], capsize=3)
+            ax.bar(
+                range(n_var),
+                ms,
+                yerr=yerr,
+                color=[COLORS[v] for v in VARIANTS],
+                capsize=3,
+            )
             ax.set_xticks(range(n_var))
             ax.set_xticklabels([SHORT[v] for v in VARIANTS], fontsize=8)
         ax.set_ylim(bottom=0.0)
         ax.set_title(title, fontsize=10)
         ax.grid(axis="y", alpha=0.25)
     handles, labels = axes[1, 0].get_legend_handles_labels()
-    fig.suptitle(f"Post-hoc clamp(0, 1) and monotonic clamp ablation, mean ± std over {len(seeds)} seeds", fontsize=12)
+    fig.suptitle(
+        f"Post-hoc clamp(0, 1) and monotonic clamp ablation, mean ± std over {len(seeds)} seeds",
+        fontsize=12,
+    )
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=8.5)
     fig.savefig(out / "clamp_ablation.png", dpi=170)
 
     for r in rows:
-        print(r["regime"], r["variant"], {k[:-5]: round(r[k], 3) for k in r if k.endswith("_mean")})
+        print(
+            r["regime"],
+            r["variant"],
+            {k[:-5]: round(r[k], 3) for k in r if k.endswith("_mean")},
+        )
 
 
 if __name__ == "__main__":

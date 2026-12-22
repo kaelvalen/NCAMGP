@@ -26,11 +26,21 @@ import yaml
 from torch.utils.data import DataLoader
 
 from src.data.dataset import SyntheticWildfireDataset
-from src.experiments.clamp_ablation import eval_firebreak, eval_split, firebreak_scenarios, mean_std
+from src.experiments.clamp_ablation import (
+    eval_firebreak,
+    eval_split,
+    firebreak_scenarios,
+    mean_std,
+)
 from src.experiments.diagnose_step1 import START_TIMES, STEPS_REPORTED, confusion
 from src.models import FuelConservingNCA, WildfireUNet
 from src.sim.wildfire import SimulatorConfig
-from src.train import WildfireLoss, evaluate_val_rollout, rollout_steps_for_epoch, set_seed
+from src.train import (
+    WildfireLoss,
+    evaluate_val_rollout,
+    rollout_steps_for_epoch,
+    set_seed,
+)
 
 
 def build_ablation_model(name: str, cfg: dict) -> nn.Module:
@@ -116,10 +126,16 @@ def train_ablation_model(
     tcfg = cfg["training"]
     epochs = int(epochs_override if epochs_override is not None else tcfg["epochs"])
     target_batch_size = int(tcfg["batch_size"])
-    mb_size = int(micro_batch_size) if micro_batch_size is not None else target_batch_size
+    mb_size = (
+        int(micro_batch_size) if micro_batch_size is not None else target_batch_size
+    )
     accum_steps = max(1, target_batch_size // mb_size)
     grad_clip = float(tcfg["grad_clip"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = WildfireLoss(
@@ -135,7 +151,9 @@ def train_ablation_model(
         lr=float(tcfg["lr"]),
         weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     ckpt_dir = ckpt_root / f"seed_{seed}" / model_name
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -177,9 +195,18 @@ def train_ablation_model(
             f_target = fire[:, 1 : k_steps + 1]
             u_target = fuel[:, 1 : k_steps + 1]
 
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_pred, u_pred = _rollout_with_optional_checkpoint(
-                    model, static, f0, u0, steps=k_steps, use_checkpoint=use_grad_checkpoint
+                    model,
+                    static,
+                    f0,
+                    u0,
+                    steps=k_steps,
+                    use_checkpoint=use_grad_checkpoint,
                 )
                 loss, parts = criterion(f_pred, u_pred, f_target, u_target)
                 phys_val = 0.0
@@ -207,7 +234,12 @@ def train_ablation_model(
         if should_val:
             val_ds.set_window_steps(None)
             val_metrics = evaluate_val_rollout(
-                model, val_ds, steps=val_steps, fire_threshold=fire_threshold, device=device, amp_dtype=amp_dtype
+                model,
+                val_ds,
+                steps=val_steps,
+                fire_threshold=fire_threshold,
+                device=device,
+                amp_dtype=amp_dtype,
             )
             if val_metrics["iou"] > best_val_iou:
                 best_val_iou = val_metrics["iou"]
@@ -226,7 +258,11 @@ def train_ablation_model(
                     ckpt_dir / "best.pt",
                 )
             if (epoch + 1) in (1, 30, 60, epochs):
-                extra = f" phys={ep_phys / max(1, n_batches):.5f}" if lambda_phys > 0 else ""
+                extra = (
+                    f" phys={ep_phys / max(1, n_batches):.5f}"
+                    if lambda_phys > 0
+                    else ""
+                )
                 print(
                     f"[seed={seed} | {model_name:13s}] ep {epoch + 1:02d}/{epochs} (k={k_steps:2d}) | "
                     f"loss={ep_loss / max(1, n_batches):.4f}{extra} | val_iou={val_metrics['iou']:.4f}",
@@ -235,7 +271,9 @@ def train_ablation_model(
 
     elapsed_s = time.perf_counter() - t_start
     peak_vram_gib = (
-        torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
     )
     torch.save(
         {
@@ -271,9 +309,15 @@ def evaluate_t0_step1_curves(
 ) -> Tuple[List[dict], List[dict]]:
     thr = float(cfg["evaluation"]["fire_threshold"])
     steps = max(STEPS_REPORTED)
-    static = torch.stack([test64.get_episode(i).static for i in range(len(test64))]).to(device)
-    fire = torch.stack([test64.get_episode(i).fire for i in range(len(test64))]).to(device)
-    fuel = torch.stack([test64.get_episode(i).fuel for i in range(len(test64))]).to(device)
+    static = torch.stack([test64.get_episode(i).static for i in range(len(test64))]).to(
+        device
+    )
+    fire = torch.stack([test64.get_episode(i).fire for i in range(len(test64))]).to(
+        device
+    )
+    fuel = torch.stack([test64.get_episode(i).fuel for i in range(len(test64))]).to(
+        device
+    )
 
     per_step: Dict[int, List[dict]] = {t: [] for t in STEPS_REPORTED}
     first_step: Dict[int, List[float]] = {t0: [] for t0 in START_TIMES}
@@ -284,7 +328,9 @@ def evaluate_t0_step1_curves(
         for t in STEPS_REPORTED:
             row = confusion(fp[:, t - 1], fire[:, t], thr)
             p_lo, t_hi = fp[:, t - 1] >= 0.10, fire[:, t] >= thr
-            row["iou_pred_thr_0.10"] = int((p_lo & t_hi).sum()) / max(1, int((p_lo | t_hi).sum()))
+            row["iou_pred_thr_0.10"] = int((p_lo & t_hi).sum()) / max(
+                1, int((p_lo | t_hi).sum())
+            )
             per_step[t].append(row)
         for t0 in START_TIMES:
             f1, _ = model.rollout(static, fire[:, t0], fuel[:, t0], steps=1)
@@ -292,7 +338,12 @@ def evaluate_t0_step1_curves(
 
     step_rows = []
     for t in STEPS_REPORTED:
-        rec: dict = {"model": "fc_nca_t0", "display_name": "FC-NCA (p_t0=0.25)", "step": t, "n_seeds": len(models_by_seed)}
+        rec: dict = {
+            "model": "fc_nca_t0",
+            "display_name": "FC-NCA (p_t0=0.25)",
+            "step": t,
+            "n_seeds": len(models_by_seed),
+        }
         for k in per_step[t][0]:
             m, sd = mean_std([r[k] for r in per_step[t]])
             rec[f"{k}_mean"], rec[f"{k}_std"] = m, sd
@@ -301,7 +352,14 @@ def evaluate_t0_step1_curves(
     fs_rows = []
     for t0 in START_TIMES:
         m, sd = mean_std(first_step[t0])
-        fs_rows.append({"model": "fc_nca_t0", "start_t0": t0, "one_step_iou_mean": m, "one_step_iou_std": sd})
+        fs_rows.append(
+            {
+                "model": "fc_nca_t0",
+                "start_t0": t0,
+                "one_step_iou_mean": m,
+                "one_step_iou_std": sd,
+            }
+        )
 
     return step_rows, fs_rows
 
@@ -309,7 +367,10 @@ def evaluate_t0_step1_curves(
 def _write_csv(path: Path, rows: List[dict]) -> None:
     if not rows:
         return
-    keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("regime", "model", "n_seeds", "param_count"), k))
+    keys = sorted(
+        {k for r in rows for k in r},
+        key=lambda k: (k not in ("regime", "model", "n_seeds", "param_count"), k),
+    )
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
@@ -331,7 +392,11 @@ def main() -> None:
     ap.add_argument("--out", default="outputs/ablations")
     ap.add_argument("--skip-existing", action="store_true")
     ap.add_argument("--epochs", type=int, default=None)
-    ap.add_argument("--low-vram", action="store_true", help="Keep peak VRAM < 0.6 GiB on shared GPUs.")
+    ap.add_argument(
+        "--low-vram",
+        action="store_true",
+        help="Keep peak VRAM < 0.6 GiB on shared GPUs.",
+    )
     ap.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     args = ap.parse_args()
 
@@ -448,22 +513,36 @@ def main() -> None:
         eval_bs256 = 1 if args.low_vram else 4
         for s in seeds:
             m = loaded_models[s]
-            per_reg.setdefault("test64", []).append(eval_split(m, test64, 32, cfg, device, eval_bs64))
+            per_reg.setdefault("test64", []).append(
+                eval_split(m, test64, 32, cfg, device, eval_bs64)
+            )
             per_reg.setdefault(f"zeroshot{big}", []).append(
-                eval_split(m, test256, int(cc["zero_shot_steps"]), cfg, device, eval_bs256)
+                eval_split(
+                    m, test256, int(cc["zero_shot_steps"]), cfg, device, eval_bs256
+                )
             )
             for w in widths:
-                per_reg.setdefault(f"firebreak_w{w}", []).append(eval_firebreak(m, scen[w], cfg, eps))
+                per_reg.setdefault(f"firebreak_w{w}", []).append(
+                    eval_firebreak(m, scen[w], cfg, eps)
+                )
 
         model_rows = []
         for reg, runs in per_reg.items():
-            row: dict = {"regime": reg, "model": m_name, "n_seeds": len(runs), "param_count": n_params}
+            row: dict = {
+                "regime": reg,
+                "model": m_name,
+                "n_seeds": len(runs),
+                "param_count": n_params,
+            }
             for k in runs[0]:
                 row[f"{k}_mean"], row[f"{k}_std"] = mean_std([r[k] for r in runs])
             model_rows.append(row)
             all_eval_rows.append(row)
 
-        print(f"\n=== Evaluation Summary: {m_name} (params={n_params}, seeds={seeds}) ===", flush=True)
+        print(
+            f"\n=== Evaluation Summary: {m_name} (params={n_params}, seeds={seeds}) ===",
+            flush=True,
+        )
         for r in model_rows:
             if r["regime"] in ("test64", f"zeroshot{big}"):
                 print(
@@ -482,7 +561,9 @@ def main() -> None:
                 )
 
         if m_name == "fc_nca_t0":
-            step_rows, fs_rows = evaluate_t0_step1_curves(loaded_models, test64, cfg, device)
+            step_rows, fs_rows = evaluate_t0_step1_curves(
+                loaded_models, test64, cfg, device
+            )
             t1_row = next(r for r in step_rows if r["step"] == 1)
             print(
                 f"  step t=1     | IoU={t1_row['iou_mean']:.4f}±{t1_row['iou_std']:.4f} "

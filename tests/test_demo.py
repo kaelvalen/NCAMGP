@@ -32,7 +32,9 @@ def _create_mock_ndws_zarr(zarr_dir, n: int = 4):
         ("population", 0.0, 100.0),
         ("NDVI", 2000.0, 7500.0),
     ]:
-        root.create_array(k, data=rng.uniform(lo, hi, size=(n, 64, 64)).astype(np.float32))
+        root.create_array(
+            k, data=rng.uniform(lo, hi, size=(n, 64, 64)).astype(np.float32)
+        )
 
     pfm = np.zeros((n, 64, 64), dtype=np.float32)
     fm = np.zeros((n, 64, 64), dtype=np.float32)
@@ -79,7 +81,9 @@ def test_demo_health_and_websocket_flow(tmp_path):
         assert _u8(fields["models"]["fc_nca"]["fire"], 64).max() > 0
         assert init_frame["metrics"]["fc_nca"]["threshold"] > 0
 
-        ws.send_json({"type": "paint", "mode": "firebreak", "x": 32, "y": 32, "radius": 2})
+        ws.send_json(
+            {"type": "paint", "mode": "firebreak", "x": 32, "y": 32, "radius": 2}
+        )
         fb_frame = ws.receive_json()
         assert fb_frame["step"] == 0
         assert _u8(fb_frame["fields"]["firebreak"], 64)[32, 32] == 1
@@ -102,7 +106,9 @@ def test_synthetic_rewind_restores_step(tmp_path):
     with open("configs/default.yaml", "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     device = torch.device("cpu")
-    session = LiveSession(cfg, load_all_models(cfg, tmp_path / "checkpoints", device), device)
+    session = LiveSession(
+        cfg, load_all_models(cfg, tmp_path / "checkpoints", device), device
+    )
     session.step(1)
     at_one = session.snapshot()
     session.step(3)
@@ -119,7 +125,9 @@ def test_synthetic_rewind_past_history_cap_clamps_to_oldest(tmp_path):
     with open("configs/default.yaml", "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     device = torch.device("cpu")
-    session = LiveSession(cfg, load_all_models(cfg, tmp_path / "checkpoints", device), device)
+    session = LiveSession(
+        cfg, load_all_models(cfg, tmp_path / "checkpoints", device), device
+    )
     session.history_cap = 3
     session.step(5)
     session.rewind(0)
@@ -177,7 +185,12 @@ def test_demo_ndws_lazy_load_and_websocket_flow(tmp_path):
         assert frame["mode"] == "ndws"
         assert frame["k_step"] == 8
         assert frame["perturbed"] is False
-        assert set(frame["fields"]["models"].keys()) == {"gt", "fc_nca", "unc_nca", "unet"}
+        assert set(frame["fields"]["models"].keys()) == {
+            "gt",
+            "fc_nca",
+            "unc_nca",
+            "unet",
+        }
         assert "neg" not in frame["fields"]["models"]["unet"]
         assert _u8(frame["fields"]["prev_fire"], 64)[31, 31] == 1
         # Single-pass U-Net reports None (displayed as N/A) for internal fuel metrics
@@ -200,7 +213,9 @@ def test_demo_ndws_lazy_load_and_websocket_flow(tmp_path):
         assert f2["k_step"] == 2
 
         # Paint zero-fuel firebreak -> perturbed flag flips True for unperturbed GT badge
-        ws.send_json({"type": "paint", "mode": "firebreak", "x": 35, "y": 32, "radius": 2})
+        ws.send_json(
+            {"type": "paint", "mode": "firebreak", "x": 35, "y": 32, "radius": 2}
+        )
         fp = ws.receive_json()
         assert fp["perturbed"] is True
         assert fp["k_step"] == 2
@@ -228,14 +243,22 @@ def test_demo_ndws_lazy_load_and_websocket_flow(tmp_path):
 def _create_mock_wsts_zarr(zarr_dir, n: int = 3, horizon: int = 5):
     rng = np.random.default_rng(11)
     grp = zarr.open_group(store=str(zarr_dir), mode="w")
-    grp.create_array("static_topo", data=rng.uniform(0.0, 1.0, size=(n, 7, 128, 128)).astype(np.float16))
-    grp.create_array("daily_forcing", data=rng.uniform(0.0, 1.0, size=(n, horizon, 9, 128, 128)).astype(np.float16))
+    grp.create_array(
+        "static_topo",
+        data=rng.uniform(0.0, 1.0, size=(n, 7, 128, 128)).astype(np.float16),
+    )
+    grp.create_array(
+        "daily_forcing",
+        data=rng.uniform(0.0, 1.0, size=(n, horizon, 9, 128, 128)).astype(np.float16),
+    )
     fire = np.zeros((n, horizon + 1, 1, 128, 128), dtype=np.uint8)
     for d in range(horizon + 1):
         r = 3 + d
         fire[:, d, 0, 64 - r : 64 + r, 64 - r : 64 + r] = 1
     grp.create_array("fire", data=fire)
-    grp.create_array("u0", data=rng.uniform(0.2, 0.9, size=(n, 1, 128, 128)).astype(np.float16))
+    grp.create_array(
+        "u0", data=rng.uniform(0.2, 0.9, size=(n, 1, 128, 128)).astype(np.float16)
+    )
     valid = np.ones((n, horizon + 1, 1, 128, 128), dtype=bool)
     valid[:, :, :, :4, :4] = False
     grp.create_array("valid_mask", data=valid)
@@ -298,7 +321,9 @@ def test_demo_wsts_lazy_load_grid_toggle_and_rewind(tmp_path):
         assert _u8(f64["fields"]["models"]["gt"]["fire"], 64).shape == (64, 64)
 
         # Paint counterfactual firebreak -> perturbed=True, day preserved, FC-NCA neg_fuel stays 0
-        ws.send_json({"type": "paint", "mode": "firebreak", "x": 32, "y": 32, "radius": 2})
+        ws.send_json(
+            {"type": "paint", "mode": "firebreak", "x": 32, "y": 32, "radius": 2}
+        )
         fp = ws.receive_json()
         assert fp["perturbed"] is True
         assert fp["day"] == 2
@@ -310,7 +335,9 @@ def test_demo_wsts_lazy_load_grid_toggle_and_rewind(tmp_path):
         assert fr["perturbed"] is True
 
         # Load another window resets perturbed=False
-        ws.send_json({"type": "load", "window_idx": 1, "grid_size": 128, "run_to_day": 0})
+        ws.send_json(
+            {"type": "load", "window_idx": 1, "grid_size": 128, "run_to_day": 0}
+        )
         fl = ws.receive_json()
         assert fl["window_idx"] == 1
         assert fl["grid_size"] == 128

@@ -22,7 +22,9 @@ def group_metrics(
     out: Dict[int, Dict[str, float]] = {}
     for g in np.unique(groups):
         idx = torch.from_numpy(np.nonzero(groups == g)[0])
-        out[int(g)] = compute_masked_binary_metrics(preds[idx], targets[idx], valids[idx], threshold=threshold)
+        out[int(g)] = compute_masked_binary_metrics(
+            preds[idx], targets[idx], valids[idx], threshold=threshold
+        )
     return out
 
 
@@ -62,22 +64,32 @@ def significance_rows(
     """
     rows = []
     for ours, base in comparisons:
-        groups = sorted(set.intersection(*(set(s) for s in per_seed_scores[ours] + per_seed_scores[base])))
+        groups = sorted(
+            set.intersection(
+                *(set(s) for s in per_seed_scores[ours] + per_seed_scores[base])
+            )
+        )
         for metric in metrics:
-            a = np.array([np.mean([s[g][metric] for s in per_seed_scores[ours]]) for g in groups])
-            b = np.array([np.mean([s[g][metric] for s in per_seed_scores[base]]) for g in groups])
+            a = np.array(
+                [np.mean([s[g][metric] for s in per_seed_scores[ours]]) for g in groups]
+            )
+            b = np.array(
+                [np.mean([s[g][metric] for s in per_seed_scores[base]]) for g in groups]
+            )
             mean, lo, hi = paired_bootstrap_ci(a, b, n_resamples=n_resamples, seed=seed)
-            rows.append({
-                "model": ours,
-                "baseline": base,
-                "metric": metric,
-                "n": len(groups),
-                "mean_model": float(a.mean()),
-                "mean_baseline": float(b.mean()),
-                "mean_diff": mean,
-                "ci95_lo": lo,
-                "ci95_hi": hi,
-                "wilcoxon_p": paired_wilcoxon_p(a, b),
-                "wins": int((a > b).sum()),
-            })
+            rows.append(
+                {
+                    "model": ours,
+                    "baseline": base,
+                    "metric": metric,
+                    "n": len(groups),
+                    "mean_model": float(a.mean()),
+                    "mean_baseline": float(b.mean()),
+                    "mean_diff": mean,
+                    "ci95_lo": lo,
+                    "ci95_hi": hi,
+                    "wilcoxon_p": paired_wilcoxon_p(a, b),
+                    "wins": int((a > b).sum()),
+                }
+            )
     return rows

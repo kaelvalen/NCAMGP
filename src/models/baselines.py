@@ -113,7 +113,15 @@ class RuleBasedCA(_RolloutMixin, nn.Module):
         valid = {
             k: v
             for k, v in params.items()
-            if k in ("spread_rate", "wind_bias", "slope_bias", "fire_decay", "neighbor_threshold", "self_burn")
+            if k
+            in (
+                "spread_rate",
+                "wind_bias",
+                "slope_bias",
+                "fire_decay",
+                "neighbor_threshold",
+                "self_burn",
+            )
         }
         return cls(**valid)
 
@@ -138,11 +146,15 @@ class RuleBasedCA(_RolloutMixin, nn.Module):
             z_nb = z_pad[:, :, 1 - dy : 1 - dy + H, 1 - dx : 1 - dx + W]
             upslope = F.relu(z - z_nb)
             # Linear additive wind + slope heuristic (no exponentials, no moisture channel).
-            w = (1.0 + self.wind_bias * (wx * ux + wy * uy) + self.slope_bias * upslope).clamp_min(0.1)
+            w = (
+                1.0 + self.wind_bias * (wx * ux + wy * uy) + self.slope_bias * upslope
+            ).clamp_min(0.1)
             weighted_sum = weighted_sum + w * f_nb
 
         nb_score = weighted_sum / 8.0
-        igniting = ((nb_score > self.neighbor_threshold) | (fire > self.neighbor_threshold)).to(fire.dtype)
+        igniting = (
+            (nb_score > self.neighbor_threshold) | (fire > self.neighbor_threshold)
+        ).to(fire.dtype)
 
         # Linear thresholded burn rate.
         rate = (self.spread_rate * nb_score + self.self_burn * fire).clamp(0.0, 1.0)
@@ -190,7 +202,9 @@ def _make_norm(norm_type: str, out_ch: int, num_groups: int) -> nn.Module:
 class _ConvBlock(nn.Module):
     """Two 3x3 convolutions with configurable normalization (default: GroupNorm) + SiLU."""
 
-    def __init__(self, in_ch: int, out_ch: int, num_groups: int = 8, norm_type: str = "group") -> None:
+    def __init__(
+        self, in_ch: int, out_ch: int, num_groups: int = 8, norm_type: str = "group"
+    ) -> None:
         super().__init__()
         use_bias = norm_type == "none"
         self.net = nn.Sequential(

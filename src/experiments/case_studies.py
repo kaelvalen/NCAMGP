@@ -64,7 +64,7 @@ def _render_fire_fuel_rgb(
         [
             np.clip(0.96 + 0.04 * f, 0.0, 1.0),
             np.clip(0.22 + 0.76 * f, 0.0, 1.0),
-            np.clip(0.05 + 0.25 * (f ** 2), 0.0, 1.0),
+            np.clip(0.05 + 0.25 * (f**2), 0.0, 1.0),
         ],
         axis=-1,
     )
@@ -133,13 +133,20 @@ def run_zero_shot_scaling(
                     model, ds, steps=steps, device=device, batch_size=batch_size
                 )
                 ev = evaluate_rollout_horizons(
-                    fp, up, ft, ut, f0, u0,
+                    fp,
+                    up,
+                    ft,
+                    ut,
+                    f0,
+                    u0,
                     horizons=(steps,),
                     fire_threshold=fire_thresh,
                     depleted_fuel_threshold=dep_thresh,
                     violation_eps=viol_eps,
                 )
-                lat = benchmark_inference_latency(model, grid_size=size, batch_size=1, device=device)
+                lat = benchmark_inference_latency(
+                    model, grid_size=size, batch_size=1, device=device
+                )
 
                 per_seed_vals["overall_iou"].append(ev["overall"]["iou"])
                 per_seed_vals["overall_f1"].append(ev["overall"]["f1"])
@@ -148,10 +155,18 @@ def run_zero_shot_scaling(
                 per_seed_vals["final_f1"].append(ev["horizons"][f"t={steps}"]["f1"])
                 per_seed_vals["reburn_rate"].append(ev["physical"]["reburn_rate"])
                 per_seed_vals["neg_fuel_rate"].append(ev["physical"]["neg_fuel_rate"])
-                per_seed_vals["neg_fuel_mag_violating"].append(ev["physical"]["neg_fuel_mag_violating"])
-                per_seed_vals["fuel_increase_rate"].append(ev["physical"]["fuel_increase_rate"])
-                per_seed_vals["fuel_inc_mag_violating"].append(ev["physical"]["fuel_inc_mag_violating"])
-                per_seed_vals["fuel_conservation_drift"].append(ev["physical"]["fuel_conservation_drift"])
+                per_seed_vals["neg_fuel_mag_violating"].append(
+                    ev["physical"]["neg_fuel_mag_violating"]
+                )
+                per_seed_vals["fuel_increase_rate"].append(
+                    ev["physical"]["fuel_increase_rate"]
+                )
+                per_seed_vals["fuel_inc_mag_violating"].append(
+                    ev["physical"]["fuel_inc_mag_violating"]
+                )
+                per_seed_vals["fuel_conservation_drift"].append(
+                    ev["physical"]["fuel_conservation_drift"]
+                )
                 per_seed_vals["latency_ms_per_step"].append(lat)
 
                 if size == max(sizes) and s == first_seed:
@@ -176,11 +191,13 @@ def run_zero_shot_scaling(
                 f"[Case 1 | {size:3d}x{size:3d}] {MODEL_DISPLAY[name]:18s} | "
                 f"IoU={row['overall_iou_mean']:.4f}±{row['overall_iou_std']:.4f} "
                 f"PR-AUC={row['overall_pr_auc_mean']:.4f}±{row['overall_pr_auc_std']:.4f} | "
-                f"neg_u={row['neg_fuel_rate_mean']*100:5.2f}% u_inc={row['fuel_increase_rate_mean']*100:5.2f}% "
-                f"drift={row['fuel_conservation_drift_mean']*100:5.2f}% | {row['latency_ms_per_step_mean']:.3f} ms"
+                f"neg_u={row['neg_fuel_rate_mean'] * 100:5.2f}% u_inc={row['fuel_increase_rate_mean'] * 100:5.2f}% "
+                f"drift={row['fuel_conservation_drift_mean'] * 100:5.2f}% | {row['latency_ms_per_step_mean']:.3f} ms"
             )
 
-    with open(out_dir / "zero_shot_scaling.csv", "w", newline="", encoding="utf-8") as f:
+    with open(
+        out_dir / "zero_shot_scaling.csv", "w", newline="", encoding="utf-8"
+    ) as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
@@ -205,13 +222,21 @@ def run_zero_shot_scaling(
             ys = np.array([r[f"{m_key}_mean"] * scale for r in sub])
             sd = np.array([r[f"{m_key}_std"] * scale for r in sub])
             ax.plot(
-                xs, ys, marker="o",
+                xs,
+                ys,
+                marker="o",
                 linewidth=2.2 if name == "fc_nca" else 1.6,
                 label=MODEL_DISPLAY[name],
                 color=MODEL_COLORS[name],
             )
             if np.any(sd > 0):
-                ax.fill_between(xs, np.maximum(0.0, ys - sd), ys + sd, color=MODEL_COLORS[name], alpha=0.16)
+                ax.fill_between(
+                    xs,
+                    np.maximum(0.0, ys - sd),
+                    ys + sd,
+                    color=MODEL_COLORS[name],
+                    alpha=0.16,
+                )
         ax.set_xticks(sizes)
         ax.set_xticklabels([f"{s}x{s}" for s in sizes], fontsize=8.5)
         ax.set_ylabel(ylabel, fontsize=9)
@@ -219,7 +244,12 @@ def run_zero_shot_scaling(
         if idx == 0:
             handles, labels = ax.get_legend_handles_labels()
 
-    vis_order = [("gt", "Ground Truth (256x256)"), ("fc_nca", "FC-NCA"), ("unc_nca", "Unconstrained NCA"), ("unet", "2D U-Net")]
+    vis_order = [
+        ("gt", "Ground Truth (256x256)"),
+        ("fc_nca", "FC-NCA"),
+        ("unc_nca", "Unconstrained NCA"),
+        ("unet", "2D U-Net"),
+    ]
     for idx, (key, title) in enumerate(vis_order):
         ax = fig.add_subplot(gs[1, idx])
         f_img, u_img = vis_256[key]
@@ -228,7 +258,15 @@ def run_zero_shot_scaling(
         ax.set_xticks([])
         ax.set_yticks([])
 
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.955), ncol=4, frameon=False, fontsize=9)
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.955),
+        ncol=4,
+        frameon=False,
+        fontsize=9,
+    )
     fig.suptitle(
         f"Case Study 1: Zero-Shot Spatial Generalization (Trained on 64x64, mean ± std over {len(seeds)} seeds)",
         fontsize=11.2,
@@ -331,8 +369,13 @@ def run_firebreak_counterfactual(
         for i in range(n_eps):
             ep_seed = 30000 + i
             init = sim.generate_initial_state(
-                height=size, width=size, batch_size=1, seed=ep_seed,
-                device=device, n_ignitions=1, ignition_margin=size // 3,
+                height=size,
+                width=size,
+                batch_size=1,
+                seed=ep_seed,
+                device=device,
+                n_ignitions=1,
+                ignition_margin=size // 3,
             )
             pre_f, _, _ = sim.rollout(init, steps=fb_step, seed=ep_seed)
             spec, protected_mask = _place_downwind_firebreak(
@@ -344,7 +387,9 @@ def run_firebreak_counterfactual(
                 init, steps=steps, seed=ep_seed, firebreak_at=(fb_step, spec)
             )
             assert fb_mask is not None
-            scenarios.append((init, gt_f_full, gt_u_full, fb_mask, protected_mask.cpu()))
+            scenarios.append(
+                (init, gt_f_full, gt_u_full, fb_mask, protected_mask.cpu())
+            )
 
         # Ground truth stats for this width.
         gt_contained, gt_bleed, gt_bleed_frac, gt_max_f = [], [], [], []
@@ -378,12 +423,14 @@ def run_firebreak_counterfactual(
         rows.append(gt_row)
         print(
             f"[Case 2 | w={width}] {'Ground Truth':18s} | "
-            f"contained={gt_row['containment_rate_mean']*100:5.1f}% | "
+            f"contained={gt_row['containment_rate_mean'] * 100:5.1f}% | "
             f"bleed={gt_row['bleed_cells_mean']:5.1f} | post_IoU=1.0000"
         )
 
         # Evaluate each model across seeds.
-        ep_vis_store: Dict[int, Dict[str, Tuple[np.ndarray, np.ndarray]]] = {idx: {} for idx in range(len(scenarios))}
+        ep_vis_store: Dict[int, Dict[str, Tuple[np.ndarray, np.ndarray]]] = {
+            idx: {} for idx in range(len(scenarios))
+        }
         ep_bleed_score = np.zeros(len(scenarios), dtype=np.float64)
 
         for name in model_names:
@@ -403,9 +450,19 @@ def run_firebreak_counterfactual(
             for s in run_seeds:
                 model = seed_models[s][name]
                 s_cont, s_bleed, s_bfrac, s_maxf, s_iou, s_f1 = [], [], [], [], [], []
-                for idx_ep, (init, gt_f_full, gt_u_full, fb_mask, prot_cpu) in enumerate(scenarios):
+                for idx_ep, (
+                    init,
+                    gt_f_full,
+                    gt_u_full,
+                    fb_mask,
+                    prot_cpu,
+                ) in enumerate(scenarios):
                     fp, up = model.rollout(
-                        init.static, init.fire, init.fuel, steps=steps, firebreak_at=(fb_step, fb_mask)
+                        init.static,
+                        init.fire,
+                        init.fuel,
+                        steps=steps,
+                        firebreak_at=(fb_step, fb_mask),
                     )
                     fp_cpu = fp.float().cpu()
                     up_cpu = up.float().cpu()
@@ -414,7 +471,9 @@ def run_firebreak_counterfactual(
 
                     bleed_mask = (post_f.max(dim=1).values >= fire_thresh) & prot_cpu
                     n_bleed = float(bleed_mask.sum().item())
-                    m_post = compute_fire_mask_metrics(post_f, gt_post_f, fire_threshold=fire_thresh)
+                    m_post = compute_fire_mask_metrics(
+                        post_f, gt_post_f, fire_threshold=fire_thresh
+                    )
 
                     s_cont.append(1.0 if n_bleed == 0 else 0.0)
                     s_bleed.append(n_bleed)
@@ -423,8 +482,15 @@ def run_firebreak_counterfactual(
                     s_iou.append(m_post["iou"])
                     s_f1.append(m_post["f1"])
 
-                    if width == min(widths) and s == first_seed and name in NEURAL_MODELS:
-                        ep_vis_store[idx_ep][name] = (fp_cpu[0, -1, 0].numpy(), up_cpu[0, -1, 0].numpy())
+                    if (
+                        width == min(widths)
+                        and s == first_seed
+                        and name in NEURAL_MODELS
+                    ):
+                        ep_vis_store[idx_ep][name] = (
+                            fp_cpu[0, -1, 0].numpy(),
+                            up_cpu[0, -1, 0].numpy(),
+                        )
                         if name in ("unc_nca", "unet"):
                             ep_bleed_score[idx_ep] += n_bleed
 
@@ -448,7 +514,7 @@ def run_firebreak_counterfactual(
             rows.append(row)
             print(
                 f"[Case 2 | w={width}] {MODEL_DISPLAY[name]:18s} | "
-                f"contained={row['containment_rate_mean']*100:5.1f}±{row['containment_rate_std']*100:4.1f}% | "
+                f"contained={row['containment_rate_mean'] * 100:5.1f}±{row['containment_rate_std'] * 100:4.1f}% | "
                 f"bleed={row['bleed_cells_mean']:5.1f}±{row['bleed_cells_std']:4.1f} | "
                 f"post_IoU={row['post_firebreak_iou_mean']:.4f}±{row['post_firebreak_iou_std']:.4f}"
             )
@@ -458,20 +524,29 @@ def run_firebreak_counterfactual(
             _, gt_f_full, gt_u_full, fb_mask, _ = scenarios[best_idx]
             vis_w1 = {
                 "width": width,
-                "gt": (gt_f_full[0, -1, 0].cpu().numpy(), gt_u_full[0, -1, 0].cpu().numpy()),
+                "gt": (
+                    gt_f_full[0, -1, 0].cpu().numpy(),
+                    gt_u_full[0, -1, 0].cpu().numpy(),
+                ),
                 "fb_mask": fb_mask[0, 0].cpu().numpy(),
                 "preds": ep_vis_store[best_idx],
             }
 
-    with open(out_dir / "firebreak_counterfactual.csv", "w", newline="", encoding="utf-8") as f:
+    with open(
+        out_dir / "firebreak_counterfactual.csv", "w", newline="", encoding="utf-8"
+    ) as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
 
     # Plot Case 2: Top row visual snapshots on width=1; bottom row width sweep [1, 2, 3] metrics with std bars.
     fig = plt.figure(figsize=(14.0, 7.2))
-    gs_top = fig.add_gridspec(1, 4, top=0.89, bottom=0.49, left=0.05, right=0.97, wspace=0.14)
-    gs_bot = fig.add_gridspec(1, 3, top=0.39, bottom=0.09, left=0.07, right=0.97, wspace=0.28)
+    gs_top = fig.add_gridspec(
+        1, 4, top=0.89, bottom=0.49, left=0.05, right=0.97, wspace=0.14
+    )
+    gs_bot = fig.add_gridspec(
+        1, 3, top=0.39, bottom=0.09, left=0.07, right=0.97, wspace=0.28
+    )
 
     assert vis_w1 is not None
     fb_np = vis_w1["fb_mask"]
@@ -483,7 +558,9 @@ def run_firebreak_counterfactual(
     ]
     for idx, (title, (f_img, u_img)) in enumerate(vis_items):
         ax = fig.add_subplot(gs_top[0, idx])
-        ax.imshow(_render_fire_fuel_rgb(f_img, u_img, fb_mask=fb_np), interpolation="nearest")
+        ax.imshow(
+            _render_fire_fuel_rgb(f_img, u_img, fb_mask=fb_np), interpolation="nearest"
+        )
         ax.set_title(title, fontsize=9.5)
         ax.set_xticks([])
         ax.set_yticks([])
@@ -525,7 +602,15 @@ def run_firebreak_counterfactual(
         if p_idx == 0:
             handles, labels = ax.get_legend_handles_labels()
 
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.455), ncol=4, frameon=False, fontsize=9)
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.455),
+        ncol=4,
+        frameon=False,
+        fontsize=9,
+    )
     fig.suptitle(
         f"Case Study 2: Mid-Rollout Zero-Fuel Firebreak Width Sweep (Inserted at t={fb_step}, mean ± std over {len(seeds)} seeds)",
         fontsize=11.2,
@@ -550,7 +635,9 @@ def run_spotting_failure_mode(
 ) -> List[dict]:
     ccfg = cfg["evaluation"]["case_studies"]
     sim_cfg = SimulatorConfig.from_dict(cfg["simulator"])
-    sim_cfg_spot = SimulatorConfig.from_dict({**cfg["simulator"], "spotting_rate": 0.04})
+    sim_cfg_spot = SimulatorConfig.from_dict(
+        {**cfg["simulator"], "spotting_rate": 0.04}
+    )
 
     n_eps = int(ccfg["spotting_episodes"])
     size = int(ccfg["spotting_grid_size"])
@@ -560,16 +647,32 @@ def run_spotting_failure_mode(
     viol_eps = float(cfg["evaluation"].get("violation_eps", 1.0e-3))
 
     ds_clean = SyntheticWildfireDataset(
-        num_episodes=n_eps, grid_size=size, episode_steps=steps, seed_offset=40000,
-        sim_config=sim_cfg, enable_spotting=False, precompute=True, device=device,
+        num_episodes=n_eps,
+        grid_size=size,
+        episode_steps=steps,
+        seed_offset=40000,
+        sim_config=sim_cfg,
+        enable_spotting=False,
+        precompute=True,
+        device=device,
     )
     ds_spot = SyntheticWildfireDataset(
-        num_episodes=n_eps, grid_size=size, episode_steps=steps, seed_offset=40000,
-        sim_config=sim_cfg_spot, enable_spotting=True, precompute=True, device=device,
+        num_episodes=n_eps,
+        grid_size=size,
+        episode_steps=steps,
+        seed_offset=40000,
+        sim_config=sim_cfg_spot,
+        enable_spotting=True,
+        precompute=True,
+        device=device,
     )
 
-    ft_clean_all = torch.stack([ds_clean.get_episode(i).fire[1:] for i in range(n_eps)], dim=0)
-    ft_spot_all = torch.stack([ds_spot.get_episode(i).fire[1:] for i in range(n_eps)], dim=0)
+    ft_clean_all = torch.stack(
+        [ds_clean.get_episode(i).fire[1:] for i in range(n_eps)], dim=0
+    )
+    ft_spot_all = torch.stack(
+        [ds_spot.get_episode(i).fire[1:] for i in range(n_eps)], dim=0
+    )
     spot_only_mask = (ft_spot_all >= fire_thresh) & (ft_clean_all < 0.05)
     spot_pixel_total = int(spot_only_mask.sum().item())
     vis_idx = int(torch.argmax(spot_only_mask.sum(dim=(1, 2, 3, 4))).item())
@@ -597,22 +700,43 @@ def run_spotting_failure_mode(
 
         for s in run_seeds:
             model = seed_models[s][name]
-            fp_c, up_c, ft_c, ut_c, f0_c, u0_c = run_model_on_dataset(model, ds_clean, steps=steps, device=device)
-            fp_s, up_s, ft_s, ut_s, f0_s, u0_s = run_model_on_dataset(model, ds_spot, steps=steps, device=device)
+            fp_c, up_c, ft_c, ut_c, f0_c, u0_c = run_model_on_dataset(
+                model, ds_clean, steps=steps, device=device
+            )
+            fp_s, up_s, ft_s, ut_s, f0_s, u0_s = run_model_on_dataset(
+                model, ds_spot, steps=steps, device=device
+            )
 
             ev_c = evaluate_rollout_horizons(
-                fp_c, up_c, ft_c, ut_c, f0_c, u0_c, horizons=(steps,),
-                fire_threshold=fire_thresh, depleted_fuel_threshold=dep_thresh, violation_eps=viol_eps,
+                fp_c,
+                up_c,
+                ft_c,
+                ut_c,
+                f0_c,
+                u0_c,
+                horizons=(steps,),
+                fire_threshold=fire_thresh,
+                depleted_fuel_threshold=dep_thresh,
+                violation_eps=viol_eps,
             )
             ev_s = evaluate_rollout_horizons(
-                fp_s, up_s, ft_s, ut_s, f0_s, u0_s, horizons=(steps,),
-                fire_threshold=fire_thresh, depleted_fuel_threshold=dep_thresh, violation_eps=viol_eps,
+                fp_s,
+                up_s,
+                ft_s,
+                ut_s,
+                f0_s,
+                u0_s,
+                horizons=(steps,),
+                fire_threshold=fire_thresh,
+                depleted_fuel_threshold=dep_thresh,
+                violation_eps=viol_eps,
             )
 
             spot_recall = (
                 0.0
                 if spot_pixel_total == 0
-                else float(((fp_s >= fire_thresh) & spot_only_mask).sum().item()) / float(spot_pixel_total)
+                else float(((fp_s >= fire_thresh) & spot_only_mask).sum().item())
+                / float(spot_pixel_total)
             )
             vals["clean_iou"].append(ev_c["overall"]["iou"])
             vals["spotting_iou"].append(ev_s["overall"]["iou"])
@@ -625,9 +749,16 @@ def run_spotting_failure_mode(
             vals["spot_fire_miss_rate"].append(1.0 - spot_recall)
 
             if s == first_seed:
-                vis_preds[name] = (fp_s[vis_idx, -1, 0].numpy(), up_s[vis_idx, -1, 0].numpy())
+                vis_preds[name] = (
+                    fp_s[vis_idx, -1, 0].numpy(),
+                    up_s[vis_idx, -1, 0].numpy(),
+                )
 
-        row = {"model": name, "display_name": MODEL_DISPLAY[name], "n_seeds": len(run_seeds)}
+        row = {
+            "model": name,
+            "display_name": MODEL_DISPLAY[name],
+            "n_seeds": len(run_seeds),
+        }
         for k, vlist in vals.items():
             m, sd = _mean_std(vlist)
             row[f"{k}_mean"] = m
@@ -639,7 +770,7 @@ def run_spotting_failure_mode(
             f"IoU: {row['clean_iou_mean']:.4f}±{row['clean_iou_std']:.4f} -> "
             f"{row['spotting_iou_mean']:.4f}±{row['spotting_iou_std']:.4f} "
             f"(drop {row['iou_drop_mean']:+.4f}) | "
-            f"spot_miss={row['spot_fire_miss_rate_mean']*100:.1f}±{row['spot_fire_miss_rate_std']*100:.1f}%"
+            f"spot_miss={row['spot_fire_miss_rate_mean'] * 100:.1f}±{row['spot_fire_miss_rate_std'] * 100:.1f}%"
         )
 
     with open(out_dir / "spotting_failure.csv", "w", newline="", encoding="utf-8") as f:
@@ -672,7 +803,9 @@ def run_spotting_failure_mode(
         color="#e45756",
     )
     ax_b.set_xticks(x)
-    ax_b.set_xticklabels([r["display_name"] for r in rows], rotation=20, ha="right", fontsize=8.5)
+    ax_b.set_xticklabels(
+        [r["display_name"] for r in rows], rotation=20, ha="right", fontsize=8.5
+    )
     ax_b.set_ylabel("Mean IoU (32 steps)")
     ax_b.set_ylim(0, 1.05)
     ax_b.set_title("Performance Drop Under Non-Local Spotting", fontsize=9.5)
@@ -682,16 +815,28 @@ def run_spotting_failure_mode(
     gt_spot_ep = ds_spot.get_episode(vis_idx)
     gt_clean_ep = ds_clean.get_episode(vis_idx)
     panels = [
-        ("GT w/ Spotting (t=32)", gt_spot_ep.fire[-1, 0].numpy(), gt_spot_ep.fuel[-1, 0].numpy()),
+        (
+            "GT w/ Spotting (t=32)",
+            gt_spot_ep.fire[-1, 0].numpy(),
+            gt_spot_ep.fuel[-1, 0].numpy(),
+        ),
         ("FC-NCA (Local 3x3)", vis_preds["fc_nca"][0], vis_preds["fc_nca"][1]),
         ("2D U-Net", vis_preds["unet"][0], vis_preds["unet"][1]),
     ]
-    spot_contour = (gt_spot_ep.fire[-1, 0].numpy() >= fire_thresh) & (gt_clean_ep.fire[-1, 0].numpy() < 0.05)
+    spot_contour = (gt_spot_ep.fire[-1, 0].numpy() >= fire_thresh) & (
+        gt_clean_ep.fire[-1, 0].numpy() < 0.05
+    )
     for idx, (title, f_img, u_img) in enumerate(panels):
         ax = fig.add_subplot(gs[0, idx + 1])
         ax.imshow(_render_fire_fuel_rgb(f_img, u_img), interpolation="nearest")
         if spot_contour.any():
-            ax.contour(spot_contour.astype(float), levels=[0.5], colors=["#ffffff"], linestyles="--", linewidths=1.0)
+            ax.contour(
+                spot_contour.astype(float),
+                levels=[0.5],
+                colors=["#ffffff"],
+                linestyles="--",
+                linewidths=1.0,
+            )
         ax.set_title(title, fontsize=9.5)
         ax.set_xticks([])
         ax.set_yticks([])
@@ -707,7 +852,9 @@ def run_spotting_failure_mode(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run all three multi-seed wildfire case studies.")
+    parser = argparse.ArgumentParser(
+        description="Run all three multi-seed wildfire case studies."
+    )
     parser.add_argument("--config", type=str, default="configs/default.yaml")
     parser.add_argument("--output-dir", type=str, default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
@@ -741,8 +888,14 @@ def main() -> None:
     c3 = run_spotting_failure_mode(seed_models, seeds, cfg, cs_dir, fig_dir, device)
 
     with open(cs_dir / "all_case_studies.json", "w", encoding="utf-8") as f:
-        json.dump({"seeds": list(seeds), "zero_shot": c1, "firebreak": c2, "spotting": c3}, f, indent=2)
-    print(f"\nSaved all multi-seed case study outputs to {cs_dir} and figures to {fig_dir}")
+        json.dump(
+            {"seeds": list(seeds), "zero_shot": c1, "firebreak": c2, "spotting": c3},
+            f,
+            indent=2,
+        )
+    print(
+        f"\nSaved all multi-seed case study outputs to {cs_dir} and figures to {fig_dir}"
+    )
 
 
 if __name__ == "__main__":

@@ -99,7 +99,7 @@ def compute_multiday_reburn_metrics(
 ) -> Dict[str, float]:
     """Measure false re-ignition on pixels that burned on an earlier day (0..t-1) and went inactive."""
     T = int(pred_probs.shape[1])
-    burned_prior = (f0 >= 0.5)  # (N, 1, H, W)
+    burned_prior = f0 >= 0.5  # (N, 1, H, W)
     scar_total = 0
     reburn_fp = 0
     prob_sum = 0.0
@@ -170,7 +170,9 @@ def predict_wsts_split(
     device: torch.device,
     batch_size: int = 32,
     amp_dtype: torch.dtype = torch.bfloat16,
-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Dict[str, Optional[float]]]:
+) -> Tuple[
+    torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Dict[str, Optional[float]]
+]:
     """Run multi-day inference on a WSTS split and collect internal physical violation stats."""
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=0)
     all_preds, all_f0, all_tgts, all_valids = [], [], [], []
@@ -201,7 +203,9 @@ def predict_wsts_split(
         tgt = batch["target_fire"]  # (B, T, 1, H, W)
         v_mask = batch["target_valid"].to(device)  # (B, T, 1, H, W)
 
-        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+        with torch.amp.autocast(
+            device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")
+        ):
             if model_name == "persistence":
                 f_days = f0.unsqueeze(1).expand(-1, horizon, -1, -1, -1).clone()
             elif model_name == "unet":
@@ -215,7 +219,9 @@ def predict_wsts_split(
                 f_days = f_seq[:, steps_per_day - 1 :: steps_per_day]
 
                 # Internal T*K physical consistency strictly on valid pixels.
-                vm_sub = v_mask.repeat_interleave(steps_per_day, dim=1)  # (B, T*K, 1, H, W)
+                vm_sub = v_mask.repeat_interleave(
+                    steps_per_day, dim=1
+                )  # (B, T*K, 1, H, W)
                 u_v = u_seq.float()
                 u_full = torch.cat([u0.float().unsqueeze(1), u_v], dim=1)
                 du = u_full[:, 1:] - u_full[:, :-1]
@@ -234,9 +240,13 @@ def predict_wsts_split(
                 inc_mag_all_sum += float(inc_ex.sum().item())
                 inc_viol_sum += float(inc_ex[inc_m].sum().item())
 
-                f_prev = torch.cat([f0.float().unsqueeze(1), f_seq[:, :-1].float()], dim=1)
+                f_prev = torch.cat(
+                    [f0.float().unsqueeze(1), f_seq[:, :-1].float()], dim=1
+                )
                 B, S, C, H, W = f_prev.shape
-                nb_max = F.max_pool2d(f_prev.reshape(B * S, C, H, W), 3, 1, 1).reshape(B, S, C, H, W)
+                nb_max = F.max_pool2d(f_prev.reshape(B * S, C, H, W), 3, 1, 1).reshape(
+                    B, S, C, H, W
+                )
                 far_m = (nb_max <= 1e-4) & vm_sub
                 far_total += int(far_m.sum().item())
                 spont_count += int((far_m & (f_seq.float() >= 0.15)).sum().item())
@@ -255,10 +265,14 @@ def predict_wsts_split(
         phys: Dict[str, Optional[float]] = {
             "neg_fuel_rate": float(neg_count) / max(1, neg_total_cells),
             "neg_fuel_mag_all": neg_mag_all_sum / max(1, neg_total_cells),
-            "neg_fuel_mag_violating": neg_viol_sum / max(1, neg_count) if neg_count > 0 else 0.0,
+            "neg_fuel_mag_violating": neg_viol_sum / max(1, neg_count)
+            if neg_count > 0
+            else 0.0,
             "fuel_increase_rate": float(inc_count) / max(1, inc_total_trans),
             "fuel_inc_mag_all": inc_mag_all_sum / max(1, inc_total_trans),
-            "fuel_inc_mag_violating": inc_viol_sum / max(1, inc_count) if inc_count > 0 else 0.0,
+            "fuel_inc_mag_violating": inc_viol_sum / max(1, inc_count)
+            if inc_count > 0
+            else 0.0,
             "spontaneous_ignition_rate": float(spont_count) / max(1, far_total),
         }
     else:
@@ -299,7 +313,11 @@ def train_wsts_model(
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = MultiDayMaskedLoss(
@@ -314,7 +332,9 @@ def train_wsts_model(
         lr=float(tcfg["lr"]),
         weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     ckpt_dir = out_dir / "checkpoints" / f"seed_{seed}" / model_name
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -348,18 +368,28 @@ def train_wsts_model(
             v_mask = batch["target_valid"].to(device, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 if model_name == "unet":
                     f_days = model.rollout_fire_probs(forcing, f0, u0, steps=horizon)
                 else:
                     f_seq, _ = model.rollout(
-                        forcing, f0, u0, steps=total_steps, steps_per_forcing=steps_per_day
+                        forcing,
+                        f0,
+                        u0,
+                        steps=total_steps,
+                        steps_per_forcing=steps_per_day,
                     )
                     f_days = f_seq[:, steps_per_day - 1 :: steps_per_day]
                 loss, parts = criterion(f_days, target, v_mask)
 
             if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite loss in {model_name} seed={seed} epoch={epoch + 1}")
+                raise RuntimeError(
+                    f"Non-finite loss in {model_name} seed={seed} epoch={epoch + 1}"
+                )
 
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -378,9 +408,18 @@ def train_wsts_model(
         should_val = ((epoch + 1) % 3 == 0) or (epoch == epochs - 1) or (epoch == 0)
         if should_val:
             val_probs, _, val_tgts, val_valids, _ = predict_wsts_split(
-                model_name, model, val_ds, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                model_name,
+                model,
+                val_ds,
+                horizon,
+                steps_per_day,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
             )
-            tau, val_m = tune_threshold_on_val(val_probs, val_tgts, val_valids, ecfg["threshold_grid"])
+            tau, val_m = tune_threshold_on_val(
+                val_probs, val_tgts, val_valids, ecfg["threshold_grid"]
+            )
             rec["val_pr_auc"] = val_m["pr_auc"]
             rec["val_f1"] = val_m["f1"]
             rec["val_iou"] = val_m["iou"]
@@ -411,7 +450,11 @@ def train_wsts_model(
         history.append(rec)
 
     elapsed = time.perf_counter() - t_start
-    peak_vram = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
+    peak_vram = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
     summary = {
         "model_name": model_name,
         "seed": seed,
@@ -445,8 +488,17 @@ def plot_wsts_horizons_and_scaling(
         rows.sort(key=lambda r: r["day"])
         means = np.array([r["pr_auc_mean"] for r in rows])
         stds = np.array([r["pr_auc_std"] for r in rows])
-        ax.plot(days, means, marker="o", label=MODEL_DISPLAY[m], color=MODEL_COLORS[m], linewidth=2.0)
-        ax.fill_between(days, means - stds, means + stds, color=MODEL_COLORS[m], alpha=0.14)
+        ax.plot(
+            days,
+            means,
+            marker="o",
+            label=MODEL_DISPLAY[m],
+            color=MODEL_COLORS[m],
+            linewidth=2.0,
+        )
+        ax.fill_between(
+            days, means - stds, means + stds, color=MODEL_COLORS[m], alpha=0.14
+        )
     ax.set_xticks(days)
     ax.set_xlabel("Forecast Horizon (Days)")
     ax.set_ylabel("PR-AUC (Valid Pixels)")
@@ -461,8 +513,17 @@ def plot_wsts_horizons_and_scaling(
         rows.sort(key=lambda r: r["day"])
         means = np.array([r["pr_auc_mean"] for r in rows])
         stds = np.array([r["pr_auc_std"] for r in rows])
-        ax2.plot(days, means, marker="s", label=MODEL_DISPLAY[m], color=MODEL_COLORS[m], linewidth=2.0)
-        ax2.fill_between(days, means - stds, means + stds, color=MODEL_COLORS[m], alpha=0.14)
+        ax2.plot(
+            days,
+            means,
+            marker="s",
+            label=MODEL_DISPLAY[m],
+            color=MODEL_COLORS[m],
+            linewidth=2.0,
+        )
+        ax2.fill_between(
+            days, means - stds, means + stds, color=MODEL_COLORS[m], alpha=0.14
+        )
     ax2.set_xticks(days)
     ax2.set_xlabel("Forecast Horizon (Days)")
     ax2.set_ylabel("PR-AUC (Valid Pixels)")
@@ -473,14 +534,60 @@ def plot_wsts_horizons_and_scaling(
     ax3 = axes[2]
     x = np.arange(len(order))
     bw = 0.35
-    rb64_m = [next(r["reburn_rate_mean"] * 100.0 for r in summary_rows if r["grid_size"] == 64 and r["model"] == m) for m in order]
-    rb64_s = [next(r["reburn_rate_std"] * 100.0 for r in summary_rows if r["grid_size"] == 64 and r["model"] == m) for m in order]
-    rb128_m = [next(r["reburn_rate_mean"] * 100.0 for r in summary_rows if r["grid_size"] == 128 and r["model"] == m) for m in order]
-    rb128_s = [next(r["reburn_rate_std"] * 100.0 for r in summary_rows if r["grid_size"] == 128 and r["model"] == m) for m in order]
-    ax3.bar(x - bw / 2, rb64_m, yerr=rb64_s, width=bw, capsize=2.5, label="64x64 Test", color="#4c78a8")
-    ax3.bar(x + bw / 2, rb128_m, yerr=rb128_s, width=bw, capsize=2.5, label="128x128 Zero-Shot", color="#f58518")
+    rb64_m = [
+        next(
+            r["reburn_rate_mean"] * 100.0
+            for r in summary_rows
+            if r["grid_size"] == 64 and r["model"] == m
+        )
+        for m in order
+    ]
+    rb64_s = [
+        next(
+            r["reburn_rate_std"] * 100.0
+            for r in summary_rows
+            if r["grid_size"] == 64 and r["model"] == m
+        )
+        for m in order
+    ]
+    rb128_m = [
+        next(
+            r["reburn_rate_mean"] * 100.0
+            for r in summary_rows
+            if r["grid_size"] == 128 and r["model"] == m
+        )
+        for m in order
+    ]
+    rb128_s = [
+        next(
+            r["reburn_rate_std"] * 100.0
+            for r in summary_rows
+            if r["grid_size"] == 128 and r["model"] == m
+        )
+        for m in order
+    ]
+    ax3.bar(
+        x - bw / 2,
+        rb64_m,
+        yerr=rb64_s,
+        width=bw,
+        capsize=2.5,
+        label="64x64 Test",
+        color="#4c78a8",
+    )
+    ax3.bar(
+        x + bw / 2,
+        rb128_m,
+        yerr=rb128_s,
+        width=bw,
+        capsize=2.5,
+        label="128x128 Zero-Shot",
+        color="#f58518",
+    )
     ax3.set_xticks(x)
-    ax3.set_xticklabels([MODEL_DISPLAY[m] for m in order], rotation=18, ha="right", fontsize=8.5)
+    ax3.set_xticklabels(
+        [MODEL_DISPLAY[m] for m in order], rotation=18, ha="right", fontsize=8.5
+    )
     ax3.set_ylabel("Re-burn FP Rate (%)")
     ax3.set_title("Multi-Day Re-Burn on Burned-Out Pixels", fontsize=9.8)
     ax3.legend(frameon=False, fontsize=8)
@@ -496,7 +603,9 @@ def plot_wsts_horizons_and_scaling(
     plt.close(fig)
 
 
-def _render_wsts_panel(ndvi: np.ndarray, f0: np.ndarray, f_prob: np.ndarray, valid: np.ndarray, is_gt: bool) -> np.ndarray:
+def _render_wsts_panel(
+    ndvi: np.ndarray, f0: np.ndarray, f_prob: np.ndarray, valid: np.ndarray, is_gt: bool
+) -> np.ndarray:
     rgb = np.zeros((*ndvi.shape, 3), dtype=np.float32)
     u = np.clip(ndvi, 0.0, 1.0)
     rgb[..., 0] = 0.14 + 0.14 * u
@@ -505,7 +614,9 @@ def _render_wsts_panel(ndvi: np.ndarray, f0: np.ndarray, f_prob: np.ndarray, val
     rgb[~valid] = np.array([0.45, 0.50, 0.58], dtype=np.float32)
 
     fc = np.clip(f_prob, 0.0, 1.0)
-    alpha = (fc >= 0.5).astype(np.float32) * 0.92 if is_gt else np.clip(fc * 1.4, 0.0, 1.0)
+    alpha = (
+        (fc >= 0.5).astype(np.float32) * 0.92 if is_gt else np.clip(fc * 1.4, 0.0, 1.0)
+    )
     alpha = alpha * valid.astype(np.float32)
     fire_rgb = np.stack(
         [
@@ -515,7 +626,9 @@ def _render_wsts_panel(ndvi: np.ndarray, f0: np.ndarray, f_prob: np.ndarray, val
         ],
         axis=-1,
     )
-    return np.clip((1.0 - alpha[..., None]) * rgb + alpha[..., None] * fire_rgb, 0.0, 1.0)
+    return np.clip(
+        (1.0 - alpha[..., None]) * rgb + alpha[..., None] * fire_rgb, 0.0, 1.0
+    )
 
 
 def plot_wsts_qualitative(
@@ -542,14 +655,22 @@ def plot_wsts_qualitative(
         ("2D U-Net (AR)", seed0_preds_128["unet"][idx, :, 0].numpy(), False),
     ]
 
-    fig, axes = plt.subplots(len(rows), horizon, figsize=(2.6 * horizon, 2.55 * len(rows)))
+    fig, axes = plt.subplots(
+        len(rows), horizon, figsize=(2.6 * horizon, 2.55 * len(rows))
+    )
     for r, (label, seq, is_gt) in enumerate(rows):
         for d in range(horizon):
             ax = axes[r, d]
             img = _render_wsts_panel(u0, f0, seq[d], vm[d], is_gt=is_gt)
             ax.imshow(img, interpolation="nearest")
             if (f0 >= 0.5).any():
-                ax.contour((f0 >= 0.5).astype(float), levels=[0.5], colors=["#ffffff"], linestyles="--", linewidths=0.65)
+                ax.contour(
+                    (f0 >= 0.5).astype(float),
+                    levels=[0.5],
+                    colors=["#ffffff"],
+                    linestyles="--",
+                    linewidths=0.65,
+                )
             ax.set_xticks([])
             ax.set_yticks([])
             if r == 0:
@@ -569,7 +690,9 @@ def plot_wsts_qualitative(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train and evaluate FC-NCA and baselines on WildfireSpreadTS.")
+    parser = argparse.ArgumentParser(
+        description="Train and evaluate FC-NCA and baselines on WildfireSpreadTS."
+    )
     parser.add_argument("--config", type=str, default="configs/wsts.yaml")
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--epochs", type=int, default=None)
@@ -610,7 +733,11 @@ def main() -> None:
     seeds = args.seeds if args.seeds is not None else [int(s) for s in cfg["seeds"]]
     viol_eps = float(cfg["evaluation"]["violation_eps"])
     thresh_grid = [float(t) for t in cfg["evaluation"]["threshold_grid"]]
-    amp_dtype = torch.bfloat16 if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     train_ds = WildfireSpreadTSDataset(
         "train",
@@ -621,13 +748,25 @@ def main() -> None:
         max_samples=args.max_train,
     )
     val_ds64 = WildfireSpreadTSDataset(
-        "val", data_dir=data_dir, crop_size=train_crop, random_crop=False, max_samples=args.max_eval
+        "val",
+        data_dir=data_dir,
+        crop_size=train_crop,
+        random_crop=False,
+        max_samples=args.max_eval,
     )
     test_ds64 = WildfireSpreadTSDataset(
-        "test", data_dir=data_dir, crop_size=train_crop, random_crop=False, max_samples=args.max_eval
+        "test",
+        data_dir=data_dir,
+        crop_size=train_crop,
+        random_crop=False,
+        max_samples=args.max_eval,
     )
     test_ds128 = WildfireSpreadTSDataset(
-        "test", data_dir=data_dir, crop_size=full_chip, random_crop=False, max_samples=args.max_eval
+        "test",
+        data_dir=data_dir,
+        crop_size=full_chip,
+        random_crop=False,
+        max_samples=args.max_eval,
     )
 
     print(
@@ -642,7 +781,10 @@ def main() -> None:
             for m in neural_models:
                 ckpt_best = out_dir / "checkpoints" / f"seed_{seed}" / m / "best.pt"
                 if args.skip_existing and ckpt_best.exists():
-                    print(f"[WSTS seed={seed} | {m}] skipping existing {ckpt_best}", flush=True)
+                    print(
+                        f"[WSTS seed={seed} | {m}] skipping existing {ckpt_best}",
+                        flush=True,
+                    )
                     continue
                 train_wsts_model(
                     model_name=m,
@@ -678,9 +820,18 @@ def main() -> None:
                 payload = torch.load(ckpt_path, map_location=device, weights_only=False)
                 model.load_state_dict(payload["state_dict"])
                 val_probs, _, val_tgts, val_valids, _ = predict_wsts_split(
-                    name, model, val_ds64, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                    name,
+                    model,
+                    val_ds64,
+                    horizon,
+                    steps_per_day,
+                    viol_eps,
+                    device,
+                    amp_dtype=amp_dtype,
                 )
-                tau, _ = tune_threshold_on_val(val_probs, val_tgts, val_valids, thresh_grid)
+                tau, _ = tune_threshold_on_val(
+                    val_probs, val_tgts, val_valids, thresh_grid
+                )
 
             for gsize, tds in eval_grids:
                 bs = 32 if gsize == 64 else 16
@@ -698,8 +849,12 @@ def main() -> None:
                 if gsize == full_chip and s == seeds[0]:
                     seed0_preds_128[name] = preds
 
-                overall_m = compute_masked_binary_metrics(preds, tgts, valids, threshold=tau)
-                reburn_m = compute_multiday_reburn_metrics(preds, f0s, tgts, valids, threshold=tau)
+                overall_m = compute_masked_binary_metrics(
+                    preds, tgts, valids, threshold=tau
+                )
+                reburn_m = compute_multiday_reburn_metrics(
+                    preds, f0s, tgts, valids, threshold=tau
+                )
                 rec = {
                     "seed": s,
                     "grid_size": gsize,
@@ -712,9 +867,13 @@ def main() -> None:
                 per_grid_model_runs.setdefault((gsize, name), []).append(rec)
                 if name in neural_models:
                     level_scores.setdefault((gsize, name, "fire"), []).append(
-                        group_metrics(preds, tgts, valids, tds.fire_idx, threshold=tau))
+                        group_metrics(preds, tgts, valids, tds.fire_idx, threshold=tau)
+                    )
                     level_scores.setdefault((gsize, name, "window"), []).append(
-                        group_metrics(preds, tgts, valids, np.arange(len(tds)), threshold=tau))
+                        group_metrics(
+                            preds, tgts, valids, np.arange(len(tds)), threshold=tau
+                        )
+                    )
 
                 for d in range(horizon):
                     dm = compute_masked_binary_metrics(
@@ -726,8 +885,14 @@ def main() -> None:
     horizon_rows: List[dict] = []
 
     for gsize, _ in eval_grids:
-        tag = "64x64 Test (In-Domain Size)" if gsize == train_crop else f"{gsize}x{gsize} Test (Zero-Shot Scaling)"
-        print(f"\n=== WildfireSpreadTS {tag} ({len(seeds)} seeds: {seeds}, T={horizon}d, K={steps_per_day}/d) ===")
+        tag = (
+            "64x64 Test (In-Domain Size)"
+            if gsize == train_crop
+            else f"{gsize}x{gsize} Test (Zero-Shot Scaling)"
+        )
+        print(
+            f"\n=== WildfireSpreadTS {tag} ({len(seeds)} seeds: {seeds}, T={horizon}d, K={steps_per_day}/d) ==="
+        )
         for name in all_models:
             runs = per_grid_model_runs[(gsize, name)]
             row: dict = {
@@ -737,7 +902,14 @@ def main() -> None:
                 "n_seeds": len(runs),
                 "param_count": runs[0]["param_count"],
             }
-            for k in ("pr_auc", "f1", "iou", "val_threshold", "reburn_rate", "reburn_mean_prob"):
+            for k in (
+                "pr_auc",
+                "f1",
+                "iou",
+                "val_threshold",
+                "reburn_rate",
+                "reburn_mean_prob",
+            ):
                 m, sd = _mean_std([r[k] for r in runs])
                 row[f"{k}_mean"] = m
                 row[f"{k}_std"] = sd
@@ -765,15 +937,15 @@ def main() -> None:
                 phys_str = "neg_u=   N/A | u_inc=   N/A"
             else:
                 phys_str = (
-                    f"neg_u={row['neg_fuel_rate_mean']*100:5.2f}% (mag={row['neg_fuel_mag_violating_mean']:.4f}) | "
-                    f"u_inc={row['fuel_increase_rate_mean']*100:5.2f}% (mag={row['fuel_inc_mag_violating_mean']:.4f})"
+                    f"neg_u={row['neg_fuel_rate_mean'] * 100:5.2f}% (mag={row['neg_fuel_mag_violating_mean']:.4f}) | "
+                    f"u_inc={row['fuel_increase_rate_mean'] * 100:5.2f}% (mag={row['fuel_inc_mag_violating_mean']:.4f})"
                 )
             print(
                 f"{MODEL_DISPLAY[name]:18s} | params={row['param_count']:7d} | "
                 f"PR-AUC={row['pr_auc_mean']:.4f}±{row['pr_auc_std']:.4f} "
                 f"F1={row['f1_mean']:.4f}±{row['f1_std']:.4f} "
                 f"IoU={row['iou_mean']:.4f}±{row['iou_std']:.4f} | "
-                f"reburn={row['reburn_rate_mean']*100:5.2f}%±{row['reburn_rate_std']*100:4.2f}% | {phys_str}"
+                f"reburn={row['reburn_rate_mean'] * 100:5.2f}%±{row['reburn_rate_std'] * 100:4.2f}% | {phys_str}"
             )
 
             for d in range(1, horizon + 1):
@@ -793,12 +965,18 @@ def main() -> None:
     # Print compact per-day PR-AUC horizon table
     for gsize, _ in eval_grids:
         print(f"\n--- Per-Day PR-AUC ({gsize}x{gsize}) ---")
-        header = "Model              | " + " | ".join(f"Day {d}       " for d in range(1, horizon + 1))
+        header = "Model              | " + " | ".join(
+            f"Day {d}       " for d in range(1, horizon + 1)
+        )
         print(header)
         for name in all_models:
             cells = []
             for d in range(1, horizon + 1):
-                r = next(x for x in horizon_rows if x["grid_size"] == gsize and x["model"] == name and x["day"] == d)
+                r = next(
+                    x
+                    for x in horizon_rows
+                    if x["grid_size"] == gsize and x["model"] == name and x["day"] == d
+                )
                 cells.append(f"{r['pr_auc_mean']:.4f}±{r['pr_auc_std']:.3f}")
             print(f"{MODEL_DISPLAY[name]:18s} | " + " | ".join(cells))
 
@@ -816,8 +994,14 @@ def main() -> None:
     for gsize, _ in eval_grids:
         for level in ("fire", "window"):
             scores = {m: level_scores[(gsize, m, level)] for m in neural_models}
-            for r in significance_rows(scores, [("fc_nca", "unet"), ("fc_nca", "unc_nca")], ["pr_auc", "f1", "iou"]):
-                sig_rows.append({"grid_size": gsize, "level": level, "n_seeds": len(seeds), **r})
+            for r in significance_rows(
+                scores,
+                [("fc_nca", "unet"), ("fc_nca", "unc_nca")],
+                ["pr_auc", "f1", "iou"],
+            ):
+                sig_rows.append(
+                    {"grid_size": gsize, "level": level, "n_seeds": len(seeds), **r}
+                )
     print("\n--- Paired FC-NCA minus baseline (scores averaged over seeds first) ---")
     for r in sig_rows:
         print(
@@ -825,7 +1009,9 @@ def main() -> None:
             f"diff={r['mean_diff']:+.4f} CI95=[{r['ci95_lo']:+.4f}, {r['ci95_hi']:+.4f}] "
             f"p={r['wilcoxon_p']:.4g} wins={r['wins']}/{r['n']}"
         )
-    with open(out_dir / "wsts_significance.csv", "w", newline="", encoding="utf-8") as f:
+    with open(
+        out_dir / "wsts_significance.csv", "w", newline="", encoding="utf-8"
+    ) as f:
         writer = csv.DictWriter(f, fieldnames=list(sig_rows[0].keys()))
         writer.writeheader()
         writer.writerows(sig_rows)
@@ -856,7 +1042,9 @@ def main() -> None:
                 "n_test_windows": len(test_ds64),
                 "summary": summary_rows,
                 "horizons": horizon_rows,
-                "per_seed": {f"{g}_{m}": v for (g, m), v in per_grid_model_runs.items()},
+                "per_seed": {
+                    f"{g}_{m}": v for (g, m), v in per_grid_model_runs.items()
+                },
                 "significance": sig_rows,
                 "qualitative_chip_idx": qual_idx,
             },

@@ -22,32 +22,32 @@ import numpy as np
 
 # Single locked palette across all manuscript figures
 PALETTE = {
-    "fc_nca": "#D94826",              # vermilion (FC-NCA Final / primary)
-    "fc_nca_8": "#B83214",            # bold deep vermilion (FC-NCA-8 / v1_8fire)
-    "fc_nca_base": "#F28B66",         # light vermilion (FC-NCA Baseline / ablation)
-    "fc_nca_weak": "#D94826",         # vermilion (FC-NCA Final on WSTS)
-    "fc_nca_t0": "#F28B66",           # light vermilion (p_t0 = 0.25)
-    "fc_nca_k8": "#F28B66",           # light vermilion (K = 8)
-    "fc_nca_k16": "#D94826",          # vermilion (K = 16)
-    "fc_nca_k32": "#9E2A12",          # deep vermilion (K = 32)
-    "fc_nca_hybrid": "#9E2A12",       # deep vermilion (Agnostic Scar-Gated Hybrid)
-    "unc_nca": "#2B2B2B",             # charcoal
-    "unc_nca_k32": "#6E6E6E",         # charcoal tint (Unc. NCA K = 32)
-    "unc_nca_reach": "#7A7A7A",       # charcoal tint (Unc. NCA + Reach. Mask)
-    "unc_nca_pinn": "#595959",        # charcoal tint (Soft-Penalty)
-    "unc_nca+clamp": "#7A7A7A",       # charcoal tint 1
+    "fc_nca": "#D94826",  # vermilion (FC-NCA Final / primary)
+    "fc_nca_8": "#B83214",  # bold deep vermilion (FC-NCA-8 / v1_8fire)
+    "fc_nca_base": "#F28B66",  # light vermilion (FC-NCA Baseline / ablation)
+    "fc_nca_weak": "#D94826",  # vermilion (FC-NCA Final on WSTS)
+    "fc_nca_t0": "#F28B66",  # light vermilion (p_t0 = 0.25)
+    "fc_nca_k8": "#F28B66",  # light vermilion (K = 8)
+    "fc_nca_k16": "#D94826",  # vermilion (K = 16)
+    "fc_nca_k32": "#9E2A12",  # deep vermilion (K = 32)
+    "fc_nca_hybrid": "#9E2A12",  # deep vermilion (Agnostic Scar-Gated Hybrid)
+    "unc_nca": "#2B2B2B",  # charcoal
+    "unc_nca_k32": "#6E6E6E",  # charcoal tint (Unc. NCA K = 32)
+    "unc_nca_reach": "#7A7A7A",  # charcoal tint (Unc. NCA + Reach. Mask)
+    "unc_nca_pinn": "#595959",  # charcoal tint (Soft-Penalty)
+    "unc_nca+clamp": "#7A7A7A",  # charcoal tint 1
     "unc_nca+mono_clamp": "#AEAEAE",  # charcoal tint 2
-    "unet": "#2E6F95",                # steel blue (2D U-Net GN)
-    "unet_nonorm": "#16425B",         # deep navy (2D U-Net No-Norm)
-    "unet_nonorm_reach": "#4A89AA",   # medium steel blue (No-Norm + Post-Hoc Reach.)
-    "unet_nonorm_tt": "#0B2938",      # darkest navy (No-Norm + Train-Time Reach.)
-    "unet_native128": "#7EB2CC",      # soft steel blue (Native 128 GN U-Net)
-    "unet_tiled": "#5E98B8",          # steel blue tint (Tiled Cosine)
-    "unet+clamp": "#6CA4C4",          # steel blue tint 1
-    "unet+mono_clamp": "#ADCDE0",     # steel blue tint 2
-    "unet_ln": "#ADCDE0",             # light steel blue (Per-Pixel LN)
-    "persistence": "#8C8C8C",         # neutral gray
-    "rule_ca": "#8C8C8C",             # neutral gray
+    "unet": "#2E6F95",  # steel blue (2D U-Net GN)
+    "unet_nonorm": "#16425B",  # deep navy (2D U-Net No-Norm)
+    "unet_nonorm_reach": "#4A89AA",  # medium steel blue (No-Norm + Post-Hoc Reach.)
+    "unet_nonorm_tt": "#0B2938",  # darkest navy (No-Norm + Train-Time Reach.)
+    "unet_native128": "#7EB2CC",  # soft steel blue (Native 128 GN U-Net)
+    "unet_tiled": "#5E98B8",  # steel blue tint (Tiled Cosine)
+    "unet+clamp": "#6CA4C4",  # steel blue tint 1
+    "unet+mono_clamp": "#ADCDE0",  # steel blue tint 2
+    "unet_ln": "#ADCDE0",  # light steel blue (Per-Pixel LN)
+    "persistence": "#8C8C8C",  # neutral gray
+    "rule_ca": "#8C8C8C",  # neutral gray
 }
 
 HATCHES = {
@@ -157,15 +157,20 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
         return next(r for r in pinn if r["regime"] == reg)
 
     def n_row(reg: str) -> dict:
-        return next(r for r in norm if r["regime"] == reg and r["model"] == "unet_pixel_ln")
+        return next(
+            r for r in norm if r["regime"] == reg and r["model"] == "unet_pixel_ln"
+        )
 
     def s3_row(reg: str, model: str) -> dict:
         return next(r for r in syn_v3 if r["regime"] == reg and r["model"] == model)
 
     def r3_row(model: str) -> dict:
         return next(
-            r for r in reach
-            if r["benchmark"] == "Synthetic" and r["model"] == model and abs(float(r["tau"]) - 0.01) < 1e-9
+            r
+            for r in reach
+            if r["benchmark"] == "Synthetic"
+            and r["model"] == model
+            and abs(float(r["tau"]) - 0.01) < 1e-9
         )
 
     t_cos = next(r for r in tiled if r["variant"] == "unet_tiled_cosine")
@@ -184,23 +189,75 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[0, 0]
     ax.set_axisbelow(True)
     scale_items = [
-        ("FC-NCA\nv1", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
-        ("FC-NCA\n+8-fire", float(fc8["iou_256_mean"]), float(fc8["iou_256_std"]), "fc_nca_8"),
-        ("Unc.\nNCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
-        ("U-Net\nGN", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
-        ("U-Net\nTiled", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
-        ("U-Net\nLN", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
-        ("U-Net\nNo-Norm", float(nn_pt0["iou_256_mean"]), float(nn_pt0["iou_256_std"]), "unet_nonorm"),
-        ("No-Norm\n+ PH", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
-        ("No-Norm\n+ TT", float(nn_tt_syn["iou_256_mean"]), float(nn_tt_syn["iou_256_std"]), "unet_nonorm_tt"),
+        (
+            "FC-NCA\nv1",
+            float(fc_fin_256["iou_mean"]),
+            float(fc_fin_256["iou_std"]),
+            "fc_nca",
+        ),
+        (
+            "FC-NCA\n+8-fire",
+            float(fc8["iou_256_mean"]),
+            float(fc8["iou_256_std"]),
+            "fc_nca_8",
+        ),
+        (
+            "Unc.\nNCA",
+            float(c_row("zeroshot256", "unc_nca")["iou_mean"]),
+            float(c_row("zeroshot256", "unc_nca")["iou_std"]),
+            "unc_nca",
+        ),
+        (
+            "U-Net\nGN",
+            float(c_row("zeroshot256", "unet")["iou_mean"]),
+            float(c_row("zeroshot256", "unet")["iou_std"]),
+            "unet",
+        ),
+        (
+            "U-Net\nTiled",
+            float(t_cos["iou_mean"]),
+            float(t_cos["iou_std"]),
+            "unet_tiled",
+        ),
+        (
+            "U-Net\nLN",
+            float(n_row("zeroshot256")["iou_mean"]),
+            float(n_row("zeroshot256")["iou_std"]),
+            "unet_ln",
+        ),
+        (
+            "U-Net\nNo-Norm",
+            float(nn_pt0["iou_256_mean"]),
+            float(nn_pt0["iou_256_std"]),
+            "unet_nonorm",
+        ),
+        (
+            "No-Norm\n+ PH",
+            float(nn_reach["iou_256_mean"]),
+            float(nn_reach["iou_256_std"]),
+            "unet_nonorm_reach",
+        ),
+        (
+            "No-Norm\n+ TT",
+            float(nn_tt_syn["iou_256_mean"]),
+            float(nn_tt_syn["iou_256_std"]),
+            "unet_nonorm_tt",
+        ),
     ]
     xs = np.arange(len(scale_items))
     for j, (lbl, m, s, key) in enumerate(scale_items):
         ye = _bounded_yerr([m], [s], lo=0.0, hi=1.0)
         ax.bar(
-            xs[j], m, width=0.68, yerr=ye, color=PALETTE[key], hatch=HATCHES[key],
-            edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.3, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xs[j],
+            m,
+            width=0.68,
+            yerr=ye,
+            color=PALETTE[key],
+            hatch=HATCHES[key],
+            edgecolor="#1F1F1F" if HATCHES[key] else "none",
+            linewidth=0.5,
+            capsize=2.3,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xs)
     ax.set_xticklabels([x[0] for x in scale_items], fontsize=8.0)
@@ -227,20 +284,46 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
         ma, sa = float(ra["iou_64_mean"]), float(ra["iou_64_std"])
         mb, sb = float(rb["iou_64_mean"]), float(rb["iou_64_std"])
         ax.bar(
-            xm[j] - bwm / 2, ma, width=bwm * 0.92, yerr=_bounded_yerr([ma], [sa], lo=0.0, hi=1.0),
-            color=PALETTE[pkey], capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xm[j] - bwm / 2,
+            ma,
+            width=bwm * 0.92,
+            yerr=_bounded_yerr([ma], [sa], lo=0.0, hi=1.0),
+            color=PALETTE[pkey],
+            capsize=2.4,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
         ax.bar(
-            xm[j] + bwm / 2, mb, width=bwm * 0.92, yerr=_bounded_yerr([mb], [sb], lo=0.0, hi=1.0),
-            color=PALETTE[pkey], alpha=0.50, hatch="//", edgecolor="#1F1F1F", linewidth=0.5,
-            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xm[j] + bwm / 2,
+            mb,
+            width=bwm * 0.92,
+            yerr=_bounded_yerr([mb], [sb], lo=0.0, hi=1.0),
+            color=PALETTE[pkey],
+            alpha=0.50,
+            hatch="//",
+            edgecolor="#1F1F1F",
+            linewidth=0.5,
+            capsize=2.4,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.legend(
         handles=[
-            Patch(facecolor="#555555", edgecolor="none", label="Regime A (7.3% GT fuel inc.)"),
-            Patch(facecolor="#555555", alpha=0.50, hatch="//", edgecolor="#1F1F1F", label="Regime B (12.7% GT fuel inc.)"),
+            Patch(
+                facecolor="#555555",
+                edgecolor="none",
+                label="Regime A (7.3% GT fuel inc.)",
+            ),
+            Patch(
+                facecolor="#555555",
+                alpha=0.50,
+                hatch="//",
+                edgecolor="#1F1F1F",
+                label="Regime B (12.7% GT fuel inc.)",
+            ),
         ],
-        frameon=False, loc="upper left", fontsize=8.2, ncol=1,
+        frameon=False,
+        loc="upper left",
+        fontsize=8.2,
+        ncol=1,
     )
     ax.set_xticks(xm)
     ax.set_xticklabels([x[0] for x in mis_models], fontsize=8.2)
@@ -253,21 +336,62 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[0, 2]
     ax.set_axisbelow(True)
     inc_items = [
-        ("FC-NCA\nv1", float(fc_fin_64["fuel_inc_pct_mean"]), float(fc_fin_64["fuel_inc_pct_std"]), "fc_nca"),
-        ("Unc.\nNCA", float(c_row("test64", "unc_nca")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca")["fuel_inc_pct_std"]), "unc_nca"),
-        ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_std"]), "unc_nca+mono_clamp"),
-        ("Soft-\nPenalty", float(p_row("test64")["fuel_inc_pct_mean"]), float(p_row("test64")["fuel_inc_pct_std"]), "unc_nca_pinn"),
-        ("U-Net\nGN", float(c_row("test64", "unet")["fuel_inc_pct_mean"]), float(c_row("test64", "unet")["fuel_inc_pct_std"]), "unet"),
-        ("U-Net\nNo-Norm", float(nn_pt0["inc_64_mean"]), float(nn_pt0["inc_64_std"]), "unet_nonorm"),
-        ("No-Norm\n+ Reach.", float(nn_reach["inc_64_mean"]), float(nn_reach["inc_64_std"]), "unet_nonorm_reach"),
+        (
+            "FC-NCA\nv1",
+            float(fc_fin_64["fuel_inc_pct_mean"]),
+            float(fc_fin_64["fuel_inc_pct_std"]),
+            "fc_nca",
+        ),
+        (
+            "Unc.\nNCA",
+            float(c_row("test64", "unc_nca")["fuel_inc_pct_mean"]),
+            float(c_row("test64", "unc_nca")["fuel_inc_pct_std"]),
+            "unc_nca",
+        ),
+        (
+            "Unc.\n+ mono",
+            float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_mean"]),
+            float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_std"]),
+            "unc_nca+mono_clamp",
+        ),
+        (
+            "Soft-\nPenalty",
+            float(p_row("test64")["fuel_inc_pct_mean"]),
+            float(p_row("test64")["fuel_inc_pct_std"]),
+            "unc_nca_pinn",
+        ),
+        (
+            "U-Net\nGN",
+            float(c_row("test64", "unet")["fuel_inc_pct_mean"]),
+            float(c_row("test64", "unet")["fuel_inc_pct_std"]),
+            "unet",
+        ),
+        (
+            "U-Net\nNo-Norm",
+            float(nn_pt0["inc_64_mean"]),
+            float(nn_pt0["inc_64_std"]),
+            "unet_nonorm",
+        ),
+        (
+            "No-Norm\n+ Reach.",
+            float(nn_reach["inc_64_mean"]),
+            float(nn_reach["inc_64_std"]),
+            "unet_nonorm_reach",
+        ),
     ]
     xi = np.arange(len(inc_items))
     for j, (lbl, m, s, key) in enumerate(inc_items):
         ax.bar(
-            xi[j], m, width=0.68, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
-            color=PALETTE[key], hatch=HATCHES[key],
-            edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xi[j],
+            m,
+            width=0.68,
+            yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
+            color=PALETTE[key],
+            hatch=HATCHES[key],
+            edgecolor="#1F1F1F" if HATCHES[key] else "none",
+            linewidth=0.5,
+            capsize=2.4,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xi)
     ax.set_xticklabels([x[0] for x in inc_items], fontsize=8.0)
@@ -320,8 +444,20 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
         return ms, sd
 
     for ax_fb, metric, title, ylabel, ylim in (
-        (axes[1, 0], "containment_pct", "(d) Firebreak containment (%)", "Contained (%)", (0.0, 108.0)),
-        (axes[1, 1], "break_regrowth_pct", "(e) Fuel regrowth inside firebreak (%)", "Cell-steps (%)", (0.0, 98.0)),
+        (
+            axes[1, 0],
+            "containment_pct",
+            "(d) Firebreak containment (%)",
+            "Contained (%)",
+            (0.0, 108.0),
+        ),
+        (
+            axes[1, 1],
+            "break_regrowth_pct",
+            "(e) Fuel regrowth inside firebreak (%)",
+            "Cell-steps (%)",
+            (0.0, 98.0),
+        ),
     ):
         ax_fb.set_axisbelow(True)
         xf = np.arange(len(widths))
@@ -331,10 +467,15 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             yerr = _bounded_yerr(ms, sd, lo=0.0, hi=100.0)
             ax_fb.bar(
                 xf + (j - (len(fb_variants) - 1) / 2.0) * bwf,
-                ms, width=bwf * 0.92, yerr=yerr,
-                color=PALETTE[vkey], hatch=HATCHES[vkey],
-                edgecolor="#1F1F1F" if HATCHES[vkey] else "none", linewidth=0.5,
-                capsize=2.0, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+                ms,
+                width=bwf * 0.92,
+                yerr=yerr,
+                color=PALETTE[vkey],
+                hatch=HATCHES[vkey],
+                edgecolor="#1F1F1F" if HATCHES[vkey] else "none",
+                linewidth=0.5,
+                capsize=2.0,
+                error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
                 label=vlbl,
             )
         ax_fb.set_xticks(xf)
@@ -348,21 +489,62 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[1, 2]
     ax.set_axisbelow(True)
     neg_items = [
-        ("FC-NCA\nv1", float(fc_fin_64["neg_fuel_pct_mean"]), float(fc_fin_64["neg_fuel_pct_std"]), "fc_nca"),
-        ("Unc.\nNCA", float(c_row("test64", "unc_nca")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca")["neg_fuel_pct_std"]), "unc_nca"),
-        ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_std"]), "unc_nca+mono_clamp"),
-        ("Soft-\nPenalty", float(p_row("test64")["neg_fuel_pct_mean"]), float(p_row("test64")["neg_fuel_pct_std"]), "unc_nca_pinn"),
-        ("U-Net\nGN", float(c_row("test64", "unet")["neg_fuel_pct_mean"]), float(c_row("test64", "unet")["neg_fuel_pct_std"]), "unet"),
-        ("U-Net\nNo-Norm", float(nn_pt0["neg_64_mean"]), float(nn_pt0["neg_64_std"]), "unet_nonorm"),
-        ("No-Norm\n+ Reach.", float(nn_reach["neg_64_mean"]), float(nn_reach["neg_64_std"]), "unet_nonorm_reach"),
+        (
+            "FC-NCA\nv1",
+            float(fc_fin_64["neg_fuel_pct_mean"]),
+            float(fc_fin_64["neg_fuel_pct_std"]),
+            "fc_nca",
+        ),
+        (
+            "Unc.\nNCA",
+            float(c_row("test64", "unc_nca")["neg_fuel_pct_mean"]),
+            float(c_row("test64", "unc_nca")["neg_fuel_pct_std"]),
+            "unc_nca",
+        ),
+        (
+            "Unc.\n+ mono",
+            float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_mean"]),
+            float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_std"]),
+            "unc_nca+mono_clamp",
+        ),
+        (
+            "Soft-\nPenalty",
+            float(p_row("test64")["neg_fuel_pct_mean"]),
+            float(p_row("test64")["neg_fuel_pct_std"]),
+            "unc_nca_pinn",
+        ),
+        (
+            "U-Net\nGN",
+            float(c_row("test64", "unet")["neg_fuel_pct_mean"]),
+            float(c_row("test64", "unet")["neg_fuel_pct_std"]),
+            "unet",
+        ),
+        (
+            "U-Net\nNo-Norm",
+            float(nn_pt0["neg_64_mean"]),
+            float(nn_pt0["neg_64_std"]),
+            "unet_nonorm",
+        ),
+        (
+            "No-Norm\n+ Reach.",
+            float(nn_reach["neg_64_mean"]),
+            float(nn_reach["neg_64_std"]),
+            "unet_nonorm_reach",
+        ),
     ]
     xn = np.arange(len(neg_items))
     for j, (lbl, m, s, key) in enumerate(neg_items):
         ax.bar(
-            xn[j], m, width=0.68, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
-            color=PALETTE[key], hatch=HATCHES[key],
-            edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
-            capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            xn[j],
+            m,
+            width=0.68,
+            yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
+            color=PALETTE[key],
+            hatch=HATCHES[key],
+            edgecolor="#1F1F1F" if HATCHES[key] else "none",
+            linewidth=0.5,
+            capsize=2.4,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xn)
     ax.set_xticklabels([x[0] for x in neg_items], fontsize=8.0)
@@ -373,8 +555,14 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
 
     handles, labels = axes[1, 0].get_legend_handles_labels()
     fig.legend(
-        handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.006),
-        ncol=4, frameon=False, columnspacing=1.3, fontsize=9.0,
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.006),
+        ncol=4,
+        frameon=False,
+        columnspacing=1.3,
+        fontsize=9.0,
     )
     fig.tight_layout(rect=(0.0, 0.085, 1.0, 1.0))
     fig.savefig(out_dir / "fig1_clamp_ablation.png", dpi=300)
@@ -401,7 +589,9 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
 
     fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.2))
     for m in models:
-        sub = sorted([r for r in all_steps if r["model"] == m], key=lambda r: int(r["step"]))
+        sub = sorted(
+            [r for r in all_steps if r["model"] == m], key=lambda r: int(r["step"])
+        )
         xs = [int(r["step"]) for r in sub]
         col = PALETTE[m]
         ls_main = "--" if m == "fc_nca_t0" else "-"
@@ -411,32 +601,59 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
         y_iou = [float(r["iou_mean"]) for r in sub]
         s_iou = [float(r["iou_std"]) for r in sub]
         axes[0].errorbar(
-            xs, y_iou, yerr=_bounded_yerr(y_iou, s_iou, lo=0.0, hi=1.0),
-            color=col, linestyle=ls_main, marker=mk, markersize=5.2,
-            linewidth=lw, capsize=2.2, label=legend_map[m],
+            xs,
+            y_iou,
+            yerr=_bounded_yerr(y_iou, s_iou, lo=0.0, hi=1.0),
+            color=col,
+            linestyle=ls_main,
+            marker=mk,
+            markersize=5.2,
+            linewidth=lw,
+            capsize=2.2,
+            label=legend_map[m],
         )
 
         y_rec = [float(r["recall_mean"]) for r in sub]
         s_rec = [float(r["recall_std"]) for r in sub]
         y_pre = [float(r["precision_mean"]) for r in sub]
         axes[1].errorbar(
-            xs, y_rec, yerr=_bounded_yerr(y_rec, s_rec, lo=0.0, hi=1.0),
-            color=col, linestyle=ls_main, marker=mk, markersize=4.8,
-            linewidth=lw, capsize=2.0,
+            xs,
+            y_rec,
+            yerr=_bounded_yerr(y_rec, s_rec, lo=0.0, hi=1.0),
+            color=col,
+            linestyle=ls_main,
+            marker=mk,
+            markersize=4.8,
+            linewidth=lw,
+            capsize=2.0,
         )
         axes[1].plot(
-            xs, y_pre, color=col, linestyle=":", marker="x", markersize=4.8,
-            linewidth=1.3, alpha=0.85,
+            xs,
+            y_pre,
+            color=col,
+            linestyle=":",
+            marker="x",
+            markersize=4.8,
+            linewidth=1.3,
+            alpha=0.85,
         )
 
-        fsub = sorted([r for r in all_fs if r["model"] == m], key=lambda r: int(r["start_t0"]))
+        fsub = sorted(
+            [r for r in all_fs if r["model"] == m], key=lambda r: int(r["start_t0"])
+        )
         txs = [int(r["start_t0"]) for r in fsub]
         ty = [float(r["one_step_iou_mean"]) for r in fsub]
         ts = [float(r["one_step_iou_std"]) for r in fsub]
         axes[2].errorbar(
-            txs, ty, yerr=_bounded_yerr(ty, ts, lo=0.0, hi=1.0),
-            color=col, linestyle=ls_main, marker=mk, markersize=5.2,
-            linewidth=lw, capsize=2.2,
+            txs,
+            ty,
+            yerr=_bounded_yerr(ty, ts, lo=0.0, hi=1.0),
+            color=col,
+            linestyle=ls_main,
+            marker=mk,
+            markersize=5.2,
+            linewidth=lw,
+            capsize=2.2,
         )
 
     for ax in (axes[0], axes[1]):
@@ -461,7 +678,14 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
     axes[2].set_title(r"(c) One-step IoU by starting time $t_0$", pad=6)
 
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=len(models), frameon=False)
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.005),
+        ncol=len(models),
+        frameon=False,
+    )
     fig.tight_layout(rect=(0.0, 0.085, 1.0, 1.0))
     fig.savefig(out_dir / "fig2_step1_diagnosis.png", dpi=300)
     plt.close(fig)
@@ -470,14 +694,22 @@ def make_fig2_step1_diagnosis(out_dir: Path) -> None:
 def make_fig3_ndws_benchmark(out_dir: Path) -> None:
     summary = {r["model"]: r for r in _read_csv(Path("outputs/ndws/ndws_summary.csv"))}
     k_ab = _read_csv(Path("outputs/rebuttal/ndws_k_ablation.csv"))
-    u_bands = {r["subset"]: r for r in _read_csv(Path("outputs/rebuttal/ndws_unet_bands.csv"))}
+    u_bands = {
+        r["subset"]: r for r in _read_csv(Path("outputs/rebuttal/ndws_unet_bands.csv"))
+    }
     unc_k32 = _read_csv(Path("outputs/rebuttal_v2/ndws_unc_k32.csv"))
     tau_cb = _read_csv(Path("outputs/rebuttal_v2/cross_benchmark_tau.csv"))
     reach = _read_csv(Path("outputs/rebuttal_v3/reachability_mask_ablation.csv"))
     tt_v4 = _read_csv(Path("outputs/rebuttal_v4/unet_nonorm_traintime_mask.csv"))
 
-    fc_fin_ndws = next(r for r in tau_cb if r["benchmark"] == "NDWS_K8" and abs(float(r["tau"]) - 0.01) < 1e-9)
-    unc_reach_k8 = next(r for r in reach if r["benchmark"] == "NDWS" and r["model"] == "unc_nca_k8")
+    fc_fin_ndws = next(
+        r
+        for r in tau_cb
+        if r["benchmark"] == "NDWS_K8" and abs(float(r["tau"]) - 0.01) < 1e-9
+    )
+    unc_reach_k8 = next(
+        r for r in reach if r["benchmark"] == "NDWS" and r["model"] == "unc_nca_k8"
+    )
     unet_tt_ndws = next(r for r in tt_v4 if r["benchmark"] == "NDWS_K8")
 
     fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.4))
@@ -499,11 +731,16 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
         ms = [float(rec[f"{mk}_mean"]) for mk, _ in metrics]
         sd = [float(rec[f"{mk}_std"]) for mk, _ in metrics]
         ax0.bar(
-            x0 + (j - 2.0) * bw0, ms, width=bw0 * 0.90,
+            x0 + (j - 2.0) * bw0,
+            ms,
+            width=bw0 * 0.90,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=1.0),
-            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
-            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
-            capsize=1.9, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            color=PALETTE[pkey],
+            hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none",
+            linewidth=0.5,
+            capsize=1.9,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
             label=lbl,
         )
     ax0.set_xticks(x0)
@@ -539,18 +776,27 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
             if src_key == "unet":
                 rec = u_bands[sk]
             elif src_key == "unc_k32":
-                rec = next(r for r in unc_k32 if r["model"] == "unc_nca_k32" and r["subset"] == sk)
+                rec = next(
+                    r
+                    for r in unc_k32
+                    if r["model"] == "unc_nca_k32" and r["subset"] == sk
+                )
             else:
                 kv = int(src_key.split("k")[1])
                 rec = next(r for r in k_ab if int(r["K"]) == kv and r["subset"] == sk)
             ms.append(float(rec["pr_auc_mean"]))
             sd.append(float(rec["pr_auc_std"]))
         ax1.bar(
-            x1 + (j - 2.0) * bw1, ms, width=bw1 * 0.90,
+            x1 + (j - 2.0) * bw1,
+            ms,
+            width=bw1 * 0.90,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=1.0),
-            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
-            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
-            capsize=1.8, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            color=PALETTE[pkey],
+            hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none",
+            linewidth=0.5,
+            capsize=1.8,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
             label=lbl,
         )
     ax1.set_xticks(x1)
@@ -575,16 +821,25 @@ def make_fig3_ndws_benchmark(out_dir: Path) -> None:
         sd = [100.0 * float(summary[m][f"{vk}_std"]) for vk, _ in v_specs]
         yerr = _bounded_yerr(ms, sd, lo=0.0, hi=100.0)
         bars = ax2.bar(
-            x2 + (j - 0.5) * bw2, ms, width=bw2 * 0.90, yerr=yerr,
-            color=PALETTE[m], capsize=2.8,
+            x2 + (j - 0.5) * bw2,
+            ms,
+            width=bw2 * 0.90,
+            yerr=yerr,
+            color=PALETTE[m],
+            capsize=2.8,
             error_kw={"elinewidth": 1.0, "ecolor": "#222222"},
             label="FC-NCA (Final)" if m == "fc_nca" else DISPLAY_NAMES[m],
         )
         for bar, val, up in zip(bars, ms, yerr[1]):
             label_y = min(val + up + 1.8, 99.0) if val > 0.1 else 2.0
             ax2.text(
-                bar.get_x() + bar.get_width() / 2.0, label_y, f"{val:.1f}%",
-                ha="center", va="bottom", fontsize=8.0, color="#1F1F1F",
+                bar.get_x() + bar.get_width() / 2.0,
+                label_y,
+                f"{val:.1f}%",
+                ha="center",
+                va="bottom",
+                fontsize=8.0,
+                color="#1F1F1F",
             )
     ax2.set_xticks(x2)
     ax2.set_xticklabels([lbl for _, lbl in v_specs])
@@ -616,12 +871,35 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
 
     for ax, gsize, marker, title, model_list in (
         (
-            axes[0], 64, "o", "(a) 64×64 test horizon curve (375 m)",
-            ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence"),
+            axes[0],
+            64,
+            "o",
+            "(a) 64×64 test horizon curve (375 m)",
+            (
+                "v1_8fire_K6",
+                "fc_nca_weak",
+                "fc_nca",
+                "unc_nca",
+                "unet",
+                "unet_nonorm",
+                "persistence",
+            ),
         ),
         (
-            axes[1], 128, "s", "(b) 128×128 horizon curve (zero-shot & native)",
-            ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "unet_native128", "persistence"),
+            axes[1],
+            128,
+            "s",
+            "(b) 128×128 horizon curve (zero-shot & native)",
+            (
+                "v1_8fire_K6",
+                "fc_nca_weak",
+                "fc_nca",
+                "unc_nca",
+                "unet",
+                "unet_nonorm",
+                "unet_native128",
+                "persistence",
+            ),
         ),
     ):
         for m in model_list:
@@ -632,7 +910,11 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
             ms = np.array([float(r["pr_auc_mean"]) for r in sub])
             sd = np.array([float(r["pr_auc_std"]) for r in sub])
             lw = 2.3 if m == "v1_8fire_K6" else (1.9 if m == "fc_nca_weak" else 1.6)
-            pkey = "fc_nca_8" if m == "v1_8fire_K6" else ("fc_nca_base" if m == "fc_nca" else m)
+            pkey = (
+                "fc_nca_8"
+                if m == "v1_8fire_K6"
+                else ("fc_nca_base" if m == "fc_nca" else m)
+            )
             if m in ("persistence", "fc_nca"):
                 ls = "--"
             elif m == "unet_nonorm":
@@ -650,11 +932,23 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
             else:
                 lbl = DISPLAY_NAMES[m]
             ax.plot(
-                days, ms, marker=marker, markersize=4.6, linewidth=lw,
-                linestyle=ls, color=PALETTE[pkey], label=lbl,
+                days,
+                ms,
+                marker=marker,
+                markersize=4.6,
+                linewidth=lw,
+                linestyle=ls,
+                color=PALETTE[pkey],
+                label=lbl,
             )
             if np.any(sd > 0) and m not in ("unet_native128",):
-                ax.fill_between(days, np.maximum(0.0, ms - sd), ms + sd, color=PALETTE[pkey], alpha=0.10)
+                ax.fill_between(
+                    days,
+                    np.maximum(0.0, ms - sd),
+                    ms + sd,
+                    color=PALETTE[pkey],
+                    alpha=0.10,
+                )
         ax.set_xticks(days)
         ax.set_xlabel("Forecast horizon (days)")
         ax.set_ylabel("PR-AUC (valid pixels)")
@@ -666,34 +960,65 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.set_axisbelow(True)
     grids = (64, 128)
     x2 = np.arange(len(grids))
-    bar_models = ("v1_8fire_K6", "fc_nca_weak", "fc_nca", "unc_nca", "unet", "unet_nonorm", "persistence")
+    bar_models = (
+        "v1_8fire_K6",
+        "fc_nca_weak",
+        "fc_nca",
+        "unc_nca",
+        "unet",
+        "unet_nonorm",
+        "persistence",
+    )
     bw2 = 0.115
     for j, m in enumerate(bar_models):
         ms, sd = [], []
         for g in grids:
             if m == "v1_8fire_K6":
-                rec = next(r for r in v2_sup if int(r["grid_size"]) == g and r["model"] == "v1_8fire_K6")
+                rec = next(
+                    r
+                    for r in v2_sup
+                    if int(r["grid_size"]) == g and r["model"] == "v1_8fire_K6"
+                )
                 ms.append(float(rec["reburn_fp_pct_mean"]))
                 sd.append(float(rec["reburn_fp_pct_std"]))
             elif m == "fc_nca_weak":
-                rec = next(r for r in weak_sup if int(r["grid_size"]) == g and r["model"] == "fc_nca_weak")
+                rec = next(
+                    r
+                    for r in weak_sup
+                    if int(r["grid_size"]) == g and r["model"] == "fc_nca_weak"
+                )
                 ms.append(float(rec["reburn_fp_pct_mean"]))
                 sd.append(float(rec["reburn_fp_pct_std"]))
             elif m == "unet_nonorm":
-                rec = next(r for r in strong_sup if int(r["grid_size"]) == g and r["model"] == "unet_nonorm")
+                rec = next(
+                    r
+                    for r in strong_sup
+                    if int(r["grid_size"]) == g and r["model"] == "unet_nonorm"
+                )
                 ms.append(float(rec["reburn_fp_pct_mean"]))
                 sd.append(float(rec["reburn_fp_pct_std"]))
             else:
-                rec = next(r for r in summary if int(r["grid_size"]) == g and r["model"] == m)
+                rec = next(
+                    r for r in summary if int(r["grid_size"]) == g and r["model"] == m
+                )
                 ms.append(100.0 * float(rec["reburn_rate_mean"]))
                 sd.append(100.0 * float(rec["reburn_rate_std"]))
-        pkey = "fc_nca_8" if m == "v1_8fire_K6" else ("fc_nca_base" if m == "fc_nca" else m)
+        pkey = (
+            "fc_nca_8"
+            if m == "v1_8fire_K6"
+            else ("fc_nca_base" if m == "fc_nca" else m)
+        )
         ax2.bar(
-            x2 + (j - 3.0) * bw2, ms, width=bw2 * 0.88,
+            x2 + (j - 3.0) * bw2,
+            ms,
+            width=bw2 * 0.88,
             yerr=_bounded_yerr(ms, sd, lo=0.0, hi=100.0),
-            color=PALETTE[pkey], hatch=HATCHES.get(pkey),
-            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none", linewidth=0.5,
-            capsize=1.8, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
+            color=PALETTE[pkey],
+            hatch=HATCHES.get(pkey),
+            edgecolor="#1F1F1F" if HATCHES.get(pkey) else "none",
+            linewidth=0.5,
+            capsize=1.8,
+            error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax2.set_xticks(x2)
     ax2.set_xticklabels(["64×64 test", "128×128 zero-shot"])
@@ -703,7 +1028,15 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.grid(axis="x", visible=False)
 
     handles, labels = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=4, frameon=False, fontsize=8.8)
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.005),
+        ncol=4,
+        frameon=False,
+        fontsize=8.8,
+    )
     fig.tight_layout(rect=(0.0, 0.13, 1.0, 1.0))
     fig.savefig(out_dir / "fig4_wsts_benchmark.png", dpi=300)
     plt.close(fig)
@@ -736,7 +1069,9 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
     existing = load_existing_synthetic_models(seeds=[42], device=dev)
     m_8f = FuelConservingNCA8Fire(4, 6, (128, 64), fire_eps=1.0e-2).to(dev)
     m_8f.load_state_dict(
-        _load_ckpt_state(Path("outputs/fc_nca_v2/checkpoints/syn_v1_8fire/seed_42/best.pt"), dev)
+        _load_ckpt_state(
+            Path("outputs/fc_nca_v2/checkpoints/syn_v1_8fire/seed_42/best.pt"), dev
+        )
     )
     m_8f.eval()
     map_models = [
@@ -753,18 +1088,33 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
     for sc in scens:
         prot = sc["protected"]
         pf8_20, _ = rollout_model_thinning(m_8f, sc, 0.20, protocol="B")
-        pfph_20, _ = rollout_model_thinning(existing["unet_nonorm_ph_pt0"][42], sc, 0.20, protocol="B")
-        pft_20, _ = rollout_model_thinning(existing["unet_nonorm_tt"][42], sc, 0.20, protocol="B")
+        pfph_20, _ = rollout_model_thinning(
+            existing["unet_nonorm_ph_pt0"][42], sc, 0.20, protocol="B"
+        )
+        pft_20, _ = rollout_model_thinning(
+            existing["unet_nonorm_tt"][42], sc, 0.20, protocol="B"
+        )
         b8 = float(((pf8_20.max(dim=1).values >= thr) & prot).sum().item())
         bph = float(((pfph_20.max(dim=1).values >= thr) & prot).sum().item())
         bt = float(((pft_20.max(dim=1).values >= thr) & prot).sum().item())
-        score = (1000.0 if b8 == 0 else -b8 * 20.0) + (800.0 if bph == 0 else -bph * 10.0) + min(bt, 400.0)
+        score = (
+            (1000.0 if b8 == 0 else -b8 * 20.0)
+            + (800.0 if bph == 0 else -bph * 10.0)
+            + min(bt, 400.0)
+        )
         if score > best_score:
             best_score = score
             best_sc = sc
 
     fig = plt.figure(figsize=(15.2, 5.2))
-    gs = GridSpec(2, 6, figure=fig, width_ratios=[1.15, 1.15, 0.95, 0.95, 0.95, 0.95], wspace=0.14, hspace=0.26)
+    gs = GridSpec(
+        2,
+        6,
+        figure=fig,
+        width_ratios=[1.15, 1.15, 0.95, 0.95, 0.95, 0.95],
+        wspace=0.14,
+        hspace=0.26,
+    )
 
     # Panel (a): Dose-response attenuation curve (left 2 columns spanning both rows)
     ax_c = fig.add_subplot(gs[:, 0:2])
@@ -773,19 +1123,55 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
         ("ground_truth", "Ground Truth", "#111111", "--", "o", 2.2),
         ("v1_8fire", "FC-NCA + 8-fire (16k)", PALETTE["fc_nca_8"], "-", "o", 2.3),
         ("v2_surface", "Anisotropic NCA (9k)", "#C96A1B", ":", "^", 1.9),
-        ("unet_nonorm_ph_pt0", "U-Net (No-Norm) + PH (266k)", PALETTE["unet_nonorm_reach"], "-", "v", 2.1),
+        (
+            "unet_nonorm_ph_pt0",
+            "U-Net (No-Norm) + PH (266k)",
+            PALETTE["unet_nonorm_reach"],
+            "-",
+            "v",
+            2.1,
+        ),
         ("fc_nca_v1", "FC-NCA v1 (15k)", PALETTE["fc_nca_base"], "--", "s", 1.8),
-        ("unet_nonorm_tt", "U-Net (No-Norm) + TT (266k)", PALETTE["unet_nonorm_tt"], "-", "s", 2.1),
-        ("unet_nonorm_unmasked", "U-Net (No-Norm) unmasked", PALETTE["unet_nonorm"], "-.", "D", 1.7),
+        (
+            "unet_nonorm_tt",
+            "U-Net (No-Norm) + TT (266k)",
+            PALETTE["unet_nonorm_tt"],
+            "-",
+            "s",
+            2.1,
+        ),
+        (
+            "unet_nonorm_unmasked",
+            "U-Net (No-Norm) unmasked",
+            PALETTE["unet_nonorm"],
+            "-.",
+            "D",
+            1.7,
+        ),
     ]
     x_pos = np.arange(len(ratios))
     for mkey, lbl, col, ls, mk, lw in curve_specs:
         sub = {float(r["retained_ratio"]): r for r in thin_b if r["model"] == mkey}
         ys = np.array([float(sub[rv]["att_micro_mean"]) for rv in ratios])
         sd = np.array([float(sub[rv]["att_micro_std"]) for rv in ratios])
-        ax_c.plot(x_pos, ys, color=col, linestyle=ls, marker=mk, markersize=5.2, linewidth=lw, label=lbl)
+        ax_c.plot(
+            x_pos,
+            ys,
+            color=col,
+            linestyle=ls,
+            marker=mk,
+            markersize=5.2,
+            linewidth=lw,
+            label=lbl,
+        )
         if np.any(sd > 0):
-            ax_c.fill_between(x_pos, np.clip(ys - sd, 0.0, 1.1), np.clip(ys + sd, 0.0, 1.1), color=col, alpha=0.12)
+            ax_c.fill_between(
+                x_pos,
+                np.clip(ys - sd, 0.0, 1.1),
+                np.clip(ys + sd, 0.0, 1.1),
+                color=col,
+                alpha=0.12,
+            )
     ax_c.set_xticks(x_pos)
     ax_c.set_xticklabels([f"{int(round(r * 100))}%" for r in ratios], fontsize=8.4)
     ax_c.set_xlabel("Fuel retained inside width-3 strip (r)")
@@ -798,16 +1184,22 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
     u0_np = best_sc["pre_u"][0, 8, 0].detach().cpu().numpy()
     fb_np = best_sc["fb_mask"][0, 0].detach().cpu().numpy()
     prot_np = best_sc["protected"][0, 0].detach().cpu().numpy()
-    pre_burn_np = (best_sc["pre_f"][0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+    pre_burn_np = (
+        (best_sc["pre_f"][0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+    )
 
-    for row_idx, (r_val, row_lbl) in enumerate(((0.20, "r = 20%\n(thinned)"), (0.00, "r = 0%\n(firebreak)"))):
+    for row_idx, (r_val, row_lbl) in enumerate(
+        ((0.20, "r = 20%\n(thinned)"), (0.00, "r = 0%\n(firebreak)"))
+    ):
         for col_idx, (title, mod) in enumerate(map_models):
             ax = fig.add_subplot(gs[row_idx, 2 + col_idx])
             if mod is None:
                 post_f = best_sc["gt_post_f"][r_val]
             else:
                 post_f, _ = rollout_model_thinning(mod, best_sc, r_val, protocol="B")
-            post_burn = (post_f[0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+            post_burn = (
+                (post_f[0, :, 0].max(dim=0).values >= thr).detach().cpu().numpy()
+            )
             bleed_mask = post_burn & prot_np
             front_burn = (pre_burn_np | post_burn) & (~prot_np)
             n_bleed = int(bleed_mask.sum())
@@ -820,7 +1212,9 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
             rgb[..., 1] = 0.96 - 0.14 * fuel_eff
             rgb[..., 2] = 0.90 - 0.28 * fuel_eff
             # Highlight barrier strip lightly in slate-gray
-            rgb[fb_np] = 0.78 * rgb[fb_np] + 0.22 * np.array([0.45, 0.50, 0.55], dtype=np.float32)
+            rgb[fb_np] = 0.78 * rgb[fb_np] + 0.22 * np.array(
+                [0.45, 0.50, 0.55], dtype=np.float32
+            )
             # Burned area on upwind side (amber-orange)
             rgb[front_burn] = np.array([0.92, 0.55, 0.18], dtype=np.float32)
             # Bleed-through behind barrier (deep crimson)
@@ -828,7 +1222,13 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
 
             ax.imshow(rgb, origin="upper", interpolation="nearest")
             # Outline the thinned/cleared strip edges cleanly
-            ax.contour(fb_np.astype(float), levels=[0.5], colors=["#222222"], linewidths=0.75, linestyles="--")
+            ax.contour(
+                fb_np.astype(float),
+                levels=[0.5],
+                colors=["#222222"],
+                linewidths=0.75,
+                linestyles="--",
+            )
             ax.set_xticks([])
             ax.set_yticks([])
             for sp in ax.spines.values():
@@ -841,15 +1241,24 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
                 ax.set_ylabel(row_lbl, fontsize=8.6, fontweight="bold")
             badge_col = "#1B6B3A" if n_bleed == 0 else "#A81820"
             ax.text(
-                0.04, 0.05, f"behind: {n_bleed} px",
-                transform=ax.transAxes, fontsize=7.4, fontweight="bold", color=badge_col,
+                0.04,
+                0.05,
+                f"behind: {n_bleed} px",
+                transform=ax.transAxes,
+                fontsize=7.4,
+                fontweight="bold",
+                color=badge_col,
                 bbox=dict(facecolor="white", alpha=0.84, edgecolor="none", pad=1.5),
             )
 
     fig.text(
-        0.68, 0.955,
+        0.68,
+        0.955,
         "(b) Representative Case Study 2 scenario (orange: upwind burn; red: breach behind width-3 strip)",
-        ha="center", va="top", fontsize=9.8, fontweight="bold",
+        ha="center",
+        va="top",
+        fontsize=9.8,
+        fontweight="bold",
     )
     fig.subplots_adjust(left=0.055, right=0.99, top=0.86, bottom=0.12)
     fig.savefig(out_dir / "fig5_thinning_qualitative.png", dpi=300)

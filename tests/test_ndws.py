@@ -75,9 +75,15 @@ def test_ndws_dataset_contract_and_normalization(tmp_path):
 
     # Outlier clipping & bounded normalization
     assert torch.isfinite(item["static"]).all()
-    assert item["static"][0].min().item() >= 0.0 and item["static"][0].max().item() <= 1.0
-    assert item["static"][1].min().item() >= -1.0 and item["static"][1].max().item() <= 1.0
-    assert item["static"][2].min().item() >= -1.0 and item["static"][2].max().item() <= 1.0
+    assert (
+        item["static"][0].min().item() >= 0.0 and item["static"][0].max().item() <= 1.0
+    )
+    assert (
+        item["static"][1].min().item() >= -1.0 and item["static"][1].max().item() <= 1.0
+    )
+    assert (
+        item["static"][2].min().item() >= -1.0 and item["static"][2].max().item() <= 1.0
+    )
     assert item["u0"].min().item() >= 0.0 and item["u0"].max().item() <= 1.0
     # Water/barren NDVI < 0 must map to 0 fuel
     assert item["u0"][0, :4, :4].max().item() == 0.0
@@ -100,7 +106,21 @@ def test_wind_convention_direction():
     # th = 90 deg (wind blowing FROM East -> travels West -> wx = -1, wy = 0)
     base = {
         k: np.zeros((2, 4, 4), dtype=np.float32)
-        for k in ["elevation", "vs", "th", "sph", "erc", "pdsi", "tmmn", "tmmx", "pr", "population", "NDVI", "PrevFireMask", "FireMask"]
+        for k in [
+            "elevation",
+            "vs",
+            "th",
+            "sph",
+            "erc",
+            "pdsi",
+            "tmmn",
+            "tmmx",
+            "pr",
+            "population",
+            "NDVI",
+            "PrevFireMask",
+            "FireMask",
+        ]
     }
     base["vs"][:] = 10.024  # max normalized speed = 1.0
     base["th"][0] = 0.0
@@ -122,8 +142,18 @@ def test_ndws_11ch_fc_nca_invariants_and_unet_shapes(tmp_path):
     f0 = torch.stack([ds[0]["f0"], ds[1]["f0"]], dim=0)
     u0 = torch.stack([ds[0]["u0"], ds[1]["u0"]], dim=0)
 
-    fc = FuelConservingNCA(static_channels=11, hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=True)
-    unc = FuelConservingNCA(static_channels=11, hidden_channels=6, hidden_dims=(128, 64), use_physics_constraint=False)
+    fc = FuelConservingNCA(
+        static_channels=11,
+        hidden_channels=6,
+        hidden_dims=(128, 64),
+        use_physics_constraint=True,
+    )
+    unc = FuelConservingNCA(
+        static_channels=11,
+        hidden_channels=6,
+        hidden_dims=(128, 64),
+        use_physics_constraint=False,
+    )
     unet = WildfireUNet(in_channels=13, base_channels=24, num_groups=8, out_channels=1)
 
     assert fc.count_parameters() == unc.count_parameters() == 18632

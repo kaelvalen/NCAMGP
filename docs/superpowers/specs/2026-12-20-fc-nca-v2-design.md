@@ -106,9 +106,9 @@ Constructed only when `use_spotting=True`, runtime-togglable via `spotting_activ
 r_loc = torch.sigmoid(z_burn)
 delta_t = torch.sigmoid(z_decay)
 a_t = m_loc * r_loc
-r_eff = a_t + (1.0 - a_t) * s_t          # s_t == 0 when spotting_active=False
+r_eff = a_t + (1.0 - a_t) * s_t  # s_t == 0 when spotting_active=False
 u_safe = fuel.clamp_min(0.0)
-du_t = r_eff * u_safe                    # invariant: 0 <= du_t <= u_safe; du_t == 0 if u_safe == 0
+du_t = r_eff * u_safe  # invariant: 0 <= du_t <= u_safe; du_t == 0 if u_safe == 0
 u_next = (u_safe - du_t).clamp_min(0.0)  # invariant: 0 <= u_next <= u_safe
 f_next = ((1.0 - delta_t) * fire + du_t).clamp(0.0, 1.0)
 c_next = (1.0 - hidden_alpha) * hidden + hidden_alpha * torch.tanh(delta_c)

@@ -20,7 +20,9 @@ import torch.nn as nn
 def compute_tile_starts(length: int, tile_size: int, stride: int) -> List[int]:
     """Return sorted 1D tile start indices covering `[0, length)` completely."""
     if tile_size <= 0 or stride <= 0:
-        raise ValueError(f"tile_size ({tile_size}) and stride ({stride}) must be positive.")
+        raise ValueError(
+            f"tile_size ({tile_size}) and stride ({stride}) must be positive."
+        )
     if length <= tile_size:
         return [0]
     starts = list(range(0, length - tile_size + 1, stride))
@@ -45,12 +47,18 @@ def make_blend_window(
     if blend == "uniform":
         return torch.ones((1, 1, tile_h, tile_w), dtype=torch.float32, device=device)
     if blend == "cosine":
-        iy = (torch.arange(tile_h, dtype=torch.float32, device=device) + 0.5) / float(tile_h)
-        ix = (torch.arange(tile_w, dtype=torch.float32, device=device) + 0.5) / float(tile_w)
+        iy = (torch.arange(tile_h, dtype=torch.float32, device=device) + 0.5) / float(
+            tile_h
+        )
+        ix = (torch.arange(tile_w, dtype=torch.float32, device=device) + 0.5) / float(
+            tile_w
+        )
         wy = torch.sin(math.pi * iy).pow(2)
         wx = torch.sin(math.pi * ix).pow(2)
         return (wy[:, None] * wx[None, :]).unsqueeze(0).unsqueeze(0)
-    raise ValueError(f"Unsupported blend mode: {blend!r}. Expected 'cosine' or 'uniform'.")
+    raise ValueError(
+        f"Unsupported blend mode: {blend!r}. Expected 'cosine' or 'uniform'."
+    )
 
 
 class TiledUNetWrapper(nn.Module):
@@ -78,7 +86,9 @@ class TiledUNetWrapper(nn.Module):
         if tile_size <= 0 or stride <= 0:
             raise ValueError("tile_size and stride must be positive integers.")
         if stride > tile_size:
-            raise ValueError(f"stride ({stride}) cannot exceed tile_size ({tile_size}) without gaps.")
+            raise ValueError(
+                f"stride ({stride}) cannot exceed tile_size ({tile_size}) without gaps."
+            )
         if blend not in ("cosine", "uniform"):
             raise ValueError(f"Unsupported blend mode: {blend!r}")
         self.inner = inner
@@ -90,7 +100,9 @@ class TiledUNetWrapper(nn.Module):
     def count_parameters(self) -> int:
         return sum(p.numel() for p in self.inner.parameters() if p.requires_grad)
 
-    def _tile_grid(self, height: int, width: int) -> Tuple[List[Tuple[int, int]], int, int]:
+    def _tile_grid(
+        self, height: int, width: int
+    ) -> Tuple[List[Tuple[int, int]], int, int]:
         th = min(self.tile_size, height)
         tw = min(self.tile_size, width)
         ys = compute_tile_starts(height, th, self.stride)
@@ -113,10 +125,16 @@ class TiledUNetWrapper(nn.Module):
 
         coords, th, tw = self._tile_grid(H, W)
         n_tiles = len(coords)
-        win = make_blend_window(th, tw, blend=self.blend, device=fire.device)  # (1, 1, th, tw) fp32
+        win = make_blend_window(
+            th, tw, blend=self.blend, device=fire.device
+        )  # (1, 1, th, tw) fp32
 
         f_acc = torch.zeros((B, 1, H, W), dtype=torch.float32, device=fire.device)
-        u_acc = None if prob_only else torch.zeros((B, 1, H, W), dtype=torch.float32, device=fire.device)
+        u_acc = (
+            None
+            if prob_only
+            else torch.zeros((B, 1, H, W), dtype=torch.float32, device=fire.device)
+        )
         w_acc = torch.zeros((1, 1, H, W), dtype=torch.float32, device=fire.device)
 
         # Process tiles in chunks of `tiles_per_chunk` so total batch `B * tiles_per_chunk <= max_tile_batch`.

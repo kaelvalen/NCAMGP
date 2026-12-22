@@ -78,7 +78,10 @@ class SpottingPyramid(nn.Module):
             ]
         )
         self.film_projs = nn.ModuleList(
-            [nn.Conv2d(self.static_channels, c, kernel_size=1) for _ in range(self.pyramid_levels)]
+            [
+                nn.Conv2d(self.static_channels, c, kernel_size=1)
+                for _ in range(self.pyramid_levels)
+            ]
         )
         self.bottleneck = nn.Conv2d(c, c, kernel_size=3, padding=1, bias=False)
         self.dec_convs = nn.ModuleList(
@@ -118,7 +121,9 @@ class SpottingPyramid(nn.Module):
             shapes.append(sup.shape[-2:])
             sup = F.avg_pool2d(sup, kernel_size=3, stride=2, padding=1)
         for l in range(int(levels) - 1, -1, -1):
-            sup = F.interpolate(sup, size=shapes[l], mode="bilinear", align_corners=False)
+            sup = F.interpolate(
+                sup, size=shapes[l], mode="bilinear", align_corners=False
+            )
             sup = F.avg_pool2d(sup, kernel_size=3, stride=1, padding=1)
         return (sup > 1.0e-6).to(dtype=fire.dtype)
 
@@ -130,7 +135,9 @@ class SpottingPyramid(nn.Module):
         m_loc: torch.Tensor,
     ) -> torch.Tensor:
         """Return non-local spotting burn fraction `s_t` in [0, 1) of shape (B, 1, H, W)."""
-        support_mask = self.compute_support_mask(fire.detach(), self.pyramid_levels, self.fire_eps)
+        support_mask = self.compute_support_mask(
+            fire.detach(), self.pyramid_levels, self.fire_eps
+        )
         emit_in = torch.cat([static, fire, fuel], dim=1)
         e0 = fire * torch.sigmoid(self.emit_proj(emit_in))
 
@@ -143,7 +150,9 @@ class SpottingPyramid(nn.Module):
             x = F.silu(enc(x))
             s_cur = F.avg_pool2d(s_cur, kernel_size=3, stride=2, padding=1)
             if s_cur.shape[-2:] != x.shape[-2:]:
-                s_cur = F.interpolate(s_cur, size=x.shape[-2:], mode="bilinear", align_corners=False)
+                s_cur = F.interpolate(
+                    s_cur, size=x.shape[-2:], mode="bilinear", align_corners=False
+                )
             # Purely multiplicative FiLM preserves exact zero outside active-fire cone.
             x = x * (1.0 + torch.tanh(film(s_cur)))
             enc_feats.append(x)
@@ -153,17 +162,25 @@ class SpottingPyramid(nn.Module):
         # Decode with coarse skips only (l >= 1); omit full-res e0 skip so spotting cannot offload surface spread.
         for d_idx, dec in enumerate(self.dec_convs):
             target_l = self.pyramid_levels - 1 - d_idx
-            x = F.interpolate(x, size=shapes[target_l], mode="bilinear", align_corners=False)
+            x = F.interpolate(
+                x, size=shapes[target_l], mode="bilinear", align_corners=False
+            )
             if target_l >= 1:
                 x = x + enc_feats[target_l - 1]
             x = F.silu(dec(x))
 
         transport_out = x
         e_norm = (
-            torch.sqrt(transport_out.pow(2).mean(dim=1, keepdim=True) + 1.0e-12) - 1.0e-6
+            torch.sqrt(transport_out.pow(2).mean(dim=1, keepdim=True) + 1.0e-12)
+            - 1.0e-6
         ).clamp_min(0.0)
         spot_logits = self.spot_head(torch.cat([transport_out, static, fuel], dim=1))
-        return (1.0 - m_loc) * support_mask * torch.tanh(e_norm) * torch.sigmoid(spot_logits)
+        return (
+            (1.0 - m_loc)
+            * support_mask
+            * torch.tanh(e_norm)
+            * torch.sigmoid(spot_logits)
+        )
 
 
 class FuelConservingNCA8Fire(nn.Module):
@@ -196,12 +213,34 @@ class FuelConservingNCA8Fire(nn.Module):
         self.out_channels = 2 + self.hidden_channels
 
         # Frozen v1 perception bank: [Identity, Sobel_x, Sobel_y, Laplacian]
-        ident = torch.tensor([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32)
-        sobel_x = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], dtype=torch.float32) / 8.0
-        sobel_y = torch.tensor([[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]], dtype=torch.float32) / 8.0
-        laplacian = torch.tensor([[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]], dtype=torch.float32) / 8.0
+        ident = torch.tensor(
+            [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32
+        )
+        sobel_x = (
+            torch.tensor(
+                [[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        sobel_y = (
+            torch.tensor(
+                [[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        laplacian = (
+            torch.tensor(
+                [[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
         bank = torch.stack([ident, sobel_x, sobel_y, laplacian], dim=0)
-        self.register_buffer("perception_kernels", bank.repeat(self.state_channels, 1, 1).unsqueeze(1))
+        self.register_buffer(
+            "perception_kernels", bank.repeat(self.state_channels, 1, 1).unsqueeze(1)
+        )
 
         # 8 learnable 3x3 kernels on fire initialized to Moore one-hot shifts.
         self.fire_kernels = nn.Parameter(_build_moore_shift_bank())
@@ -238,7 +277,9 @@ class FuelConservingNCA8Fire(nn.Module):
 
     def init_hidden(self, fire: torch.Tensor) -> torch.Tensor:
         b, _, h, w = fire.shape
-        return torch.zeros((b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device)
+        return torch.zeros(
+            (b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device
+        )
 
     def step(
         self,
@@ -257,12 +298,19 @@ class FuelConservingNCA8Fire(nn.Module):
 
         x_pad = torch.cat([static_pad, fire_pad, fuel_pad, hidden_pad], dim=1)
         base_feats = F.conv2d(
-            x_pad, self.perception_kernels.to(dtype=x_pad.dtype), padding=0, groups=self.state_channels
+            x_pad,
+            self.perception_kernels.to(dtype=x_pad.dtype),
+            padding=0,
+            groups=self.state_channels,
         )
-        fire_feats = F.conv2d(fire_pad, self.fire_kernels.to(dtype=fire_pad.dtype), padding=0)
+        fire_feats = F.conv2d(
+            fire_pad, self.fire_kernels.to(dtype=fire_pad.dtype), padding=0
+        )
         if self.elev_kernels is not None:
             elev_pad = static_pad[:, 0:1]
-            elev_feats = F.conv2d(elev_pad, self.elev_kernels.to(dtype=elev_pad.dtype), padding=0)
+            elev_feats = F.conv2d(
+                elev_pad, self.elev_kernels.to(dtype=elev_pad.dtype), padding=0
+            )
             feats = torch.cat([base_feats, fire_feats, elev_feats], dim=1)
         else:
             feats = torch.cat([base_feats, fire_feats], dim=1)
@@ -279,7 +327,9 @@ class FuelConservingNCA8Fire(nn.Module):
         du_t = m_t * r_t * u_safe
         u_next = (u_safe - du_t).clamp_min(0.0)
         f_next = ((1.0 - delta_t) * fire + du_t).clamp(0.0, 1.0)
-        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(delta_c)
+        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(
+            delta_c
+        )
         return f_next, u_next, c_next
 
     def rollout(
@@ -304,7 +354,9 @@ class FuelConservingNCA8Fire(nn.Module):
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             f, u, c = self.step(st_t, f, u, c)
             fires.append(f)
             fuels.append(u)
@@ -322,7 +374,9 @@ class SpottingWrappedFCNCA(nn.Module):
     ) -> None:
         super().__init__()
         if not base.use_physics_constraint:
-            raise ValueError("SpottingWrappedFCNCA requires a physics-constrained v1 FuelConservingNCA")
+            raise ValueError(
+                "SpottingWrappedFCNCA requires a physics-constrained v1 FuelConservingNCA"
+            )
         self.base = base
         self.spotting = SpottingPyramid(
             static_channels=base.static_channels,
@@ -370,7 +424,9 @@ class SpottingWrappedFCNCA(nn.Module):
         du_t = r_eff * u_safe
         u_next = (u_safe - du_t).clamp_min(0.0)
         f_next = ((1.0 - delta_t) * fire + du_t).clamp(0.0, 1.0)
-        c_next = (1.0 - self.base.hidden_alpha) * hidden + self.base.hidden_alpha * torch.tanh(delta_c)
+        c_next = (
+            1.0 - self.base.hidden_alpha
+        ) * hidden + self.base.hidden_alpha * torch.tanh(delta_c)
         if return_spotting:
             return f_next, u_next, c_next, s_t
         return f_next, u_next, c_next
@@ -386,7 +442,10 @@ class SpottingWrappedFCNCA(nn.Module):
         spotting_active: bool = True,
         spotting_every: int = 1,
         return_spotting_mean: bool = False,
-    ) -> Union[Tuple[torch.Tensor, torch.Tensor], Tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+    ) -> Union[
+        Tuple[torch.Tensor, torch.Tensor],
+        Tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+    ]:
         f = f0
         u = u0
         c = self.init_hidden(f0)
@@ -403,10 +462,14 @@ class SpottingWrappedFCNCA(nn.Module):
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             do_spot = bool(spotting_active) and (((t + 1) % se) == 0)
             if return_spotting_mean:
-                f, u, c, s_t = self.step(st_t, f, u, c, spotting_active=do_spot, return_spotting=True)
+                f, u, c, s_t = self.step(
+                    st_t, f, u, c, spotting_active=do_spot, return_spotting=True
+                )
                 if do_spot:
                     spot_sum = spot_sum + s_t.mean()
                     spot_calls += 1
@@ -454,12 +517,18 @@ class AnisotropicFCNCA(nn.Module):
 
         # Directional conductance field over [static, u_t, c_t]
         env_ch = self.static_channels + 1 + self.hidden_channels
-        self.cond_conv1 = nn.Conv2d(env_ch, self.cond_channels, kernel_size=3, padding=0)
-        self.cond_conv2 = nn.Conv2d(self.cond_channels, 8 * self.num_flux_heads, kernel_size=1)
+        self.cond_conv1 = nn.Conv2d(
+            env_ch, self.cond_channels, kernel_size=3, padding=0
+        )
+        self.cond_conv2 = nn.Conv2d(
+            self.cond_channels, 8 * self.num_flux_heads, kernel_size=1
+        )
 
         # Lightweight depthwise 3x3 context on [f_t, u_t, c_t] (2 filters per channel)
         dyn_ch = 2 + self.hidden_channels
-        self.dw_conv = nn.Conv2d(dyn_ch, 2 * dyn_ch, kernel_size=3, padding=0, groups=dyn_ch)
+        self.dw_conv = nn.Conv2d(
+            dyn_ch, 2 * dyn_ch, kernel_size=3, padding=0, groups=dyn_ch
+        )
 
         # Compact per-cell 1x1 MLP
         mlp_in = self.static_channels + dyn_ch + 1 + self.num_flux_heads + 2 * dyn_ch
@@ -507,7 +576,9 @@ class AnisotropicFCNCA(nn.Module):
 
     def init_hidden(self, fire: torch.Tensor) -> torch.Tensor:
         b, _, h, w = fire.shape
-        return torch.zeros((b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device)
+        return torch.zeros(
+            (b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device
+        )
 
     def step(
         self,
@@ -528,7 +599,9 @@ class AnisotropicFCNCA(nn.Module):
         hidden_pad = F.pad(hidden, (1, 1, 1, 1), mode="constant", value=0.0)
 
         # 1. Exact 8-neighbor fire unfolding & local ignition mask.
-        f_nb = F.conv2d(fire_pad, self.neighbor_shifts.to(dtype=fire_pad.dtype), padding=0)  # (B, 8, H, W)
+        f_nb = F.conv2d(
+            fire_pad, self.neighbor_shifts.to(dtype=fire_pad.dtype), padding=0
+        )  # (B, 8, H, W)
         nb_max_f = torch.maximum(fire, f_nb.amax(dim=1, keepdim=True))
         m_loc = (nb_max_f > self.fire_eps).to(fire.dtype)
 
@@ -554,7 +627,11 @@ class AnisotropicFCNCA(nn.Module):
         a_t = m_loc * r_loc
 
         # 5. Optional non-local fuel-constrained spotting gate.
-        use_spot_now = self.use_spotting if spotting_active is None else (bool(spotting_active) and self.use_spotting)
+        use_spot_now = (
+            self.use_spotting
+            if spotting_active is None
+            else (bool(spotting_active) and self.use_spotting)
+        )
         if use_spot_now and self.spotting is not None:
             s_t = self.spotting(static, fire, fuel, m_loc)
             r_eff = a_t + (1.0 - a_t) * s_t
@@ -567,7 +644,9 @@ class AnisotropicFCNCA(nn.Module):
         du_t = r_eff * u_safe
         u_next = (u_safe - du_t).clamp_min(0.0)
         f_next = ((1.0 - delta_t) * fire + du_t).clamp(0.0, 1.0)
-        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(delta_c)
+        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(
+            delta_c
+        )
 
         if return_spotting:
             return f_next, u_next, c_next, s_t
@@ -584,7 +663,10 @@ class AnisotropicFCNCA(nn.Module):
         spotting_active: Optional[bool] = None,
         spotting_every: int = 1,
         return_spotting_mean: bool = False,
-    ) -> Union[Tuple[torch.Tensor, torch.Tensor], Tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+    ) -> Union[
+        Tuple[torch.Tensor, torch.Tensor],
+        Tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+    ]:
         f = f0
         u = u0
         c = self.init_hidden(f0)
@@ -595,17 +677,25 @@ class AnisotropicFCNCA(nn.Module):
         spf = max(1, int(steps_per_forcing))
         n_forcing = int(static.shape[1]) if is_time_varying else 1
         se = max(1, int(spotting_every))
-        want_spot = self.use_spotting if spotting_active is None else (bool(spotting_active) and self.use_spotting)
+        want_spot = (
+            self.use_spotting
+            if spotting_active is None
+            else (bool(spotting_active) and self.use_spotting)
+        )
 
         for t in range(steps):
             if firebreak_at is not None and t == firebreak_at[0]:
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             do_spot = want_spot and (((t + 1) % se) == 0)
             if return_spotting_mean:
-                f, u, c, s_t = self.step(st_t, f, u, c, spotting_active=do_spot, return_spotting=True)
+                f, u, c, s_t = self.step(
+                    st_t, f, u, c, spotting_active=do_spot, return_spotting=True
+                )
                 if do_spot:
                     spot_sum = spot_sum + s_t.mean()
                     spot_calls += 1

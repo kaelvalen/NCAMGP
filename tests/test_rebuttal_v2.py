@@ -10,7 +10,9 @@ from src.models.hybrid_nca import ScarGatedHybridNCA
 
 def test_unet_no_norm_is_invariant_to_grid_size_and_trains():
     torch.manual_seed(0)
-    m = WildfireUNet(in_channels=18, base_channels=24, out_channels=1, norm_type="none").eval()
+    m = WildfireUNet(
+        in_channels=18, base_channels=24, out_channels=1, norm_type="none"
+    ).eval()
     assert m.count_parameters() > 260_000
     st64 = torch.rand(1, 16, 64, 64)
     f64 = torch.zeros(1, 1, 64, 64)
@@ -44,7 +46,13 @@ def test_unet_no_norm_is_invariant_to_grid_size_and_trains():
 
 def test_scar_gated_hybrid_nca_preserves_unburned_and_nonnegativity_invariants():
     torch.manual_seed(1)
-    m = ScarGatedHybridNCA(static_channels=4, hidden_channels=6, hidden_dims=(128, 64), fire_eps=1e-4, u_scar=0.25)
+    m = ScarGatedHybridNCA(
+        static_channels=4,
+        hidden_channels=6,
+        hidden_dims=(128, 64),
+        fire_eps=1e-4,
+        u_scar=0.25,
+    )
     assert m.count_parameters() == 15_178
 
     static = torch.rand(2, 4, 32, 32)
@@ -53,7 +61,9 @@ def test_scar_gated_hybrid_nca_preserves_unburned_and_nonnegativity_invariants()
     u0_unburned = 0.5 + 0.4 * torch.rand(2, 1, 32, 32)
     with torch.no_grad():
         fp, up = m.rollout(static, f0_zero, u0_unburned, steps=12)
-    assert float(fp.max().item()) == 0.0, "Spontaneous ignition occurred in unburned terrain"
+    assert float(fp.max().item()) == 0.0, (
+        "Spontaneous ignition occurred in unburned terrain"
+    )
     assert float(up.min().item()) >= 0.0
     assert float((up - u0_unburned.unsqueeze(1)).max().item()) <= 1e-7
 
@@ -67,16 +77,24 @@ def test_scar_gated_hybrid_nca_preserves_unburned_and_nonnegativity_invariants()
     with torch.no_grad():
         fp2, up2 = m.rollout(static, f0, u0, steps=15, firebreak_at=(0, fb_mask))
     assert float(up2.min().item()) >= 0.0
-    assert float(up2[:, :, 0, :, 16:19].max().item()) == 0.0, "Fuel regrew inside zero-fuel firebreak"
-    assert float(fp2[:, :, 0, :, 19:].max().item()) == 0.0, "Fire crossed width-3 zero-fuel firebreak"
+    assert float(up2[:, :, 0, :, 16:19].max().item()) == 0.0, (
+        "Fuel regrew inside zero-fuel firebreak"
+    )
+    assert float(fp2[:, :, 0, :, 19:].max().item()) == 0.0, (
+        "Fire crossed width-3 zero-fuel firebreak"
+    )
 
     # Burned scar (0 < u < 0.25) CAN recover fuel monotonically up to u_scar and flare up
     f0_scar = torch.zeros(1, 1, 16, 16)
     u0_scar = torch.full((1, 1, 16, 16), 0.70)
     u0_scar[:, :, 6:10, 6:10] = 0.10
     fp3, up3 = m.rollout(static[:1, :, :16, :16], f0_scar, u0_scar, steps=4)
-    assert float(up3[:, -1, 0, 6:10, 6:10].mean().item()) > 0.10, "Scar should recover fuel"
-    assert float(fp3[:, -1, 0, 6:10, 6:10].mean().item()) > 0.0, "Scar should permit smoldering flare-up"
+    assert float(up3[:, -1, 0, 6:10, 6:10].mean().item()) > 0.10, (
+        "Scar should recover fuel"
+    )
+    assert float(fp3[:, -1, 0, 6:10, 6:10].mean().item()) > 0.0, (
+        "Scar should permit smoldering flare-up"
+    )
     # Far unburned corner must remain strictly zero fire
     assert float(fp3[:, -1, 0, 0:2, 0:2].max().item()) == 0.0
     (fp3.mean() + up3.mean()).backward()

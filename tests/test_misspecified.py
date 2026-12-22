@@ -28,11 +28,16 @@ def test_misspecified_simulator_recovers_fuel_in_scars_but_not_on_bare_rock():
     assert float((u_mis[:, 1:] - u_mis[:, :-1]).max()) > 1e-3
     # Bare rock (u_0 == 0) remains strictly zero fuel throughout.
     if rock_mask.any():
-        assert float(u_mis[:, 1:][rock_mask.unsqueeze(1).expand_as(u_mis[:, 1:])].max()) == 0.0
+        assert (
+            float(u_mis[:, 1:][rock_mask.unsqueeze(1).expand_as(u_mis[:, 1:])].max())
+            == 0.0
+        )
 
 
 def test_misspecified_dataset_contract_and_window_sampling():
-    ds = MisspecifiedWildfireDataset(num_episodes=2, grid_size=16, episode_steps=10, window_steps=4, p_t0=1.0)
+    ds = MisspecifiedWildfireDataset(
+        num_episodes=2, grid_size=16, episode_steps=10, window_steps=4, p_t0=1.0
+    )
     assert len(ds) == 2
     item = ds[0]
     assert item["static"].shape == (4, 16, 16)
@@ -47,7 +52,9 @@ def test_burned_history_fuel_depletion_loss_targets_only_inactive_valid_scars():
     # B=1, T=2, 1x4x4
     f0 = torch.zeros(1, 1, 4, 4)
     f0[0, 0, 0, 0] = 1.0  # burned on day 0, inactive on day 1 -> penalized on day 1 & 2
-    f0[0, 0, 0, 1] = 1.0  # burned on day 0, STILL active on day 1 -> NOT penalized on day 1, penalized on day 2
+    f0[0, 0, 0, 1] = (
+        1.0  # burned on day 0, STILL active on day 1 -> NOT penalized on day 1, penalized on day 2
+    )
 
     targets = torch.zeros(1, 2, 1, 4, 4)
     targets[0, 0, 0, 0, 1] = 1.0  # still active on day 1

@@ -46,15 +46,37 @@ class FuelConservingNCA(nn.Module):
         self.fire_eps = float(fire_eps)
         self.hidden_alpha = float(hidden_alpha)
 
-        self.state_channels = self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        self.state_channels = (
+            self.static_channels + self.DYNAMIC_CHANNELS + self.hidden_channels
+        )
         self.perception_channels = self.state_channels * 4
         self.out_channels = 2 + self.hidden_channels
 
         # Register fixed 3x3 perception bank: [Identity, Sobel_x, Sobel_y, Laplacian] per state channel.
-        ident = torch.tensor([[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32)
-        sobel_x = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], dtype=torch.float32) / 8.0
-        sobel_y = torch.tensor([[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]], dtype=torch.float32) / 8.0
-        laplacian = torch.tensor([[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]], dtype=torch.float32) / 8.0
+        ident = torch.tensor(
+            [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float32
+        )
+        sobel_x = (
+            torch.tensor(
+                [[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        sobel_y = (
+            torch.tensor(
+                [[-1.0, -2.0, -1.0], [0.0, 0.0, 0.0], [1.0, 2.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
+        laplacian = (
+            torch.tensor(
+                [[1.0, 1.0, 1.0], [1.0, -8.0, 1.0], [1.0, 1.0, 1.0]],
+                dtype=torch.float32,
+            )
+            / 8.0
+        )
         bank = torch.stack([ident, sobel_x, sobel_y, laplacian], dim=0)  # (4, 3, 3)
         # Depthwise grouped conv with groups=state_channels produces 4 outputs per input channel.
         kernels = bank.repeat(self.state_channels, 1, 1).unsqueeze(1)  # (4*C, 1, 3, 3)
@@ -159,7 +181,9 @@ class FuelConservingNCA(nn.Module):
             u_next = fuel + du_t
 
         # Contractive bounded update keeps c_t strictly in (-1, 1) for arbitrary rollout horizons.
-        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(delta_c)
+        c_next = (1.0 - self.hidden_alpha) * hidden + self.hidden_alpha * torch.tanh(
+            delta_c
+        )
         return f_next, u_next, c_next
 
     def rollout(
@@ -194,7 +218,9 @@ class FuelConservingNCA(nn.Module):
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             f, u, c = self.step(st_t, f, u, c)
             fires.append(f)
             fuels.append(u)

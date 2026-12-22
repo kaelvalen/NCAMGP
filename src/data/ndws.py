@@ -130,8 +130,8 @@ def preprocess_ndws_arrays(
 
     pfm = raw["PrevFireMask"]
     fm = raw["FireMask"]
-    prev_valid = (pfm >= 0.0)
-    target_valid = (fm >= 0.0)
+    prev_valid = pfm >= 0.0
+    target_valid = fm >= 0.0
 
     f0 = (pfm == 1.0).astype(np.float32)
     target_fire = (fm == 1.0).astype(np.float32)
@@ -189,7 +189,9 @@ def load_ndws_zarr_split(
     if path.is_dir():
         root = zarr.open_group(store=str(path), mode="r")
         out = {
-            k: np.asarray(root[k][:max_samples] if max_samples else root[k], dtype=np.float32)
+            k: np.asarray(
+                root[k][:max_samples] if max_samples else root[k], dtype=np.float32
+            )
             for k in required
         }
         return out
@@ -201,7 +203,9 @@ def load_ndws_zarr_split(
         except Exception:
             root = zarr.open_group(store=store, mode="r")
         out = {
-            k: np.asarray(root[k][:max_samples] if max_samples else root[k], dtype=np.float32)
+            k: np.asarray(
+                root[k][:max_samples] if max_samples else root[k], dtype=np.float32
+            )
             for k in required
         }
     finally:
@@ -222,7 +226,11 @@ class NDWSDataset(Dataset, WildfireEpisodeSource):
         store_fp16: bool = True,
     ) -> None:
         self.split = split
-        path = Path(zarr_path) if zarr_path is not None else Path(data_dir) / "data" / f"{split}.zarr.zip"
+        path = (
+            Path(zarr_path)
+            if zarr_path is not None
+            else Path(data_dir) / "data" / f"{split}.zarr.zip"
+        )
         if not path.exists():
             raise FileNotFoundError(
                 f"NDWS split not found at {path}. Run ensure_ndws_downloaded() first."
@@ -248,7 +256,9 @@ class NDWSDataset(Dataset, WildfireEpisodeSource):
         Note: NDWS has no ground-truth next-day fuel map, so fuel[1] repeats u0 as a placeholder.
         """
         st = self.static[idx].float()
-        f_seq = torch.stack([self.f0[idx].float(), self.target_fire[idx].float()], dim=0)
+        f_seq = torch.stack(
+            [self.f0[idx].float(), self.target_fire[idx].float()], dim=0
+        )
         u_seq = torch.stack([self.u0[idx].float(), self.u0[idx].float()], dim=0)
         return WildfireEpisode(static=st, fire=f_seq, fuel=u_seq, seed=idx)
 

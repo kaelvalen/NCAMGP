@@ -3,7 +3,12 @@
 import torch
 
 from src.data.dataset import SyntheticWildfireDataset
-from src.sim.wildfire import FirebreakSpec, SimulatorConfig, WildfireSimulator, WildfireState
+from src.sim.wildfire import (
+    FirebreakSpec,
+    SimulatorConfig,
+    WildfireSimulator,
+    WildfireState,
+)
 
 
 def test_determinism_and_arbitrary_shapes():
@@ -43,7 +48,9 @@ def test_simulator_physics_invariants():
 
     # Fire actually spreads and consumes meaningful fuel
     burned_fraction = (fuel_seq[:, 0] - fuel_seq[:, -1]).mean().item()
-    assert burned_fraction > 0.03, f"Fire barely spread: burned_fraction={burned_fraction}"
+    assert burned_fraction > 0.03, (
+        f"Fire barely spread: burned_fraction={burned_fraction}"
+    )
 
 
 def test_wind_and_slope_directional_bias():
@@ -65,12 +72,16 @@ def test_wind_and_slope_directional_bias():
     burned_wind = u_wind[0, 0, 0] - u_wind[0, -1, 0]
     east_burned = burned_wind[:, cx + 2 :].sum().item()
     west_burned = burned_wind[:, : cx - 1].sum().item()
-    assert east_burned > west_burned * 1.4, f"Expected downwind bias: east={east_burned}, west={west_burned}"
+    assert east_burned > west_burned * 1.4, (
+        f"Expected downwind bias: east={east_burned}, west={west_burned}"
+    )
 
     # Zero wind, uphill ramp toward east (z increases with x)
     ramp = torch.linspace(0.0, 1.0, W).view(1, 1, 1, W).expand(1, 1, H, W)
     wx0 = torch.zeros((1, 1, H, W))
-    state_slope = WildfireState(static=torch.cat([ramp, wx0, wy, h], dim=1), fire=f, fuel=u)
+    state_slope = WildfireState(
+        static=torch.cat([ramp, wx0, wy, h], dim=1), fire=f, fuel=u
+    )
     _, u_slope, _ = sim.rollout(state_slope, steps=18, seed=0)
     burned_slope = u_slope[0, 0, 0] - u_slope[0, -1, 0]
     uphill_burned = burned_slope[:, cx + 2 :].sum().item()
@@ -93,11 +104,15 @@ def test_firebreak_blocks_spread():
 
     init = WildfireState(static=torch.cat([z, wx, wy, h], dim=1), fire=f, fuel=u)
     spec = FirebreakSpec(y0=0, x0=34, y1=63, x1=34, width=3.0)
-    fire_seq, fuel_seq, fb_mask = sim.rollout(init, steps=30, firebreak_at=(4, spec), seed=0)
+    fire_seq, fuel_seq, fb_mask = sim.rollout(
+        init, steps=30, firebreak_at=(4, spec), seed=0
+    )
     assert fb_mask is not None
     # Everything strictly east of the firebreak (x >= 37) must stay unburned.
     east_fire_max = fire_seq[0, :, 0, :, 37:].max().item()
-    east_fuel_loss = (fuel_seq[0, 0, 0, :, 37:] - fuel_seq[0, -1, 0, :, 37:]).max().item()
+    east_fuel_loss = (
+        (fuel_seq[0, 0, 0, :, 37:] - fuel_seq[0, -1, 0, :, 37:]).max().item()
+    )
     assert east_fire_max == 0.0
     assert east_fuel_loss == 0.0
 
@@ -106,7 +121,9 @@ def test_firebreak_blocks_spread():
     wy_d = torch.full((1, 1, H, W), 0.7)
     f_d = torch.zeros((1, 1, H, W))
     f_d[:, :, 16:20, 16:20] = 0.85
-    init_d = WildfireState(static=torch.cat([z, wx_d, wy_d, h], dim=1), fire=f_d, fuel=u)
+    init_d = WildfireState(
+        static=torch.cat([z, wx_d, wy_d, h], dim=1), fire=f_d, fuel=u
+    )
     spec_d = FirebreakSpec(y0=63, x0=0, y1=0, x1=63, width=1.0)
     f_seq_d, _, _ = sim.rollout(init_d, steps=28, firebreak_at=(2, spec_d), seed=0)
     yy = torch.arange(H).view(H, 1)
@@ -129,9 +146,15 @@ def test_spotting_creates_downwind_jumps_deterministically():
     init = WildfireState(static=torch.cat([z, wx, wy, h], dim=1), fire=f, fuel=u)
     # Place a wide firebreak at x=24 so local fire cannot cross, but 5-10 cell spotting can!
     spec = FirebreakSpec(y0=0, x0=24, y1=63, x1=24, width=3.0)
-    f_no_spot, _, _ = sim.rollout(init, steps=20, enable_spotting=False, firebreak_at=(0, spec), seed=42)
-    f_spot_a, u_spot_a, _ = sim.rollout(init, steps=20, enable_spotting=True, firebreak_at=(0, spec), seed=42)
-    f_spot_b, u_spot_b, _ = sim.rollout(init, steps=20, enable_spotting=True, firebreak_at=(0, spec), seed=42)
+    f_no_spot, _, _ = sim.rollout(
+        init, steps=20, enable_spotting=False, firebreak_at=(0, spec), seed=42
+    )
+    f_spot_a, u_spot_a, _ = sim.rollout(
+        init, steps=20, enable_spotting=True, firebreak_at=(0, spec), seed=42
+    )
+    f_spot_b, u_spot_b, _ = sim.rollout(
+        init, steps=20, enable_spotting=True, firebreak_at=(0, spec), seed=42
+    )
 
     assert torch.equal(f_spot_a, f_spot_b)
     assert torch.equal(u_spot_a, u_spot_b)

@@ -67,7 +67,9 @@ def _compute_masked_pr(
 
 
 def audit_tables_1_and_2() -> dict:
-    eval_json = json.loads(Path("outputs/eval_summary.json").read_text(encoding="utf-8"))
+    eval_json = json.loads(
+        Path("outputs/eval_summary.json").read_text(encoding="utf-8")
+    )
     clamp_rows = _read_csv(Path("outputs/ablations/clamp_ablation.csv"))
     zs_rows = _read_csv(Path("outputs/case_studies/zero_shot_scaling.csv"))
 
@@ -85,10 +87,13 @@ def audit_tables_1_and_2() -> dict:
             "pr_auc_std": m_data["overall"]["pr_auc"]["std"],
             "neg_fuel_pct_mean": 100.0 * m_data["physical"]["neg_fuel_rate"]["mean"],
             "neg_fuel_pct_std": 100.0 * m_data["physical"]["neg_fuel_rate"]["std"],
-            "fuel_inc_pct_mean": 100.0 * m_data["physical"]["fuel_increase_rate"]["mean"],
+            "fuel_inc_pct_mean": 100.0
+            * m_data["physical"]["fuel_increase_rate"]["mean"],
             "fuel_inc_pct_std": 100.0 * m_data["physical"]["fuel_increase_rate"]["std"],
-            "spont_ign_pct_mean": 100.0 * m_data["physical"]["spontaneous_ignition_rate"]["mean"],
-            "spont_ign_pct_std": 100.0 * m_data["physical"]["spontaneous_ignition_rate"]["std"],
+            "spont_ign_pct_mean": 100.0
+            * m_data["physical"]["spontaneous_ignition_rate"]["mean"],
+            "spont_ign_pct_std": 100.0
+            * m_data["physical"]["spontaneous_ignition_rate"]["std"],
         }
 
     t1_clamp = {}
@@ -171,7 +176,8 @@ def audit_spotting() -> dict:
             "clean_f1_std": float(r["clean_f1_std"]),
             "spotting_f1_mean": float(r["spotting_f1_mean"]),
             "spotting_f1_std": float(r["spotting_f1_std"]),
-            "spot_fire_miss_rate_pct_mean": 100.0 * float(r["spot_fire_miss_rate_mean"]),
+            "spot_fire_miss_rate_pct_mean": 100.0
+            * float(r["spot_fire_miss_rate_mean"]),
             "spot_fire_miss_rate_pct_std": 100.0 * float(r["spot_fire_miss_rate_std"]),
         }
     cc = cfg["evaluation"]["case_studies"]
@@ -219,26 +225,66 @@ def audit_ndws() -> dict:
     heavy_prev_cloud = masks["heavy_prev_cloud"]
 
     n_total = len(test_ds)
-    disjoint_check = int((local.astype(int) + nonlocal_j.astype(int) + extinct_clear.astype(int) + zero_tgt_cloudy.astype(int) == 1).sum())
-    assert disjoint_check == n_total, f"Partition not exact: {disjoint_check} vs {n_total}"
+    disjoint_check = int(
+        (
+            local.astype(int)
+            + nonlocal_j.astype(int)
+            + extinct_clear.astype(int)
+            + zero_tgt_cloudy.astype(int)
+            == 1
+        ).sum()
+    )
+    assert disjoint_check == n_total, (
+        f"Partition not exact: {disjoint_check} vs {n_total}"
+    )
 
     partition = {
         "total_test_chips": n_total,
         "mutually_exclusive_partition": {
-            "local_within_8km": {"n": int(local.sum()), "pct": round(100.0 * float(local.mean()), 2)},
-            "nonlocal_jump_gt_8km": {"n": int(nonlocal_j.sum()), "pct": round(100.0 * float(nonlocal_j.mean()), 2)},
-            "clear_extinction_zero_next_day_fire": {"n": int(extinct_clear.sum()), "pct": round(100.0 * float(extinct_clear.mean()), 2)},
-            "cloudy_target_zero_visible_fire": {"n": int(zero_tgt_cloudy.sum()), "pct": round(100.0 * float(zero_tgt_cloudy.mean()), 2)},
-            "sum_n": int(local.sum() + nonlocal_j.sum() + extinct_clear.sum() + zero_tgt_cloudy.sum()),
-            "sum_pct": round(100.0 * float(local.mean() + nonlocal_j.mean() + extinct_clear.mean() + zero_tgt_cloudy.mean()), 2),
+            "local_within_8km": {
+                "n": int(local.sum()),
+                "pct": round(100.0 * float(local.mean()), 2),
+            },
+            "nonlocal_jump_gt_8km": {
+                "n": int(nonlocal_j.sum()),
+                "pct": round(100.0 * float(nonlocal_j.mean()), 2),
+            },
+            "clear_extinction_zero_next_day_fire": {
+                "n": int(extinct_clear.sum()),
+                "pct": round(100.0 * float(extinct_clear.mean()), 2),
+            },
+            "cloudy_target_zero_visible_fire": {
+                "n": int(zero_tgt_cloudy.sum()),
+                "pct": round(100.0 * float(zero_tgt_cloudy.mean()), 2),
+            },
+            "sum_n": int(
+                local.sum()
+                + nonlocal_j.sum()
+                + extinct_clear.sum()
+                + zero_tgt_cloudy.sum()
+            ),
+            "sum_pct": round(
+                100.0
+                * float(
+                    local.mean()
+                    + nonlocal_j.mean()
+                    + extinct_clear.mean()
+                    + zero_tgt_cloudy.mean()
+                ),
+                2,
+            ),
         },
         "overlapping_heavy_prev_cloud_gt_5pct": {
             "n": int(heavy_prev_cloud.sum()),
             "pct": round(100.0 * float(heavy_prev_cloud.mean()), 2),
             "overlap_with_local": int((heavy_prev_cloud & local).sum()),
             "overlap_with_jump": int((heavy_prev_cloud & nonlocal_j).sum()),
-            "overlap_with_clear_extinction": int((heavy_prev_cloud & extinct_clear).sum()),
-            "overlap_with_cloudy_target_zero_fire": int((heavy_prev_cloud & zero_tgt_cloudy).sum()),
+            "overlap_with_clear_extinction": int(
+                (heavy_prev_cloud & extinct_clear).sum()
+            ),
+            "overlap_with_cloudy_target_zero_fire": int(
+                (heavy_prev_cloud & zero_tgt_cloudy).sum()
+            ),
         },
         "note": (
             "Previously quoted percentages (45% jumps + 43% local + 5.9% heavy day-t cloud = 93.9%) mixed "
@@ -265,10 +311,18 @@ def audit_ndws() -> dict:
             "iou_std": float(r["iou_std"]),
             "val_threshold_mean": float(r["val_threshold_mean"]),
             "val_threshold_std": float(r["val_threshold_std"]),
-            "neg_fuel_pct_mean": None if r["neg_fuel_rate_mean"] == "" else 100.0 * float(r["neg_fuel_rate_mean"]),
-            "neg_fuel_pct_std": None if r["neg_fuel_rate_std"] == "" else 100.0 * float(r["neg_fuel_rate_std"]),
-            "fuel_inc_pct_mean": None if r["fuel_increase_rate_mean"] == "" else 100.0 * float(r["fuel_increase_rate_mean"]),
-            "fuel_inc_pct_std": None if r["fuel_increase_rate_std"] == "" else 100.0 * float(r["fuel_increase_rate_std"]),
+            "neg_fuel_pct_mean": None
+            if r["neg_fuel_rate_mean"] == ""
+            else 100.0 * float(r["neg_fuel_rate_mean"]),
+            "neg_fuel_pct_std": None
+            if r["neg_fuel_rate_std"] == ""
+            else 100.0 * float(r["neg_fuel_rate_std"]),
+            "fuel_inc_pct_mean": None
+            if r["fuel_increase_rate_mean"] == ""
+            else 100.0 * float(r["fuel_increase_rate_mean"]),
+            "fuel_inc_pct_std": None
+            if r["fuel_increase_rate_std"] == ""
+            else 100.0 * float(r["fuel_increase_rate_std"]),
         }
 
     subsets_table: Dict[str, dict] = {}
@@ -276,7 +330,9 @@ def audit_ndws() -> dict:
         sub = r["subset"]
         if r["pr_auc_mean"] == "":
             continue
-        subsets_table.setdefault(sub, {"n_chips": int(r["n_chips"]), "models": {}})["models"][r["model"]] = {
+        subsets_table.setdefault(sub, {"n_chips": int(r["n_chips"]), "models": {}})[
+            "models"
+        ][r["model"]] = {
             "pr_auc_mean": float(r["pr_auc_mean"]),
             "pr_auc_std": float(r["pr_auc_std"]),
             "f1_mean": float(r["f1_mean"]),
@@ -307,13 +363,23 @@ def audit_wsts_precision_recall(device: torch.device) -> dict:
     seeds = [int(s) for s in cfg["seeds"]]
     viol_eps = float(cfg["evaluation"]["violation_eps"])
     thresh_grid = [float(t) for t in cfg["evaluation"]["threshold_grid"]]
-    amp_dtype = torch.bfloat16 if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
     out_dir = Path(cfg["output_dir"])
     data_dir = Path(cfg["data_dir"])
 
-    val_ds64 = WildfireSpreadTSDataset("val", data_dir=data_dir, crop_size=train_crop, random_crop=False)
-    test_ds64 = WildfireSpreadTSDataset("test", data_dir=data_dir, crop_size=train_crop, random_crop=False)
-    test_ds128 = WildfireSpreadTSDataset("test", data_dir=data_dir, crop_size=full_chip, random_crop=False)
+    val_ds64 = WildfireSpreadTSDataset(
+        "val", data_dir=data_dir, crop_size=train_crop, random_crop=False
+    )
+    test_ds64 = WildfireSpreadTSDataset(
+        "test", data_dir=data_dir, crop_size=train_crop, random_crop=False
+    )
+    test_ds128 = WildfireSpreadTSDataset(
+        "test", data_dir=data_dir, crop_size=full_chip, random_crop=False
+    )
 
     neural_models = ("fc_nca", "unc_nca", "unet")
     all_models = ("persistence", "unet", "unc_nca", "fc_nca")
@@ -334,18 +400,39 @@ def audit_wsts_precision_recall(device: torch.device) -> dict:
                 payload = torch.load(ckpt_path, map_location=device, weights_only=False)
                 model.load_state_dict(payload["state_dict"])
                 val_probs, _, val_tgts, val_valids, _ = predict_wsts_split(
-                    name, model, val_ds64, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                    name,
+                    model,
+                    val_ds64,
+                    horizon,
+                    steps_per_day,
+                    viol_eps,
+                    device,
+                    amp_dtype=amp_dtype,
                 )
-                tau, _ = tune_threshold_on_val(val_probs, val_tgts, val_valids, thresh_grid)
+                tau, _ = tune_threshold_on_val(
+                    val_probs, val_tgts, val_valids, thresh_grid
+                )
 
             for gsize, tds in eval_grids:
                 bs = 32 if gsize == 64 else 16
                 preds, f0s, tgts, valids, phys = predict_wsts_split(
-                    name, model, tds, horizon, steps_per_day, viol_eps, device, batch_size=bs, amp_dtype=amp_dtype
+                    name,
+                    model,
+                    tds,
+                    horizon,
+                    steps_per_day,
+                    viol_eps,
+                    device,
+                    batch_size=bs,
+                    amp_dtype=amp_dtype,
                 )
-                overall_m = compute_masked_binary_metrics(preds, tgts, valids, threshold=tau)
+                overall_m = compute_masked_binary_metrics(
+                    preds, tgts, valids, threshold=tau
+                )
                 pr_m = _compute_masked_pr(preds, tgts, valids, threshold=tau)
-                reburn_m = compute_multiday_reburn_metrics(preds, f0s, tgts, valids, threshold=tau)
+                reburn_m = compute_multiday_reburn_metrics(
+                    preds, f0s, tgts, valids, threshold=tau
+                )
                 per_grid_model.setdefault((gsize, name), []).append(
                     {
                         "seed": s,
@@ -387,7 +474,11 @@ def audit_wsts_precision_recall(device: torch.device) -> dict:
                 else:
                     entry[f"{k}_mean"] = m
                     entry[f"{k}_std"] = sd
-            for pk in ("neg_fuel_rate", "fuel_increase_rate", "spontaneous_ignition_rate"):
+            for pk in (
+                "neg_fuel_rate",
+                "fuel_increase_rate",
+                "spontaneous_ignition_rate",
+            ):
                 vals = [r[pk] for r in runs if r[pk] is not None]
                 if vals:
                     m, sd = _mean_std(vals)
@@ -408,16 +499,30 @@ def build_reproducibility_spec() -> dict:
         ndws_cfg = yaml.safe_load(f)
     with open("configs/wsts.yaml", encoding="utf-8") as f:
         wsts_cfg = yaml.safe_load(f)
-    manifest = json.loads(Path("configs/wsts_manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        Path("configs/wsts_manifest.json").read_text(encoding="utf-8")
+    )
 
     # Verify exact parameter counts directly from instantiated modules.
     params = {
-        "fc_nca_synthetic": FuelConservingNCA(static_channels=4, hidden_channels=6, hidden_dims=(128, 64)).count_parameters(),
-        "fc_nca_ndws": FuelConservingNCA(static_channels=11, hidden_channels=6, hidden_dims=(128, 64)).count_parameters(),
-        "fc_nca_wsts": FuelConservingNCA(static_channels=16, hidden_channels=6, hidden_dims=(128, 64)).count_parameters(),
-        "unet_synthetic": WildfireUNet(in_channels=6, base_channels=24, num_groups=8, out_channels=2).count_parameters(),
-        "unet_ndws": WildfireUNet(in_channels=13, base_channels=24, num_groups=8, out_channels=1).count_parameters(),
-        "unet_wsts": WildfireUNet(in_channels=18, base_channels=24, num_groups=8, out_channels=1).count_parameters(),
+        "fc_nca_synthetic": FuelConservingNCA(
+            static_channels=4, hidden_channels=6, hidden_dims=(128, 64)
+        ).count_parameters(),
+        "fc_nca_ndws": FuelConservingNCA(
+            static_channels=11, hidden_channels=6, hidden_dims=(128, 64)
+        ).count_parameters(),
+        "fc_nca_wsts": FuelConservingNCA(
+            static_channels=16, hidden_channels=6, hidden_dims=(128, 64)
+        ).count_parameters(),
+        "unet_synthetic": WildfireUNet(
+            in_channels=6, base_channels=24, num_groups=8, out_channels=2
+        ).count_parameters(),
+        "unet_ndws": WildfireUNet(
+            in_channels=13, base_channels=24, num_groups=8, out_channels=1
+        ).count_parameters(),
+        "unet_wsts": WildfireUNet(
+            in_channels=18, base_channels=24, num_groups=8, out_channels=1
+        ).count_parameters(),
     }
 
     return {
@@ -526,7 +631,9 @@ def main() -> None:
     spot = audit_spotting()
     print("[3/5] Auditing NDWS complete partition & subsets...", flush=True)
     ndws = audit_ndws()
-    print("[4/5] Computing 5-seed WSTS Precision, Recall, and Neg Fuel std...", flush=True)
+    print(
+        "[4/5] Computing 5-seed WSTS Precision, Recall, and Neg Fuel std...", flush=True
+    )
     wsts = audit_wsts_precision_recall(device)
     print("[5/5] Extracting reproducibility spec...", flush=True)
     spec = build_reproducibility_spec()
@@ -545,13 +652,20 @@ def main() -> None:
     print("\n--- NDWS Mutually Exclusive Partition (N=1689) ---")
     for k, v in ndws["partition"]["mutually_exclusive_partition"].items():
         print(f"  {k}: {v}")
-    print("  heavy_prev_cloud (overlapping):", ndws["partition"]["overlapping_heavy_prev_cloud_gt_5pct"])
+    print(
+        "  heavy_prev_cloud (overlapping):",
+        ndws["partition"]["overlapping_heavy_prev_cloud_gt_5pct"],
+    )
 
     print("\n--- WSTS 5-seed Precision / Recall / Re-burn / Neg Fuel ---")
     for gkey, gmodels in wsts["grids"].items():
         print(f"Grid {gkey}:")
         for m, vals in gmodels.items():
-            nf = "N/A" if vals["neg_fuel_rate_pct_mean"] is None else f"{vals['neg_fuel_rate_pct_mean']:.2f}±{vals['neg_fuel_rate_pct_std']:.2f}%"
+            nf = (
+                "N/A"
+                if vals["neg_fuel_rate_pct_mean"] is None
+                else f"{vals['neg_fuel_rate_pct_mean']:.2f}±{vals['neg_fuel_rate_pct_std']:.2f}%"
+            )
             print(
                 f"  {m:12s} | PR-AUC={vals['pr_auc_mean']:.3f}±{vals['pr_auc_std']:.3f} "
                 f"F1={vals['f1_mean']:.3f}±{vals['f1_std']:.3f} IoU={vals['iou_mean']:.3f}±{vals['iou_std']:.3f} | "

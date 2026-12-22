@@ -114,7 +114,9 @@ def _multi_scale_noise(
     Using fixed pixel-space wavelengths ensures 64x64, 128x128, and 256x256 grids
     share the same per-cell gradient distribution (no spatial-scaling shift).
     """
-    acc = torch.zeros((batch_size, 1, height, width), dtype=torch.float32, device=device)
+    acc = torch.zeros(
+        (batch_size, 1, height, width), dtype=torch.float32, device=device
+    )
     for sigma, weight in zip(sigmas, weights):
         raw = torch.randn(
             (batch_size, 1, height, width),
@@ -124,7 +126,12 @@ def _multi_scale_noise(
         )
         smoothed = _smooth_2d(raw, sigma)
         # Normalize each octave to unit variance so gradient scale stays grid-size invariant.
-        std = smoothed.flatten(1).std(dim=1, keepdim=True).clamp_min(1e-5).view(-1, 1, 1, 1)
+        std = (
+            smoothed.flatten(1)
+            .std(dim=1, keepdim=True)
+            .clamp_min(1e-5)
+            .view(-1, 1, 1, 1)
+        )
         acc = acc + weight * (smoothed / std)
     # Map roughly [-2.5, 2.5] -> [0, 1] with smooth saturation (preserves local gradient scale).
     return torch.sigmoid(0.85 * acc)
@@ -172,37 +179,77 @@ class WildfireSimulator:
 
         # Elevation z in [0, 1] with fixed physical wavelengths in pixels.
         z = _multi_scale_noise(
-            batch_size, height, width, sigmas=(4.0, 9.0, 18.0), weights=(0.30, 0.45, 0.25), generator=gen, device=dev
+            batch_size,
+            height,
+            width,
+            sigmas=(4.0, 9.0, 18.0),
+            weights=(0.30, 0.45, 0.25),
+            generator=gen,
+            device=dev,
         )
 
         # Wind vector (wx, wy) in [-1, 1]: scenario-level mean wind + gentle spatial gusts.
-        angles = torch.rand((batch_size, 1, 1, 1), generator=gen, device=dev) * (2.0 * math.pi)
-        speeds = 0.20 + 0.65 * torch.rand((batch_size, 1, 1, 1), generator=gen, device=dev)
-        gust_x = (_multi_scale_noise(batch_size, height, width, (10.0,), (1.0,), gen, dev) - 0.5) * 0.25
-        gust_y = (_multi_scale_noise(batch_size, height, width, (10.0,), (1.0,), gen, dev) - 0.5) * 0.25
+        angles = torch.rand((batch_size, 1, 1, 1), generator=gen, device=dev) * (
+            2.0 * math.pi
+        )
+        speeds = 0.20 + 0.65 * torch.rand(
+            (batch_size, 1, 1, 1), generator=gen, device=dev
+        )
+        gust_x = (
+            _multi_scale_noise(batch_size, height, width, (10.0,), (1.0,), gen, dev)
+            - 0.5
+        ) * 0.25
+        gust_y = (
+            _multi_scale_noise(batch_size, height, width, (10.0,), (1.0,), gen, dev)
+            - 0.5
+        ) * 0.25
         wx = (speeds * torch.cos(angles) + gust_x).clamp(-1.0, 1.0)
         wy = (speeds * torch.sin(angles) + gust_y).clamp(-1.0, 1.0)
 
         # Fuel moisture h in [0.05, 0.85]: slightly moister in low valleys + smooth patches.
         moisture_noise = _multi_scale_noise(
-            batch_size, height, width, sigmas=(5.0, 12.0), weights=(0.55, 0.45), generator=gen, device=dev
+            batch_size,
+            height,
+            width,
+            sigmas=(5.0, 12.0),
+            weights=(0.55, 0.45),
+            generator=gen,
+            device=dev,
         )
         h = (0.08 + 0.52 * moisture_noise + 0.18 * (1.0 - z)).clamp(0.05, 0.85)
 
         # Heterogeneous fuel load u_0 in [0, 1] with natural sparse/rocky patches.
         fuel_noise = _multi_scale_noise(
-            batch_size, height, width, sigmas=(3.0, 8.0), weights=(0.45, 0.55), generator=gen, device=dev
+            batch_size,
+            height,
+            width,
+            sigmas=(3.0, 8.0),
+            weights=(0.45, 0.55),
+            generator=gen,
+            device=dev,
         )
         u = (0.25 + 0.85 * fuel_noise).clamp(0.0, 1.0)
         # Occasional natural bare patches (rivers/rocky outcrops) where fuel is near zero.
         rock_noise = _multi_scale_noise(
-            batch_size, height, width, sigmas=(3.5,), weights=(1.0,), generator=gen, device=dev
+            batch_size,
+            height,
+            width,
+            sigmas=(3.5,),
+            weights=(1.0,),
+            generator=gen,
+            device=dev,
         )
         u = torch.where(rock_noise < 0.16, torch.zeros_like(u), u)
 
         # Initial ignitions: 1 to 3 small warm spots (scaled subtly for larger grids if not fixed).
-        fire = torch.zeros((batch_size, 1, height, width), dtype=torch.float32, device=dev)
-        margin = ignition_margin if ignition_margin is not None else max(6, min(height, width) // 6)
+        fire = torch.zeros(
+            (batch_size, 1, height, width), dtype=torch.float32, device=dev
+        )
+        margin = (
+            ignition_margin
+            if ignition_margin is not None
+            else max(6, min(height, width) // 6)
+        )
         yy = torch.arange(height, device=dev, dtype=torch.float32).view(height, 1)
         xx = torch.arange(width, device=dev, dtype=torch.float32).view(1, width)
 
@@ -212,8 +259,24 @@ class WildfireSimulator:
             else:
                 k_ign = int(torch.randint(1, 4, (1,), generator=gen, device=dev).item())
             for _ in range(k_ign):
-                cy = int(torch.randint(margin, max(margin + 1, height - margin), (1,), generator=gen, device=dev).item())
-                cx = int(torch.randint(margin, max(margin + 1, width - margin), (1,), generator=gen, device=dev).item())
+                cy = int(
+                    torch.randint(
+                        margin,
+                        max(margin + 1, height - margin),
+                        (1,),
+                        generator=gen,
+                        device=dev,
+                    ).item()
+                )
+                cx = int(
+                    torch.randint(
+                        margin,
+                        max(margin + 1, width - margin),
+                        (1,),
+                        generator=gen,
+                        device=dev,
+                    ).item()
+                )
                 dist2 = (yy - cy) ** 2 + (xx - cx) ** 2
                 spot = 0.85 * torch.exp(-dist2 / 2.2)
                 spot = torch.where(dist2 <= 4.5, spot, torch.zeros_like(spot))
@@ -266,7 +329,9 @@ class WildfireSimulator:
     ) -> Tuple[WildfireState, torch.Tensor]:
         """Zero out fuel and fire along the specified strip mid-rollout."""
         _, _, h, w = state.fuel.shape
-        mask = WildfireSimulator.build_firebreak_mask(h, w, spec, device=state.fuel.device)
+        mask = WildfireSimulator.build_firebreak_mask(
+            h, w, spec, device=state.fuel.device
+        )
         new_fuel = torch.where(mask, torch.zeros_like(state.fuel), state.fuel)
         new_fire = torch.where(mask, torch.zeros_like(state.fire), state.fire)
         return WildfireState(static=state.static, fire=new_fire, fuel=new_fuel), mask
@@ -279,7 +344,9 @@ class WildfireSimulator:
     ) -> WildfireState:
         """Advance wildfire state by one deterministic timestep."""
         cfg = self.config
-        use_spotting = self.enable_spotting if enable_spotting is None else enable_spotting
+        use_spotting = (
+            self.enable_spotting if enable_spotting is None else enable_spotting
+        )
 
         z = state.static[:, 0:1]
         wx = state.static[:, 1:2]
@@ -381,11 +448,9 @@ class WildfireSimulator:
             return f_next, u_next
 
         k = coords.shape[0]
-        dists = (
-            cfg.spotting_min_dist
-            + (cfg.spotting_max_dist - cfg.spotting_min_dist)
-            * torch.rand((k,), generator=gen, device=dev)
-        )
+        dists = cfg.spotting_min_dist + (
+            cfg.spotting_max_dist - cfg.spotting_min_dist
+        ) * torch.rand((k,), generator=gen, device=dev)
         jitter_y = torch.randint(-1, 2, (k,), generator=gen, device=dev)
         jitter_x = torch.randint(-1, 2, (k,), generator=gen, device=dev)
 
@@ -416,10 +481,14 @@ class WildfireSimulator:
                 xx = x_v + dx
                 avail = u_out[b_v, 0, yy, xx]
                 dryness = (1.0 - h[b_v, 0, yy, xx]).clamp(0.0, 1.0)
-                spark = torch.where(avail > 0.12, strength * dryness * avail, torch.zeros_like(avail))
+                spark = torch.where(
+                    avail > 0.12, strength * dryness * avail, torch.zeros_like(avail)
+                )
                 du_spark = torch.minimum(spark, avail)
                 u_out[b_v, 0, yy, xx] = (avail - du_spark).clamp_min(0.0)
-                f_out[b_v, 0, yy, xx] = (f_out[b_v, 0, yy, xx] + du_spark).clamp_max(1.0)
+                f_out[b_v, 0, yy, xx] = (f_out[b_v, 0, yy, xx] + du_spark).clamp_max(
+                    1.0
+                )
 
         return f_out, u_out
 

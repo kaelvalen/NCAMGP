@@ -27,9 +27,17 @@ from src.data.dataset import SyntheticWildfireDataset
 from src.data.wsts import WildfireSpreadTSDataset
 from src.eval import _mean_std, load_models_for_seed
 from src.experiments.audit_paper_numbers import _compute_masked_pr
-from src.experiments.clamp_ablation import eval_firebreak, eval_split, firebreak_scenarios, mean_std
+from src.experiments.clamp_ablation import (
+    eval_firebreak,
+    eval_split,
+    firebreak_scenarios,
+    mean_std,
+)
 from src.experiments.diagnose_step1 import confusion
-from src.experiments.ndws_benchmark import compute_masked_binary_metrics, tune_threshold_on_val
+from src.experiments.ndws_benchmark import (
+    compute_masked_binary_metrics,
+    tune_threshold_on_val,
+)
 from src.experiments.rebuttal_round1 import _build_wsts_pixel_ln_unet
 from src.experiments.significance import group_metrics, significance_rows
 from src.experiments.wsts_benchmark import (
@@ -41,13 +49,20 @@ from src.experiments.wsts_benchmark import (
 from src.models import FuelConservingNCA, TiledUNetWrapper, WildfireUNet
 from src.sim.misspecified import MisspecifiedConfig, MisspecifiedWildfireDataset
 from src.sim.wildfire import SimulatorConfig
-from src.train import WildfireLoss, evaluate_val_rollout, rollout_steps_for_epoch, set_seed
+from src.train import (
+    WildfireLoss,
+    evaluate_val_rollout,
+    rollout_steps_for_epoch,
+    set_seed,
+)
 
 OUT_DIR = Path("outputs/rebuttal")
 CKPT_DIR = OUT_DIR / "checkpoints"
 
 
-def _write_csv(path: Path, rows: List[dict], fieldnames: Optional[Sequence[str]] = None) -> None:
+def _write_csv(
+    path: Path, rows: List[dict], fieldnames: Optional[Sequence[str]] = None
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not rows:
         return
@@ -58,7 +73,9 @@ def _write_csv(path: Path, rows: List[dict], fieldnames: Optional[Sequence[str]]
         w.writerows(rows)
 
 
-def _build_synthetic_model(model_name: str, cfg: dict, fire_eps_override: Optional[float] = None) -> nn.Module:
+def _build_synthetic_model(
+    model_name: str, cfg: dict, fire_eps_override: Optional[float] = None
+) -> nn.Module:
     mcfg = cfg["models"]
     if model_name in ("fc_nca", "fc_nca_t0", "fc_nca_tau"):
         nc = mcfg["fc_nca"]
@@ -66,7 +83,9 @@ def _build_synthetic_model(model_name: str, cfg: dict, fire_eps_override: Option
             hidden_channels=int(nc["hidden_channels"]),
             hidden_dims=nc["hidden_dims"],
             use_physics_constraint=True,
-            fire_eps=float(fire_eps_override if fire_eps_override is not None else nc["fire_eps"]),
+            fire_eps=float(
+                fire_eps_override if fire_eps_override is not None else nc["fire_eps"]
+            ),
             hidden_alpha=float(nc.get("hidden_alpha", 0.30)),
         )
     if model_name in ("unc_nca", "unc_nca_t0", "unc_nca_pinn"):
@@ -107,14 +126,20 @@ def _train_synthetic_model(
         return best_path
 
     set_seed(seed)
-    model = _build_synthetic_model(model_name, cfg, fire_eps_override=fire_eps_override).to(device)
+    model = _build_synthetic_model(
+        model_name, cfg, fire_eps_override=fire_eps_override
+    ).to(device)
     n_params = model.count_parameters()
 
     tcfg = cfg["training"]
     epochs = int(tcfg["epochs"])
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
     lw = tcfg["loss_weights"]
     criterion = WildfireLoss(
         focal_bce_weight=float(lw["focal_bce"]),
@@ -124,9 +149,13 @@ def _train_synthetic_model(
         pos_weight=float(lw["pos_weight"]),
     )
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=float(tcfg["lr"]), weight_decay=float(tcfg["weight_decay"])
+        model.parameters(),
+        lr=float(tcfg["lr"]),
+        weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     schedule = tcfg["rollout_schedule"]
     val_steps = min(32, int(cfg["simulator"]["episode_steps"]))
@@ -140,7 +169,13 @@ def _train_synthetic_model(
     for epoch in range(epochs):
         k_steps = rollout_steps_for_epoch(epoch, schedule)
         train_ds.set_window_steps(k_steps)
-        loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, drop_last=False, num_workers=0)
+        loader = DataLoader(
+            train_ds,
+            batch_size=batch_size,
+            shuffle=True,
+            drop_last=False,
+            num_workers=0,
+        )
 
         model.train()
         ep_loss = 0.0
@@ -153,7 +188,11 @@ def _train_synthetic_model(
             f_target, u_target = fire[:, 1 : k_steps + 1], fuel[:, 1 : k_steps + 1]
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_pred, u_pred = model.rollout(static, f0, u0, steps=k_steps)
                 loss, parts = criterion(f_pred, u_pred, f_target, u_target)
                 if lambda_phys > 0.0:
@@ -173,7 +212,12 @@ def _train_synthetic_model(
         if should_val:
             val_ds.set_window_steps(None)
             val_m = evaluate_val_rollout(
-                model, val_ds, steps=val_steps, fire_threshold=fire_threshold, device=device, amp_dtype=amp_dtype
+                model,
+                val_ds,
+                steps=val_steps,
+                fire_threshold=fire_threshold,
+                device=device,
+                amp_dtype=amp_dtype,
             )
             if val_m["iou"] > best_val_iou:
                 best_val_iou = val_m["iou"]
@@ -192,31 +236,51 @@ def _train_synthetic_model(
                 )
             if (epoch + 1) in (1, 45, epochs):
                 print(
-                    f"[seed={seed} | {model_name:13s}] ep {epoch+1:02d}/{epochs} (k={k_steps:2d}) | "
-                    f"loss={ep_loss/max(1, n_batches):.4f} | val_iou={val_m['iou']:.4f}",
+                    f"[seed={seed} | {model_name:13s}] ep {epoch + 1:02d}/{epochs} (k={k_steps:2d}) | "
+                    f"loss={ep_loss / max(1, n_batches):.4f} | val_iou={val_m['iou']:.4f}",
                     flush=True,
                 )
 
     dt = time.perf_counter() - t0
-    vram = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
-    print(f"  -> {model_name} seed={seed} done in {dt:.1f}s | peak VRAM={vram:.2f} GiB | best val IoU={best_val_iou:.4f}", flush=True)
+    vram = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
+    print(
+        f"  -> {model_name} seed={seed} done in {dt:.1f}s | peak VRAM={vram:.2f} GiB | best val IoU={best_val_iou:.4f}",
+        flush=True,
+    )
     return best_path
 
 
 @torch.no_grad()
-def _eval_step1(model: nn.Module, test64, thr: float, device: torch.device) -> Dict[str, float]:
+def _eval_step1(
+    model: nn.Module, test64, thr: float, device: torch.device
+) -> Dict[str, float]:
     model.eval()
-    static = torch.stack([test64.get_episode(i).static for i in range(len(test64))]).to(device)
-    fire = torch.stack([test64.get_episode(i).fire for i in range(len(test64))]).to(device)
-    fuel = torch.stack([test64.get_episode(i).fuel for i in range(len(test64))]).to(device)
+    static = torch.stack([test64.get_episode(i).static for i in range(len(test64))]).to(
+        device
+    )
+    fire = torch.stack([test64.get_episode(i).fire for i in range(len(test64))]).to(
+        device
+    )
+    fuel = torch.stack([test64.get_episode(i).fuel for i in range(len(test64))]).to(
+        device
+    )
     fp, _ = model.rollout(static, fire[:, 0], fuel[:, 0], steps=1)
     c = confusion(fp[:, 0], fire[:, 1], thr)
-    return {"t1_iou": c["iou"], "t1_precision": c["precision"], "t1_recall": c["recall"]}
+    return {
+        "t1_iou": c["iou"],
+        "t1_precision": c["precision"],
+        "t1_recall": c["recall"],
+    }
 
 
 # =============================================================================
 # 1. Fair p_t0 = 0.25 Oversampling Across All Synthetic Models (3 Seeds: 42-44)
 # =============================================================================
+
 
 def run_fair_pt0_ablation(device: torch.device, skip_existing: bool = True) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -230,31 +294,60 @@ def run_fair_pt0_ablation(device: torch.device, skip_existing: bool = True) -> N
     thr = float(cfg["evaluation"]["fire_threshold"])
 
     train_ds_t0 = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_train"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["train_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device, p_t0=0.25,
+        num_episodes=int(dcfg["n_train"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["train_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
+        p_t0=0.25,
     )
     val_ds = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_val"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["val_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(dcfg["n_val"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["val_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     test64 = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_test"]), grid_size=64, episode_steps=32,
-        seed_offset=int(dcfg["test_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(dcfg["n_test"]),
+        grid_size=64,
+        episode_steps=32,
+        seed_offset=int(dcfg["test_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     test256 = SyntheticWildfireDataset(
-        num_episodes=int(cc["zero_shot_episodes"]), grid_size=256, episode_steps=int(cc["zero_shot_steps"]),
-        seed_offset=20000 + 256 * 10, sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(cc["zero_shot_episodes"]),
+        grid_size=256,
+        episode_steps=int(cc["zero_shot_steps"]),
+        seed_offset=20000 + 256 * 10,
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     widths = [int(w) for w in cc["firebreak_widths"]]
     scen = {w: firebreak_scenarios(cfg, w, device) for w in widths}
 
-    print("\n=== [1] Fair p_t0 = 0.25 Oversampling Across All Synthetic Models (3 seeds) ===", flush=True)
+    print(
+        "\n=== [1] Fair p_t0 = 0.25 Oversampling Across All Synthetic Models (3 seeds) ===",
+        flush=True,
+    )
     for m_name in ("unc_nca_t0", "unet_t0"):
         for s in seeds:
             _train_synthetic_model(
-                m_name, cfg, train_ds_t0, val_ds,
+                m_name,
+                cfg,
+                train_ds_t0,
+                val_ds,
                 save_dir=CKPT_DIR / "fair_pt0" / f"seed_{s}" / m_name,
-                device=device, seed=s, skip_existing=skip_existing,
+                device=device,
+                seed=s,
+                skip_existing=skip_existing,
             )
 
     # Evaluate both p_t0=0.0 baselines (read-only) and p_t0=0.25 models across every regime.
@@ -269,7 +362,9 @@ def run_fair_pt0_ablation(device: torch.device, skip_existing: bool = True) -> N
     per: Dict[str, List[dict]] = {k: [] for k, _, _ in model_specs}
 
     for s in seeds:
-        base_models = load_models_for_seed(cfg, Path(cfg["output_dir"]) / "checkpoints", s, device)
+        base_models = load_models_for_seed(
+            cfg, Path(cfg["output_dir"]) / "checkpoints", s, device
+        )
         loaded: Dict[str, nn.Module] = {
             "fc_nca": base_models["fc_nca"],
             "unc_nca": base_models["unc_nca"],
@@ -278,14 +373,25 @@ def run_fair_pt0_ablation(device: torch.device, skip_existing: bool = True) -> N
         # Existing fc_nca_t0 from Phase A (read-only)
         m_fc_t0 = _build_synthetic_model("fc_nca_t0", cfg).to(device)
         m_fc_t0.load_state_dict(
-            torch.load(Path("outputs/ablations/checkpoints") / f"seed_{s}" / "fc_nca_t0" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+            torch.load(
+                Path("outputs/ablations/checkpoints")
+                / f"seed_{s}"
+                / "fc_nca_t0"
+                / "best.pt",
+                map_location=device,
+                weights_only=False,
+            )["state_dict"]
         )
         loaded["fc_nca_t0"] = m_fc_t0.eval()
 
         for m_name in ("unc_nca_t0", "unet_t0"):
             mod = _build_synthetic_model(m_name, cfg).to(device)
             mod.load_state_dict(
-                torch.load(CKPT_DIR / "fair_pt0" / f"seed_{s}" / m_name / "best.pt", map_location=device, weights_only=False)["state_dict"]
+                torch.load(
+                    CKPT_DIR / "fair_pt0" / f"seed_{s}" / m_name / "best.pt",
+                    map_location=device,
+                    weights_only=False,
+                )["state_dict"]
             )
             loaded[m_name] = mod.eval()
 
@@ -293,18 +399,29 @@ def run_fair_pt0_ablation(device: torch.device, skip_existing: bool = True) -> N
             mod = loaded[key]
             st1 = _eval_step1(mod, test64, thr, device)
             e64 = eval_split(mod, test64, 32, cfg, device, batch_size=16)
-            e256 = eval_split(mod, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
+            e256 = eval_split(
+                mod, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4
+            )
             fb = {w: eval_firebreak(mod, scen[w], cfg, eps) for w in widths}
-            per[key].append({
-                **st1,
-                "iou_64": e64["iou"], "prauc_64": e64["pr_auc"],
-                "neg_fuel_64": e64["neg_fuel_pct"], "fuel_inc_64": e64["fuel_inc_pct"],
-                "iou_256": e256["iou"], "prauc_256": e256["pr_auc"],
-                "neg_fuel_256": e256["neg_fuel_pct"], "fuel_inc_256": e256["fuel_inc_pct"],
-                "fb_w1_contain": fb[1]["containment_pct"], "fb_w1_regrow": fb[1]["break_regrowth_pct"],
-                "fb_w2_contain": fb[2]["containment_pct"], "fb_w2_regrow": fb[2]["break_regrowth_pct"],
-                "fb_w3_contain": fb[3]["containment_pct"], "fb_w3_regrow": fb[3]["break_regrowth_pct"],
-            })
+            per[key].append(
+                {
+                    **st1,
+                    "iou_64": e64["iou"],
+                    "prauc_64": e64["pr_auc"],
+                    "neg_fuel_64": e64["neg_fuel_pct"],
+                    "fuel_inc_64": e64["fuel_inc_pct"],
+                    "iou_256": e256["iou"],
+                    "prauc_256": e256["pr_auc"],
+                    "neg_fuel_256": e256["neg_fuel_pct"],
+                    "fuel_inc_256": e256["fuel_inc_pct"],
+                    "fb_w1_contain": fb[1]["containment_pct"],
+                    "fb_w1_regrow": fb[1]["break_regrowth_pct"],
+                    "fb_w2_contain": fb[2]["containment_pct"],
+                    "fb_w2_regrow": fb[2]["break_regrowth_pct"],
+                    "fb_w3_contain": fb[3]["containment_pct"],
+                    "fb_w3_regrow": fb[3]["break_regrowth_pct"],
+                }
+            )
 
     rows = []
     metric_keys = list(per["fc_nca"][0].keys())
@@ -355,20 +472,31 @@ def _eval_fc_nca_tau_set(
         mod.fire_eps = float(tau)
         st1 = _eval_step1(mod, test64, thr, device)
         e64 = eval_split(mod, test64, 32, cfg, device, batch_size=16)
-        e256 = eval_split(mod, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
+        e256 = eval_split(
+            mod, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4
+        )
         fb1 = eval_firebreak(mod, scen[1], cfg, eps)
         fb2 = eval_firebreak(mod, scen[2], cfg, eps)
         fb3 = eval_firebreak(mod, scen[3], cfg, eps)
         mod.fire_eps = orig_eps
-        runs.append({
-            "t1_iou": st1["t1_iou"],
-            "iou_64": e64["iou"], "prauc_64": e64["pr_auc"],
-            "iou_256": e256["iou"], "prauc_256": e256["pr_auc"],
-            "neg_fuel_64": e64["neg_fuel_pct"], "fuel_inc_64": e64["fuel_inc_pct"],
-            "fb_w1_contain": fb1["containment_pct"], "fb_w1_bleed": fb1["bleed_cells"], "fb_w1_regrow": fb1["break_regrowth_pct"],
-            "fb_w2_contain": fb2["containment_pct"], "fb_w2_regrow": fb2["break_regrowth_pct"],
-            "fb_w3_contain": fb3["containment_pct"], "fb_w3_regrow": fb3["break_regrowth_pct"],
-        })
+        runs.append(
+            {
+                "t1_iou": st1["t1_iou"],
+                "iou_64": e64["iou"],
+                "prauc_64": e64["pr_auc"],
+                "iou_256": e256["iou"],
+                "prauc_256": e256["pr_auc"],
+                "neg_fuel_64": e64["neg_fuel_pct"],
+                "fuel_inc_64": e64["fuel_inc_pct"],
+                "fb_w1_contain": fb1["containment_pct"],
+                "fb_w1_bleed": fb1["bleed_cells"],
+                "fb_w1_regrow": fb1["break_regrowth_pct"],
+                "fb_w2_contain": fb2["containment_pct"],
+                "fb_w2_regrow": fb2["break_regrowth_pct"],
+                "fb_w3_contain": fb3["containment_pct"],
+                "fb_w3_regrow": fb3["break_regrowth_pct"],
+            }
+        )
     row = {"mode": mode, "tau": float(tau), "n_seeds": len(runs)}
     for mk in runs[0]:
         m, sd = mean_std([r[mk] for r in runs])
@@ -391,25 +519,42 @@ def run_tau_ablation(
     seeds = [int(s) for s in cfg["seeds"]]
 
     test64 = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_test"]), grid_size=64, episode_steps=32,
-        seed_offset=int(dcfg["test_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(dcfg["n_test"]),
+        grid_size=64,
+        episode_steps=32,
+        seed_offset=int(dcfg["test_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     test256 = SyntheticWildfireDataset(
-        num_episodes=int(cc["zero_shot_episodes"]), grid_size=256, episode_steps=int(cc["zero_shot_steps"]),
-        seed_offset=20000 + 256 * 10, sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(cc["zero_shot_episodes"]),
+        grid_size=256,
+        episode_steps=int(cc["zero_shot_steps"]),
+        seed_offset=20000 + 256 * 10,
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     widths = [int(w) for w in cc["firebreak_widths"]]
     scen = {w: firebreak_scenarios(cfg, w, device) for w in widths}
 
     base_fc = {
-        s: load_models_for_seed(cfg, Path(cfg["output_dir"]) / "checkpoints", s, device)["fc_nca"]
+        s: load_models_for_seed(
+            cfg, Path(cfg["output_dir"]) / "checkpoints", s, device
+        )["fc_nca"]
         for s in seeds
     }
 
     rows: List[dict] = []
-    print("\n=== [2A] Ignition Gate Threshold tau Inference Sweep (3 seeds) ===", flush=True)
+    print(
+        "\n=== [2A] Ignition Gate Threshold tau Inference Sweep (3 seeds) ===",
+        flush=True,
+    )
     for tau in TAU_GRID:
-        r = _eval_fc_nca_tau_set(base_fc, tau, "inference_sweep", test64, test256, scen, cfg, device)
+        r = _eval_fc_nca_tau_set(
+            base_fc, tau, "inference_sweep", test64, test256, scen, cfg, device
+        )
         rows.append(r)
         print(
             f"  tau={tau:<6g} | t=1={r['t1_iou_mean']:.3f}±{r['t1_iou_std']:.3f} | "
@@ -428,31 +573,58 @@ def run_tau_ablation(
             cands = rows[1:]
         best_r = max(cands, key=lambda r: (r["fb_w1_contain_mean"], r["iou_64_mean"]))
         retrain_tau = float(best_r["tau"])
-        print(f"  -> Auto-selected retrain_tau = {retrain_tau:g} (W1 contain={best_r['fb_w1_contain_mean']:.1f}%, 64 IoU={best_r['iou_64_mean']:.3f})", flush=True)
+        print(
+            f"  -> Auto-selected retrain_tau = {retrain_tau:g} (W1 contain={best_r['fb_w1_contain_mean']:.1f}%, 64 IoU={best_r['iou_64_mean']:.3f})",
+            flush=True,
+        )
 
     # 2B: 3-seed retrained check at retrain_tau
-    print(f"\n=== [2B] Retraining 3-Seed FC-NCA at tau = {retrain_tau:g} ===", flush=True)
+    print(
+        f"\n=== [2B] Retraining 3-Seed FC-NCA at tau = {retrain_tau:g} ===", flush=True
+    )
     train_ds = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_train"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["train_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(dcfg["n_train"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["train_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     val_ds = SyntheticWildfireDataset(
-        num_episodes=int(dcfg["n_val"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["val_seed_offset"]), sim_config=sim_cfg, precompute=True, device=device,
+        num_episodes=int(dcfg["n_val"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["val_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     tau_tag = f"tau_{retrain_tau:g}".replace(".", "p")
     retrained: Dict[int, nn.Module] = {}
     for s in seeds:
         ckpt = _train_synthetic_model(
-            "fc_nca_tau", cfg, train_ds, val_ds,
+            "fc_nca_tau",
+            cfg,
+            train_ds,
+            val_ds,
             save_dir=CKPT_DIR / tau_tag / f"seed_{s}",
-            device=device, seed=s, fire_eps_override=retrain_tau, skip_existing=skip_existing,
+            device=device,
+            seed=s,
+            fire_eps_override=retrain_tau,
+            skip_existing=skip_existing,
         )
-        mod = _build_synthetic_model("fc_nca_tau", cfg, fire_eps_override=retrain_tau).to(device)
-        mod.load_state_dict(torch.load(ckpt, map_location=device, weights_only=False)["state_dict"])
+        mod = _build_synthetic_model(
+            "fc_nca_tau", cfg, fire_eps_override=retrain_tau
+        ).to(device)
+        mod.load_state_dict(
+            torch.load(ckpt, map_location=device, weights_only=False)["state_dict"]
+        )
         retrained[s] = mod.eval()
 
-    r_ret = _eval_fc_nca_tau_set(retrained, retrain_tau, "retrained", test64, test256, scen, cfg, device)
+    r_ret = _eval_fc_nca_tau_set(
+        retrained, retrain_tau, "retrained", test64, test256, scen, cfg, device
+    )
     rows.append(r_ret)
     print(
         f"  RETRAINED tau={retrain_tau:<6g} | t=1={r_ret['t1_iou_mean']:.3f}±{r_ret['t1_iou_std']:.3f} | "
@@ -469,7 +641,10 @@ def run_tau_ablation(
 # 3. Model-Misspecification Synthetic Test
 # =============================================================================
 
-def run_misspecification_ablation(device: torch.device, skip_existing: bool = True) -> None:
+
+def run_misspecification_ablation(
+    device: torch.device, skip_existing: bool = True
+) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with open("configs/default.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -479,23 +654,45 @@ def run_misspecification_ablation(device: torch.device, skip_existing: bool = Tr
     seeds = [int(s) for s in cfg["seeds"]]
 
     train_mis = MisspecifiedWildfireDataset(
-        num_episodes=int(dcfg["n_train"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["train_seed_offset"]), sim_config=sim_cfg, misspec_config=mc, device=device,
+        num_episodes=int(dcfg["n_train"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["train_seed_offset"]),
+        sim_config=sim_cfg,
+        misspec_config=mc,
+        device=device,
     )
     val_mis = MisspecifiedWildfireDataset(
-        num_episodes=int(dcfg["n_val"]), grid_size=64, episode_steps=int(cfg["simulator"]["episode_steps"]),
-        seed_offset=int(dcfg["val_seed_offset"]), sim_config=sim_cfg, misspec_config=mc, device=device,
+        num_episodes=int(dcfg["n_val"]),
+        grid_size=64,
+        episode_steps=int(cfg["simulator"]["episode_steps"]),
+        seed_offset=int(dcfg["val_seed_offset"]),
+        sim_config=sim_cfg,
+        misspec_config=mc,
+        device=device,
     )
     test_mis = MisspecifiedWildfireDataset(
-        num_episodes=int(dcfg["n_test"]), grid_size=64, episode_steps=32,
-        seed_offset=int(dcfg["test_seed_offset"]), sim_config=sim_cfg, misspec_config=mc, device=device,
+        num_episodes=int(dcfg["n_test"]),
+        grid_size=64,
+        episode_steps=32,
+        seed_offset=int(dcfg["test_seed_offset"]),
+        sim_config=sim_cfg,
+        misspec_config=mc,
+        device=device,
     )
 
     # Measure ground-truth misspecified simulator's own Fuel Inc. % on test_mis for reference.
-    gt_u = torch.stack([test_mis.get_episode(i).fuel for i in range(len(test_mis))])  # (N, 33, 1, 64, 64)
+    gt_u = torch.stack(
+        [test_mis.get_episode(i).fuel for i in range(len(test_mis))]
+    )  # (N, 33, 1, 64, 64)
     gt_du = gt_u[:, 1:] - gt_u[:, :-1]
-    gt_inc_pct = 100.0 * float((gt_du > float(cfg["evaluation"]["violation_eps"])).float().mean().item())
-    print(f"\n=== [3] Model-Misspecification Test (GT test Fuel Inc. = {gt_inc_pct:.2f}%, 3 seeds) ===", flush=True)
+    gt_inc_pct = 100.0 * float(
+        (gt_du > float(cfg["evaluation"]["violation_eps"])).float().mean().item()
+    )
+    print(
+        f"\n=== [3] Model-Misspecification Test (GT test Fuel Inc. = {gt_inc_pct:.2f}%, 3 seeds) ===",
+        flush=True,
+    )
 
     train_specs = (
         ("fc_nca", 0.0, "FC-NCA (Proposed)"),
@@ -506,9 +703,15 @@ def run_misspecification_ablation(device: torch.device, skip_existing: bool = Tr
     for m_name, lam, _ in train_specs:
         for s in seeds:
             _train_synthetic_model(
-                m_name, cfg, train_mis, val_mis,
+                m_name,
+                cfg,
+                train_mis,
+                val_mis,
                 save_dir=CKPT_DIR / "misspec" / f"seed_{s}" / m_name,
-                device=device, seed=s, lambda_phys=lam, skip_existing=skip_existing,
+                device=device,
+                seed=s,
+                lambda_phys=lam,
+                skip_existing=skip_existing,
             )
 
     # Evaluate both zero-shot (clean-trained) and retrained (misspec-trained) on test_mis.
@@ -521,15 +724,30 @@ def run_misspecification_ablation(device: torch.device, skip_existing: bool = Tr
                 if train_regime == "zero_shot_clean":
                     if m_name == "unc_nca_pinn":
                         mod = _build_synthetic_model("unc_nca_pinn", cfg).to(device)
-                        ckpt = Path("outputs/ablations/checkpoints") / f"seed_{s}" / "unc_nca_pinn" / "best.pt"
-                        mod.load_state_dict(torch.load(ckpt, map_location=device, weights_only=False)["state_dict"])
+                        ckpt = (
+                            Path("outputs/ablations/checkpoints")
+                            / f"seed_{s}"
+                            / "unc_nca_pinn"
+                            / "best.pt"
+                        )
+                        mod.load_state_dict(
+                            torch.load(ckpt, map_location=device, weights_only=False)[
+                                "state_dict"
+                            ]
+                        )
                         mod.eval()
                     else:
-                        mod = load_models_for_seed(cfg, Path(cfg["output_dir"]) / "checkpoints", s, device)[m_name]
+                        mod = load_models_for_seed(
+                            cfg, Path(cfg["output_dir"]) / "checkpoints", s, device
+                        )[m_name]
                 else:
                     mod = _build_synthetic_model(m_name, cfg).to(device)
                     ckpt = CKPT_DIR / "misspec" / f"seed_{s}" / m_name / "best.pt"
-                    mod.load_state_dict(torch.load(ckpt, map_location=device, weights_only=False)["state_dict"])
+                    mod.load_state_dict(
+                        torch.load(ckpt, map_location=device, weights_only=False)[
+                            "state_dict"
+                        ]
+                    )
                     mod.eval()
                 ev = eval_split(mod, test_mis, 32, cfg, device, batch_size=16)
                 runs.append(ev)
@@ -541,7 +759,13 @@ def run_misspecification_ablation(device: torch.device, skip_existing: bool = Tr
                 "n_seeds": len(runs),
                 "gt_fuel_inc_pct": gt_inc_pct,
             }
-            for mk in ("iou", "pr_auc", "neg_fuel_pct", "fuel_inc_pct", "spont_ign_pct"):
+            for mk in (
+                "iou",
+                "pr_auc",
+                "neg_fuel_pct",
+                "fuel_inc_pct",
+                "spont_ign_pct",
+            ):
                 m, sd = mean_std([r[mk] for r in runs])
                 row[f"{mk}_mean"] = m
                 row[f"{mk}_std"] = sd
@@ -560,6 +784,7 @@ def run_misspecification_ablation(device: torch.device, skip_existing: bool = Tr
 # 4. WSTS Burned-Pixel Weak Fuel Depletion Supervision (5 Seeds: 42-46)
 # =============================================================================
 
+
 class BurnedHistoryFuelDepletionLoss(nn.Module):
     """Weak fuel depletion loss using strictly observed training active-fire history.
 
@@ -577,7 +802,7 @@ class BurnedHistoryFuelDepletionLoss(nn.Module):
         valid_mask: torch.Tensor,  # (B, T, 1, H, W)
     ) -> torch.Tensor:
         T = int(u_days.shape[1])
-        burned_prior = (f0 >= 0.5)
+        burned_prior = f0 >= 0.5
         total = u_days.new_zeros((), dtype=torch.float32)
         n_active_days = 0
 
@@ -586,7 +811,9 @@ class BurnedHistoryFuelDepletionLoss(nn.Module):
             vm_d = valid_mask[:, d].bool()
             scar_inactive = burned_prior & (~gt_d) & vm_d
             if scar_inactive.any():
-                total = total + u_days[:, d].float()[scar_inactive].clamp_min(0.0).mean()
+                total = (
+                    total + u_days[:, d].float()[scar_inactive].clamp_min(0.0).mean()
+                )
                 n_active_days += 1
             burned_prior = burned_prior | (gt_d & vm_d)
 
@@ -609,7 +836,10 @@ def _train_wsts_weak_fuel_seed(
     best_path = save_dir / "best.pt"
     if skip_existing and best_path.exists():
         payload = torch.load(best_path, map_location="cpu", weights_only=False)
-        print(f"[WSTS weak_fuel lam={lambda_dep:g} seed={seed}] skipping existing {best_path}", flush=True)
+        print(
+            f"[WSTS weak_fuel lam={lambda_dep:g} seed={seed}] skipping existing {best_path}",
+            flush=True,
+        )
         return best_path, payload.get("val_metrics", {})
 
     set_seed(seed)
@@ -626,7 +856,11 @@ def _train_wsts_weak_fuel_seed(
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = MultiDayMaskedLoss(
@@ -638,13 +872,21 @@ def _train_wsts_weak_fuel_seed(
     dep_loss_fn = BurnedHistoryFuelDepletionLoss()
 
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=float(tcfg["lr"]), weight_decay=float(tcfg["weight_decay"])
+        model.parameters(),
+        lr=float(tcfg["lr"]),
+        weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True, drop_last=False,
-        num_workers=int(tcfg.get("num_workers", 0)), pin_memory=(device.type == "cuda"),
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        drop_last=False,
+        num_workers=int(tcfg.get("num_workers", 0)),
+        pin_memory=(device.type == "cuda"),
     )
 
     best_val_prauc = -1.0
@@ -666,7 +908,11 @@ def _train_wsts_weak_fuel_seed(
             v_mask = batch["target_valid"].to(device, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_seq, u_seq = model.rollout(
                     forcing, f0, u0, steps=total_steps, steps_per_forcing=steps_per_day
                 )
@@ -677,7 +923,9 @@ def _train_wsts_weak_fuel_seed(
                 loss = fire_loss + float(lambda_dep) * dep_loss
 
             if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite loss in wsts_weak_fuel lam={lambda_dep} seed={seed} ep={epoch+1}")
+                raise RuntimeError(
+                    f"Non-finite loss in wsts_weak_fuel lam={lambda_dep} seed={seed} ep={epoch + 1}"
+                )
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
             optimizer.step()
@@ -689,11 +937,26 @@ def _train_wsts_weak_fuel_seed(
         should_val = ((epoch + 1) % 3 == 0) or (epoch == epochs - 1) or (epoch == 0)
         if should_val:
             val_probs, val_f0, val_tgts, val_valids, _ = predict_wsts_split(
-                "fc_nca", model, val_ds, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                "fc_nca",
+                model,
+                val_ds,
+                horizon,
+                steps_per_day,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
             )
-            tau, val_m = tune_threshold_on_val(val_probs, val_tgts, val_valids, ecfg["threshold_grid"])
-            val_rb = compute_multiday_reburn_metrics(val_probs, val_f0, val_tgts, val_valids, threshold=tau)
-            val_m_full = {**val_m, "val_reburn_fp_pct": 100.0 * val_rb["reburn_rate"], "val_threshold": tau}
+            tau, val_m = tune_threshold_on_val(
+                val_probs, val_tgts, val_valids, ecfg["threshold_grid"]
+            )
+            val_rb = compute_multiday_reburn_metrics(
+                val_probs, val_f0, val_tgts, val_valids, threshold=tau
+            )
+            val_m_full = {
+                **val_m,
+                "val_reburn_fp_pct": 100.0 * val_rb["reburn_rate"],
+                "val_threshold": tau,
+            }
             if val_m["pr_auc"] > best_val_prauc:
                 best_val_prauc = val_m["pr_auc"]
                 best_val_info = val_m_full
@@ -712,15 +975,19 @@ def _train_wsts_weak_fuel_seed(
                 )
             if (epoch + 1) in (1, 15, epochs):
                 print(
-                    f"[WSTS weak lam={lambda_dep:g} seed={seed}] ep {epoch+1:02d}/{epochs} | "
-                    f"fire={ep_loss/max(1, n_batches):.4f} dep={ep_dep/max(1, n_batches):.4f} | "
+                    f"[WSTS weak lam={lambda_dep:g} seed={seed}] ep {epoch + 1:02d}/{epochs} | "
+                    f"fire={ep_loss / max(1, n_batches):.4f} dep={ep_dep / max(1, n_batches):.4f} | "
                     f"val_prauc={val_m['pr_auc']:.4f} val_f1={val_m['f1']:.4f} "
                     f"val_reburn={val_m_full['val_reburn_fp_pct']:.1f}% (tau={tau:.2f})",
                     flush=True,
                 )
 
     elapsed = time.perf_counter() - t_start
-    peak_vram = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
+    peak_vram = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
     print(
         f"  -> lam={lambda_dep:g} seed={seed} finished in {elapsed:.1f}s | peak VRAM={peak_vram:.2f} GiB | "
         f"best val PR-AUC={best_val_prauc:.4f} F1={best_val_info.get('f1', 0):.4f} "
@@ -730,7 +997,9 @@ def _train_wsts_weak_fuel_seed(
     return best_path, best_val_info
 
 
-def run_wsts_weak_fuel_calibration(device: torch.device, lambdas: Sequence[float] = (0.1, 0.25, 0.5, 1.0)) -> None:
+def run_wsts_weak_fuel_calibration(
+    device: torch.device, lambdas: Sequence[float] = (0.1, 0.25, 0.5, 1.0)
+) -> None:
     """Strictly validation-only (2021) 1-seed scan over lambda_dep (zero test 2020 access)."""
     with open("configs/wsts.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -744,48 +1013,76 @@ def run_wsts_weak_fuel_calibration(device: torch.device, lambdas: Sequence[float
     amp_dtype = torch.bfloat16
 
     train_ds = WildfireSpreadTSDataset(
-        "train", data_dir=wsts_data, crop_size=train_crop, random_crop=True,
+        "train",
+        data_dir=wsts_data,
+        crop_size=train_crop,
+        random_crop=True,
         jitter_radius=int(wcfg.get("train_jitter_radius", 8)),
     )
-    val_ds64 = WildfireSpreadTSDataset("val", data_dir=wsts_data, crop_size=train_crop, random_crop=False)
+    val_ds64 = WildfireSpreadTSDataset(
+        "val", data_dir=wsts_data, crop_size=train_crop, random_crop=False
+    )
 
     # Baseline seed 42 on validation 2021 for reference
     base_fc = build_wsts_model("fc_nca", cfg).to(device)
     base_fc.load_state_dict(
-        torch.load(Path(cfg["output_dir"]) / "checkpoints" / "seed_42" / "fc_nca" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+        torch.load(
+            Path(cfg["output_dir"]) / "checkpoints" / "seed_42" / "fc_nca" / "best.pt",
+            map_location=device,
+            weights_only=False,
+        )["state_dict"]
     )
-    vp, vf0, vt, vv, _ = predict_wsts_split("fc_nca", base_fc, val_ds64, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype)
+    vp, vf0, vt, vv, _ = predict_wsts_split(
+        "fc_nca",
+        base_fc,
+        val_ds64,
+        horizon,
+        steps_per_day,
+        viol_eps,
+        device,
+        amp_dtype=amp_dtype,
+    )
     tau0, vm0 = tune_threshold_on_val(vp, vt, vv, thresh_grid)
     rb0 = compute_multiday_reburn_metrics(vp, vf0, vt, vv, threshold=tau0)
     print(
         f"\n=== [4A] WSTS Val (2021) Calibration Scan (seed=42) ===\n"
         f"  baseline lam=0.0  | val PR-AUC={vm0['pr_auc']:.4f} F1={vm0['f1']:.4f} IoU={vm0['iou']:.4f} "
-        f"Reburn={100*rb0['reburn_rate']:.1f}% (tau={tau0:.2f})",
+        f"Reburn={100 * rb0['reburn_rate']:.1f}% (tau={tau0:.2f})",
         flush=True,
     )
 
-    cal_rows = [{
-        "lambda_dep": 0.0,
-        "val_pr_auc": vm0["pr_auc"],
-        "val_f1": vm0["f1"],
-        "val_iou": vm0["iou"],
-        "val_reburn_fp_pct": 100.0 * rb0["reburn_rate"],
-        "val_threshold": tau0,
-    }]
+    cal_rows = [
+        {
+            "lambda_dep": 0.0,
+            "val_pr_auc": vm0["pr_auc"],
+            "val_f1": vm0["f1"],
+            "val_iou": vm0["iou"],
+            "val_reburn_fp_pct": 100.0 * rb0["reburn_rate"],
+            "val_threshold": tau0,
+        }
+    ]
     for lam in lambdas:
         tag = f"wsts_weak_lam_{lam:g}".replace(".", "p")
         _, info = _train_wsts_weak_fuel_seed(
-            cfg, train_ds, val_ds64, device, seed=42, lambda_dep=lam,
-            save_dir=CKPT_DIR / tag / "seed_42", skip_existing=True,
+            cfg,
+            train_ds,
+            val_ds64,
+            device,
+            seed=42,
+            lambda_dep=lam,
+            save_dir=CKPT_DIR / tag / "seed_42",
+            skip_existing=True,
         )
-        cal_rows.append({
-            "lambda_dep": float(lam),
-            "val_pr_auc": info["pr_auc"],
-            "val_f1": info["f1"],
-            "val_iou": info["iou"],
-            "val_reburn_fp_pct": info["val_reburn_fp_pct"],
-            "val_threshold": info["val_threshold"],
-        })
+        cal_rows.append(
+            {
+                "lambda_dep": float(lam),
+                "val_pr_auc": info["pr_auc"],
+                "val_f1": info["f1"],
+                "val_iou": info["iou"],
+                "val_reburn_fp_pct": info["val_reburn_fp_pct"],
+                "val_threshold": info["val_threshold"],
+            }
+        )
     _write_csv(OUT_DIR / "wsts_weak_fuel_val_cal.csv", cal_rows)
     print("\n--- Validation (2021) Calibration Table ---")
     for r in cal_rows:
@@ -816,19 +1113,37 @@ def run_wsts_weak_fuel_experiment(
     wsts_out = Path(cfg["output_dir"])
 
     train_ds = WildfireSpreadTSDataset(
-        "train", data_dir=wsts_data, crop_size=train_crop, random_crop=True,
+        "train",
+        data_dir=wsts_data,
+        crop_size=train_crop,
+        random_crop=True,
         jitter_radius=int(wcfg.get("train_jitter_radius", 8)),
     )
-    val_ds64 = WildfireSpreadTSDataset("val", data_dir=wsts_data, crop_size=train_crop, random_crop=False)
-    test_ds64 = WildfireSpreadTSDataset("test", data_dir=wsts_data, crop_size=train_crop, random_crop=False)
-    test_ds128 = WildfireSpreadTSDataset("test", data_dir=wsts_data, crop_size=full_chip, random_crop=False)
+    val_ds64 = WildfireSpreadTSDataset(
+        "val", data_dir=wsts_data, crop_size=train_crop, random_crop=False
+    )
+    test_ds64 = WildfireSpreadTSDataset(
+        "test", data_dir=wsts_data, crop_size=train_crop, random_crop=False
+    )
+    test_ds128 = WildfireSpreadTSDataset(
+        "test", data_dir=wsts_data, crop_size=full_chip, random_crop=False
+    )
 
     tag = f"wsts_weak_lam_{lambda_dep:g}".replace(".", "p")
-    print(f"\n=== [4B] WSTS Weak Fuel Depletion Supervision (lambda_dep={lambda_dep:g}, 5 seeds) ===", flush=True)
+    print(
+        f"\n=== [4B] WSTS Weak Fuel Depletion Supervision (lambda_dep={lambda_dep:g}, 5 seeds) ===",
+        flush=True,
+    )
     for s in seeds:
         _train_wsts_weak_fuel_seed(
-            cfg, train_ds, val_ds64, device, seed=s, lambda_dep=lambda_dep,
-            save_dir=CKPT_DIR / tag / f"seed_{s}", skip_existing=skip_existing,
+            cfg,
+            train_ds,
+            val_ds64,
+            device,
+            seed=s,
+            lambda_dep=lambda_dep,
+            save_dir=CKPT_DIR / tag / f"seed_{s}",
+            skip_existing=skip_existing,
         )
 
     eval_grids = [(train_crop, test_ds64), (full_chip, test_ds128)]
@@ -839,32 +1154,57 @@ def run_wsts_weak_fuel_experiment(
         # Load weak-fuel FC-NCA, baseline FC-NCA, GroupNorm U-Net (+ Tiled Cosine), and Per-Pixel LN U-Net.
         fc_weak = build_wsts_model("fc_nca", cfg).to(device)
         fc_weak.load_state_dict(
-            torch.load(CKPT_DIR / tag / f"seed_{s}" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+            torch.load(
+                CKPT_DIR / tag / f"seed_{s}" / "best.pt",
+                map_location=device,
+                weights_only=False,
+            )["state_dict"]
         )
         fc_weak.eval()
 
         fc_base = build_wsts_model("fc_nca", cfg).to(device)
         fc_base.load_state_dict(
-            torch.load(wsts_out / "checkpoints" / f"seed_{s}" / "fc_nca" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+            torch.load(
+                wsts_out / "checkpoints" / f"seed_{s}" / "fc_nca" / "best.pt",
+                map_location=device,
+                weights_only=False,
+            )["state_dict"]
         )
         fc_base.eval()
 
         unet_gn = build_wsts_model("unet", cfg).to(device)
         unet_gn.load_state_dict(
-            torch.load(wsts_out / "checkpoints" / f"seed_{s}" / "unet" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+            torch.load(
+                wsts_out / "checkpoints" / f"seed_{s}" / "unet" / "best.pt",
+                map_location=device,
+                weights_only=False,
+            )["state_dict"]
         )
         unet_gn.eval()
-        unet_tiled = TiledUNetWrapper(unet_gn, tile_size=64, stride=32, blend="cosine").eval()
+        unet_tiled = TiledUNetWrapper(
+            unet_gn, tile_size=64, stride=32, blend="cosine"
+        ).eval()
 
         unet_pln = _build_wsts_pixel_ln_unet(cfg).to(device)
         unet_pln.load_state_dict(
-            torch.load(CKPT_DIR / "wsts_pixel_ln" / f"seed_{s}" / "best.pt", map_location=device, weights_only=False)["state_dict"]
+            torch.load(
+                CKPT_DIR / "wsts_pixel_ln" / f"seed_{s}" / "best.pt",
+                map_location=device,
+                weights_only=False,
+            )["state_dict"]
         )
         unet_pln.eval()
 
         # Validation thresholds strictly on val_ds64
         _, _, val_tgts, val_valids, _ = predict_wsts_split(
-            "fc_nca", fc_base, val_ds64, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+            "fc_nca",
+            fc_base,
+            val_ds64,
+            horizon,
+            steps_per_day,
+            viol_eps,
+            device,
+            amp_dtype=amp_dtype,
         )
         taus = {}
         for mkey, pkey, mod in (
@@ -874,7 +1214,14 @@ def run_wsts_weak_fuel_experiment(
             ("unet_pixel_ln", "unet", unet_pln),
         ):
             vp, _, _, _, _ = predict_wsts_split(
-                pkey, mod, val_ds64, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                pkey,
+                mod,
+                val_ds64,
+                horizon,
+                steps_per_day,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
             )
             taus[mkey], _ = tune_threshold_on_val(vp, val_tgts, val_valids, thresh_grid)
         taus["unet_tiled_cosine"] = taus["unet_gn"]
@@ -888,27 +1235,45 @@ def run_wsts_weak_fuel_experiment(
                 ("unet_pixel_ln", "unet", unet_pln, taus["unet_pixel_ln"]),
             ]
             if gsize == full_chip:
-                grid_models.append(("unet_tiled_cosine", "unet", unet_tiled, taus["unet_tiled_cosine"]))
+                grid_models.append(
+                    ("unet_tiled_cosine", "unet", unet_tiled, taus["unet_tiled_cosine"])
+                )
 
             for mkey, pkey, mod, tau in grid_models:
                 preds, f0s, tgts, valids, phys = predict_wsts_split(
-                    pkey, mod, tds, horizon, steps_per_day, viol_eps, device, batch_size=bs, amp_dtype=amp_dtype
+                    pkey,
+                    mod,
+                    tds,
+                    horizon,
+                    steps_per_day,
+                    viol_eps,
+                    device,
+                    batch_size=bs,
+                    amp_dtype=amp_dtype,
                 )
                 ov = compute_masked_binary_metrics(preds, tgts, valids, threshold=tau)
                 pr = _compute_masked_pr(preds, tgts, valids, threshold=tau)
-                rb = compute_multiday_reburn_metrics(preds, f0s, tgts, valids, threshold=tau)
-                per_runs.setdefault((gsize, mkey), []).append({
-                    "seed": s,
-                    "val_threshold": tau,
-                    "pr_auc": ov["pr_auc"],
-                    "f1": ov["f1"],
-                    "iou": ov["iou"],
-                    "precision": pr["precision"],
-                    "recall": pr["recall"],
-                    "reburn_fp_pct": 100.0 * rb["reburn_rate"],
-                    "neg_fuel_pct": None if phys["neg_fuel_rate"] is None else 100.0 * phys["neg_fuel_rate"],
-                    "fuel_inc_pct": None if phys["fuel_increase_rate"] is None else 100.0 * phys["fuel_increase_rate"],
-                })
+                rb = compute_multiday_reburn_metrics(
+                    preds, f0s, tgts, valids, threshold=tau
+                )
+                per_runs.setdefault((gsize, mkey), []).append(
+                    {
+                        "seed": s,
+                        "val_threshold": tau,
+                        "pr_auc": ov["pr_auc"],
+                        "f1": ov["f1"],
+                        "iou": ov["iou"],
+                        "precision": pr["precision"],
+                        "recall": pr["recall"],
+                        "reburn_fp_pct": 100.0 * rb["reburn_rate"],
+                        "neg_fuel_pct": None
+                        if phys["neg_fuel_rate"] is None
+                        else 100.0 * phys["neg_fuel_rate"],
+                        "fuel_inc_pct": None
+                        if phys["fuel_increase_rate"] is None
+                        else 100.0 * phys["fuel_increase_rate"],
+                    }
+                )
                 fire_scores.setdefault((gsize, mkey), []).append(
                     group_metrics(preds, tgts, valids, tds.fire_idx, threshold=tau)
                 )
@@ -922,8 +1287,13 @@ def run_wsts_weak_fuel_experiment(
     }
     summary_rows = []
     for gsize, _ in eval_grids:
-        print(f"\n--- WSTS {gsize}x{gsize} Weak Fuel Supervision Summary (5 seeds) ---", flush=True)
-        mkeys = ["fc_nca_weak", "fc_nca", "unet_gn", "unet_pixel_ln"] + (["unet_tiled_cosine"] if gsize == full_chip else [])
+        print(
+            f"\n--- WSTS {gsize}x{gsize} Weak Fuel Supervision Summary (5 seeds) ---",
+            flush=True,
+        )
+        mkeys = ["fc_nca_weak", "fc_nca", "unet_gn", "unet_pixel_ln"] + (
+            ["unet_tiled_cosine"] if gsize == full_chip else []
+        )
         for mkey in mkeys:
             runs = per_runs[(gsize, mkey)]
             row = {
@@ -933,7 +1303,15 @@ def run_wsts_weak_fuel_experiment(
                 "lambda_dep": lambda_dep if mkey == "fc_nca_weak" else 0.0,
                 "n_seeds": len(runs),
             }
-            for mk in ("pr_auc", "f1", "iou", "precision", "recall", "reburn_fp_pct", "val_threshold"):
+            for mk in (
+                "pr_auc",
+                "f1",
+                "iou",
+                "precision",
+                "recall",
+                "reburn_fp_pct",
+                "val_threshold",
+            ):
                 m, sd = _mean_std([r[mk] for r in runs])
                 row[f"{mk}_mean"] = m
                 row[f"{mk}_std"] = sd
@@ -947,7 +1325,11 @@ def run_wsts_weak_fuel_experiment(
                     row[f"{pk}_mean"] = None
                     row[f"{pk}_std"] = None
             summary_rows.append(row)
-            nf = "N/A" if row["neg_fuel_pct_mean"] is None else f"{row['neg_fuel_pct_mean']:.2f}%"
+            nf = (
+                "N/A"
+                if row["neg_fuel_pct_mean"] is None
+                else f"{row['neg_fuel_pct_mean']:.2f}%"
+            )
             print(
                 f"  {disp_map[mkey]:30s} | PR-AUC={row['pr_auc_mean']:.3f}±{row['pr_auc_std']:.3f} "
                 f"F1={row['f1_mean']:.3f}±{row['f1_std']:.3f} IoU={row['iou_mean']:.3f}±{row['iou_std']:.3f} | "
@@ -959,11 +1341,24 @@ def run_wsts_weak_fuel_experiment(
 
     all_sig = []
     for gsize, _ in eval_grids:
-        comps = [("fc_nca_weak", "fc_nca"), ("fc_nca_weak", "unet_gn"), ("fc_nca_weak", "unet_pixel_ln")]
+        comps = [
+            ("fc_nca_weak", "fc_nca"),
+            ("fc_nca_weak", "unet_gn"),
+            ("fc_nca_weak", "unet_pixel_ln"),
+        ]
         if gsize == full_chip:
             comps.append(("fc_nca_weak", "unet_tiled_cosine"))
-        g_scores = {m: fire_scores[(gsize, m)] for m in {c[0] for c in comps} | {c[1] for c in comps}}
-        srows = significance_rows(g_scores, comparisons=comps, metrics=("pr_auc", "f1", "iou"), n_resamples=10_000, seed=0)
+        g_scores = {
+            m: fire_scores[(gsize, m)]
+            for m in {c[0] for c in comps} | {c[1] for c in comps}
+        }
+        srows = significance_rows(
+            g_scores,
+            comparisons=comps,
+            metrics=("pr_auc", "f1", "iou"),
+            n_resamples=10_000,
+            seed=0,
+        )
         for r in srows:
             r["grid_size"] = gsize
             r["level"] = "fire"
@@ -972,11 +1367,27 @@ def run_wsts_weak_fuel_experiment(
         all_sig.extend(srows)
 
     sig_cols = [
-        "grid_size", "level", "n_seeds", "lambda_dep", "model", "baseline", "metric", "n",
-        "mean_model", "mean_baseline", "mean_diff", "ci95_lo", "ci95_hi", "wilcoxon_p", "wins",
+        "grid_size",
+        "level",
+        "n_seeds",
+        "lambda_dep",
+        "model",
+        "baseline",
+        "metric",
+        "n",
+        "mean_model",
+        "mean_baseline",
+        "mean_diff",
+        "ci95_lo",
+        "ci95_hi",
+        "wilcoxon_p",
+        "wins",
     ]
     _write_csv(OUT_DIR / "wsts_weak_fuel_sig.csv", all_sig, fieldnames=sig_cols)
-    print("\n--- Fire-Level Paired Significance (N=25, WSTS Weak Fuel Supervision) ---", flush=True)
+    print(
+        "\n--- Fire-Level Paired Significance (N=25, WSTS Weak Fuel Supervision) ---",
+        flush=True,
+    )
     for r in all_sig:
         print(
             f"  {r['grid_size']:3d}x{r['grid_size']:3d} | {r['model']:11s} vs {r['baseline']:17s} | "
@@ -993,8 +1404,15 @@ def main() -> None:
         choices=("fair_pt0", "tau", "misspec", "wsts_weak_cal", "wsts_weak"),
         required=True,
     )
-    parser.add_argument("--tau", type=float, default=None, help="Explicit retrain tau for --task tau.")
-    parser.add_argument("--lambda-dep", type=float, default=0.5, help="Weak fuel depletion weight for --task wsts_weak.")
+    parser.add_argument(
+        "--tau", type=float, default=None, help="Explicit retrain tau for --task tau."
+    )
+    parser.add_argument(
+        "--lambda-dep",
+        type=float,
+        default=0.5,
+        help="Weak fuel depletion weight for --task wsts_weak.",
+    )
     parser.add_argument("--no-skip-existing", action="store_true")
     args = parser.parse_args()
 
@@ -1011,7 +1429,9 @@ def main() -> None:
     elif args.task == "wsts_weak_cal":
         run_wsts_weak_fuel_calibration(device)
     elif args.task == "wsts_weak":
-        run_wsts_weak_fuel_experiment(device, lambda_dep=args.lambda_dep, skip_existing=skip_existing)
+        run_wsts_weak_fuel_experiment(
+            device, lambda_dep=args.lambda_dep, skip_existing=skip_existing
+        )
 
 
 if __name__ == "__main__":

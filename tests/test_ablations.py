@@ -24,7 +24,9 @@ def test_clamp_keeps_unconstrained_outputs_in_unit_range():
         model.head.weight.mul_(200.0)  # force wild updates so clamping has work to do
     static, f0, u0 = _inputs()
     raw_f, raw_u = model.rollout(static, f0, u0, steps=6)
-    assert raw_u.min() < 0 or raw_u.max() > 1  # the test is meaningless without out-of-range fuel
+    assert (
+        raw_u.min() < 0 or raw_u.max() > 1
+    )  # the test is meaningless without out-of-range fuel
     f, u = PostHocClamp(model).rollout(static, f0, u0, steps=6)
     assert f.min() >= 0 and f.max() <= 1
     assert u.min() >= 0 and u.max() <= 1
@@ -58,7 +60,9 @@ def test_monotonic_clamp_enforces_zero_regrowth_and_non_negativity():
     static, f0, u0 = _inputs()
     mask = torch.zeros(1, 1, 16, 16, dtype=torch.bool)
     mask[..., :, 10:12] = True
-    f, u = PostHocMonotonicClamp(model).rollout(static, f0, u0, steps=6, firebreak_at=(2, mask))
+    f, u = PostHocMonotonicClamp(model).rollout(
+        static, f0, u0, steps=6, firebreak_at=(2, mask)
+    )
     assert f.min() >= 0 and f.max() <= 1
     assert u.min() >= 0
     u_full = torch.cat([u0.unsqueeze(1), u], dim=1)
@@ -79,14 +83,22 @@ def test_pixel_layernorm_is_invariant_to_grid_size():
 
 
 def test_unet_norm_variants_preserve_param_count():
-    p_gn = WildfireUNet(base_channels=24, num_groups=8, norm_type="group").count_parameters()
-    p_bn = WildfireUNet(base_channels=24, num_groups=8, norm_type="batch").count_parameters()
-    p_ln = WildfireUNet(base_channels=24, num_groups=8, norm_type="pixel_layernorm").count_parameters()
+    p_gn = WildfireUNet(
+        base_channels=24, num_groups=8, norm_type="group"
+    ).count_parameters()
+    p_bn = WildfireUNet(
+        base_channels=24, num_groups=8, norm_type="batch"
+    ).count_parameters()
+    p_ln = WildfireUNet(
+        base_channels=24, num_groups=8, norm_type="pixel_layernorm"
+    ).count_parameters()
     assert p_gn == p_bn == p_ln
 
 
 def test_dataset_p_t0_oversampling():
-    ds = SyntheticWildfireDataset(num_episodes=2, grid_size=16, episode_steps=10, window_steps=4, p_t0=1.0)
+    ds = SyntheticWildfireDataset(
+        num_episodes=2, grid_size=16, episode_steps=10, window_steps=4, p_t0=1.0
+    )
     item = ds[0]
     ep = ds.get_episode(0)
     assert torch.allclose(item["fire"], ep.fire[:5])

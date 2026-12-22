@@ -3,7 +3,12 @@
 import numpy as np
 import torch
 
-from src.experiments.significance import group_metrics, paired_bootstrap_ci, paired_wilcoxon_p, significance_rows
+from src.experiments.significance import (
+    group_metrics,
+    paired_bootstrap_ci,
+    paired_wilcoxon_p,
+    significance_rows,
+)
 
 
 def test_bootstrap_ci_brackets_a_constant_shift():
@@ -38,15 +43,25 @@ def test_group_metrics_pools_windows_of_the_same_fire():
     preds[2, 0, 0, 0, 0] = 0.9  # fire 9: hit
     out = group_metrics(preds, tgts, valids, np.array([7, 7, 9]), threshold=0.5)
     assert set(out) == {7, 9}
-    assert abs(out[7]["iou"] - 1 / 3) < 1e-9  # tp=1, fp=1, fn=1 pooled over both windows
+    assert (
+        abs(out[7]["iou"] - 1 / 3) < 1e-9
+    )  # tp=1, fp=1, fn=1 pooled over both windows
     assert out[9]["iou"] == 1.0
 
 
 def test_significance_rows_average_seeds_before_pairing():
     groups = [0, 1, 2, 3, 4, 5]
-    fc = [{g: {"iou": 0.6 + 0.01 * g} for g in groups}, {g: {"iou": 0.62 + 0.01 * g} for g in groups}]
-    base = [{g: {"iou": 0.5 + 0.01 * g} for g in groups}, {g: {"iou": 0.5 + 0.01 * g} for g in groups}]
-    rows = significance_rows({"fc_nca": fc, "unet": base}, [("fc_nca", "unet")], ["iou"], n_resamples=500)
+    fc = [
+        {g: {"iou": 0.6 + 0.01 * g} for g in groups},
+        {g: {"iou": 0.62 + 0.01 * g} for g in groups},
+    ]
+    base = [
+        {g: {"iou": 0.5 + 0.01 * g} for g in groups},
+        {g: {"iou": 0.5 + 0.01 * g} for g in groups},
+    ]
+    rows = significance_rows(
+        {"fc_nca": fc, "unet": base}, [("fc_nca", "unet")], ["iou"], n_resamples=500
+    )
     assert len(rows) == 1
     assert rows[0]["n"] == 6
     assert abs(rows[0]["mean_diff"] - 0.11) < 1e-9

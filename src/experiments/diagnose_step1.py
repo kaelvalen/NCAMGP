@@ -61,7 +61,18 @@ def fc_rates(model: FuelConservingNCA, static, fire, fuel) -> Dict[str, torch.Te
 
 
 @torch.no_grad()
-def dissect(model: FuelConservingNCA, static, f_a, u_a, f_b_true, u_b_true, f_b_pred, thr, fire_eps, sim_decay) -> dict:
+def dissect(
+    model: FuelConservingNCA,
+    static,
+    f_a,
+    u_a,
+    f_b_true,
+    u_b_true,
+    f_b_pred,
+    thr,
+    fire_eps,
+    sim_decay,
+) -> dict:
     """Break down one FC-NCA step from GT state (f_a, u_a) against GT (f_b_true, u_b_true)."""
     pred, true = f_b_pred >= thr, f_b_true >= thr
     was = f_a >= thr  # "core": already active before the step
@@ -123,16 +134,26 @@ def main() -> None:
     steps = max(STEPS_REPORTED)
 
     ds = SyntheticWildfireDataset(
-        num_episodes=int(cfg["data"]["n_test"]), grid_size=int(cfg["simulator"]["train_grid_size"]),
-        episode_steps=steps, seed_offset=int(cfg["data"]["test_seed_offset"]), sim_config=sim_cfg,
-        precompute=True, device=device,
+        num_episodes=int(cfg["data"]["n_test"]),
+        grid_size=int(cfg["simulator"]["train_grid_size"]),
+        episode_steps=steps,
+        seed_offset=int(cfg["data"]["test_seed_offset"]),
+        sim_config=sim_cfg,
+        precompute=True,
+        device=device,
     )
     static = torch.stack([ds.get_episode(i).static for i in range(len(ds))]).to(device)
-    fire = torch.stack([ds.get_episode(i).fire for i in range(len(ds))]).to(device)  # (N, T+1, 1, H, W)
+    fire = torch.stack([ds.get_episode(i).fire for i in range(len(ds))]).to(
+        device
+    )  # (N, T+1, 1, H, W)
     fuel = torch.stack([ds.get_episode(i).fuel for i in range(len(ds))]).to(device)
 
-    per_step: Dict[str, Dict[int, List[dict]]] = {m: {t: [] for t in STEPS_REPORTED} for m in MODELS}
-    first_step: Dict[str, Dict[int, List[float]]] = {m: {t: [] for t in START_TIMES} for m in MODELS}
+    per_step: Dict[str, Dict[int, List[dict]]] = {
+        m: {t: [] for t in STEPS_REPORTED} for m in MODELS
+    }
+    first_step: Dict[str, Dict[int, List[float]]] = {
+        m: {t: [] for t in START_TIMES} for m in MODELS
+    }
     dissections: Dict[str, List[dict]] = {"t0=0": [], "t0=8": []}
 
     for seed in seeds:
@@ -144,24 +165,43 @@ def main() -> None:
                 row = confusion(fp[:, t - 1], fire[:, t], thr)
                 # Same truth mask, looser prediction cut: separates calibration offset from ranking error.
                 p_lo, t_hi = fp[:, t - 1] >= 0.10, fire[:, t] >= thr
-                row["iou_pred_thr_0.10"] = int((p_lo & t_hi).sum()) / max(1, int((p_lo | t_hi).sum()))
+                row["iou_pred_thr_0.10"] = int((p_lo & t_hi).sum()) / max(
+                    1, int((p_lo | t_hi).sum())
+                )
                 per_step[name][t].append(row)
             for t0 in START_TIMES:
                 f1, _ = model.rollout(static, fire[:, t0], fuel[:, t0], steps=1)
-                first_step[name][t0].append(confusion(f1[:, 0], fire[:, t0 + 1], thr)["iou"])
+                first_step[name][t0].append(
+                    confusion(f1[:, 0], fire[:, t0 + 1], thr)["iou"]
+                )
             if name == "fc_nca":
                 for t0 in (0, 8):
                     f1, _ = model.rollout(static, fire[:, t0], fuel[:, t0], steps=1)
                     dissections[f"t0={t0}"].append(
-                        dissect(model, static, fire[:, t0], fuel[:, t0], fire[:, t0 + 1], fuel[:, t0 + 1],
-                                f1[:, 0], thr, fire_eps, sim_cfg.fire_decay)
+                        dissect(
+                            model,
+                            static,
+                            fire[:, t0],
+                            fuel[:, t0],
+                            fire[:, t0 + 1],
+                            fuel[:, t0 + 1],
+                            f1[:, 0],
+                            thr,
+                            fire_eps,
+                            sim_cfg.fire_decay,
+                        )
                     )
         print(f"seed {seed} done", flush=True)
 
     rows = []
     for name in MODELS:
         for t in STEPS_REPORTED:
-            row = {"model": name, "display_name": DISPLAY[name], "step": t, "n_seeds": len(seeds)}
+            row = {
+                "model": name,
+                "display_name": DISPLAY[name],
+                "step": t,
+                "n_seeds": len(seeds),
+            }
             for k in per_step[name][t][0]:
                 m, s = mean_std([r[k] for r in per_step[name][t]])
                 row[f"{k}_mean"], row[f"{k}_std"] = m, s
@@ -175,13 +215,23 @@ def main() -> None:
     for name in MODELS:
         for t0 in START_TIMES:
             m, s = mean_std(first_step[name][t0])
-            fs_rows.append({"model": name, "start_t0": t0, "one_step_iou_mean": m, "one_step_iou_std": s})
+            fs_rows.append(
+                {
+                    "model": name,
+                    "start_t0": t0,
+                    "one_step_iou_mean": m,
+                    "one_step_iou_std": s,
+                }
+            )
     with open(out / "step1_first_step.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(fs_rows[0]))
         w.writeheader()
         w.writerows(fs_rows)
 
-    diss = {k: {kk: mean_std([d[kk] for d in v]) for kk in v[0]} for k, v in dissections.items()}
+    diss = {
+        k: {kk: mean_std([d[kk] for d in v]) for kk in v[0]}
+        for k, v in dissections.items()
+    }
     with open(out / "step1_dissection.json", "w", encoding="utf-8") as f:
         json.dump(diss, f, indent=2)
 
@@ -189,16 +239,38 @@ def main() -> None:
     for name in MODELS:
         sub = [r for r in rows if r["model"] == name]
         xs = [r["step"] for r in sub]
-        for ax, key, label in ((axes[0], "iou", "IoU"), (axes[1], "recall", "Recall (solid) / precision (dashed)")):
-            ax.errorbar(xs, [r[f"{key}_mean"] for r in sub], yerr=[r[f"{key}_std"] for r in sub],
-                        color=COLORS[name], marker="o", label=DISPLAY[name], capsize=2)
+        for ax, key, label in (
+            (axes[0], "iou", "IoU"),
+            (axes[1], "recall", "Recall (solid) / precision (dashed)"),
+        ):
+            ax.errorbar(
+                xs,
+                [r[f"{key}_mean"] for r in sub],
+                yerr=[r[f"{key}_std"] for r in sub],
+                color=COLORS[name],
+                marker="o",
+                label=DISPLAY[name],
+                capsize=2,
+            )
             ax.set_xscale("log", base=2)
             ax.set_xlabel("Rollout step t")
             ax.set_ylabel(label)
-        axes[1].plot(xs, [r["precision_mean"] for r in sub], color=COLORS[name], linestyle="--", marker="x")
+        axes[1].plot(
+            xs,
+            [r["precision_mean"] for r in sub],
+            color=COLORS[name],
+            linestyle="--",
+            marker="x",
+        )
         fsub = [r for r in fs_rows if r["model"] == name]
-        axes[2].errorbar([r["start_t0"] for r in fsub], [r["one_step_iou_mean"] for r in fsub],
-                         yerr=[r["one_step_iou_std"] for r in fsub], color=COLORS[name], marker="o", capsize=2)
+        axes[2].errorbar(
+            [r["start_t0"] for r in fsub],
+            [r["one_step_iou_mean"] for r in fsub],
+            yerr=[r["one_step_iou_std"] for r in fsub],
+            color=COLORS[name],
+            marker="o",
+            capsize=2,
+        )
     axes[2].set_xlabel("Start from ground-truth state at t0 (hidden state zeroed)")
     axes[2].set_ylabel("IoU of the single next step")
     axes[0].legend(frameon=False)

@@ -92,9 +92,13 @@ class PostHocReachabilityWrapper(nn.Module):
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             u_prev = u
-            reach = geodesic_reachability_mask(f, u_prev, steps=1, tau=self.tau, fuel_eps=self.fuel_eps)
+            reach = geodesic_reachability_mask(
+                f, u_prev, steps=1, tau=self.tau, fuel_eps=self.fuel_eps
+            )
             if has_hidden:
                 f_next, u_next, c = self.inner.step(st_t, f, u_prev, c)
             else:
@@ -168,10 +172,15 @@ class PostHocReachabilityWrapper(nn.Module):
             u_sub = u
             for _ in range(self.steps_per_day):
                 burnable = u_sub > self.fuel_eps
-                nb = F.max_pool2d(reach.float(), kernel_size=3, stride=1, padding=1) > 0.5
+                nb = (
+                    F.max_pool2d(reach.float(), kernel_size=3, stride=1, padding=1)
+                    > 0.5
+                )
                 reach = reach | (nb & burnable)
                 f_sub = p_raw * reach.to(p_raw.dtype)
-                u_sub = (u_sub - float(deplete_rate) * f_sub * burnable.to(u_sub.dtype)).clamp_min(0.0)
+                u_sub = (
+                    u_sub - float(deplete_rate) * f_sub * burnable.to(u_sub.dtype)
+                ).clamp_min(0.0)
             u = torch.minimum(u_sub, u).clamp_min(0.0)
             f = p_raw * reach.to(p_raw.dtype)
             preds.append(f)
@@ -231,9 +240,17 @@ class TrainTimeReachabilityWrapper(nn.Module):
                 fb_mask = firebreak_at[1].to(device=u.device)
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
-            st_t = static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            st_t = (
+                static[:, min(t // spf, n_forcing - 1)] if is_time_varying else static
+            )
             u_prev = u
-            reach = geodesic_reachability_mask(f.detach(), u_prev.detach(), steps=1, tau=self.tau, fuel_eps=self.fuel_eps)
+            reach = geodesic_reachability_mask(
+                f.detach(),
+                u_prev.detach(),
+                steps=1,
+                tau=self.tau,
+                fuel_eps=self.fuel_eps,
+            )
             if has_hidden:
                 f_next, u_next, c = self.inner.step(st_t, f, u_prev, c)
             else:
@@ -255,7 +272,9 @@ class TrainTimeReachabilityWrapper(nn.Module):
         steps: Optional[int] = None,
     ) -> torch.Tensor:
         k = self.ndws_steps if steps is None else int(steps)
-        reach = geodesic_reachability_mask(fire.detach(), fuel.detach(), steps=k, tau=self.tau, fuel_eps=self.fuel_eps)
+        reach = geodesic_reachability_mask(
+            fire.detach(), fuel.detach(), steps=k, tau=self.tau, fuel_eps=self.fuel_eps
+        )
         p_raw = torch.sigmoid(self.inner.forward_logits(static, fire, fuel)[:, 0:1])
         return p_raw * reach.to(p_raw.dtype)
 
@@ -277,7 +296,11 @@ class TrainTimeReachabilityWrapper(nn.Module):
                 u = torch.where(fb_mask, torch.zeros_like(u), u)
                 f = torch.where(fb_mask, torch.zeros_like(f), f)
             reach = geodesic_reachability_mask(
-                f.detach(), u.detach(), steps=self.steps_per_day, tau=self.tau, fuel_eps=self.fuel_eps
+                f.detach(),
+                u.detach(),
+                steps=self.steps_per_day,
+                tau=self.tau,
+                fuel_eps=self.fuel_eps,
             )
             st_d = forcing[:, min(d, n_forcing - 1)]
             p_raw = torch.sigmoid(self.inner.forward_logits(st_d, f, u)[:, 0:1])

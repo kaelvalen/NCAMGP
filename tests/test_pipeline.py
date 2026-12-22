@@ -4,7 +4,11 @@ import torch
 import yaml
 
 from src.data.dataset import SyntheticWildfireDataset
-from src.metrics import compute_fire_mask_metrics, compute_physical_metrics, evaluate_rollout_horizons
+from src.metrics import (
+    compute_fire_mask_metrics,
+    compute_physical_metrics,
+    evaluate_rollout_horizons,
+)
 from src.models import FuelConservingNCA
 from src.sim.wildfire import SimulatorConfig
 from src.train import WildfireLoss, train_single_model
@@ -50,14 +54,20 @@ def test_metrics_no_pixel_accuracy_and_physical_checks():
     # Sub-tolerance jitter (< 1e-3) must NOT be counted as negative or increasing fuel violations.
     u_jitter = u0.unsqueeze(1).expand(B, T, 1, H, W).clone()
     u_jitter[:, :, :, 0, 0] = -4.0e-4  # below 1e-3 negative tolerance
-    u_jitter[:, 1:, :, 1, 1] = u_jitter[:, :-1, :, 1, 1] + 5.0e-4  # below 1e-3 increase tolerance
-    phys_j = compute_physical_metrics(f_true, u_jitter, f_true, u_true, f0, u0, violation_eps=1.0e-3)
+    u_jitter[:, 1:, :, 1, 1] = (
+        u_jitter[:, :-1, :, 1, 1] + 5.0e-4
+    )  # below 1e-3 increase tolerance
+    phys_j = compute_physical_metrics(
+        f_true, u_jitter, f_true, u_true, f0, u0, violation_eps=1.0e-3
+    )
     assert phys_j["neg_fuel_rate"] == 0.0
     assert phys_j["neg_fuel_mag_violating"] == 0.0
     assert phys_j["fuel_increase_rate"] == 0.0
     assert phys_j["fuel_inc_mag_violating"] == 0.0
 
-    res = evaluate_rollout_horizons(f_pred, u_pred, f_true, u_true, f0, u0, horizons=(1, 3, 5))
+    res = evaluate_rollout_horizons(
+        f_pred, u_pred, f_true, u_true, f0, u0, horizons=(1, 3, 5)
+    )
     assert "t=1" in res["horizons"] and "t=5" in res["horizons"]
 
 
@@ -79,7 +89,9 @@ def test_wildfire_loss_minimum_at_exact_target():
     f_true = torch.rand(2, 4, 1, 16, 16) * 0.8
     u_true = torch.rand(2, 4, 1, 16, 16)
     loss_exact, _ = criterion(f_true, u_true, f_true, u_true)
-    loss_perturbed, _ = criterion((f_true + 0.15).clamp(0.0, 1.0), u_true - 0.1, f_true, u_true)
+    loss_perturbed, _ = criterion(
+        (f_true + 0.15).clamp(0.0, 1.0), u_true - 0.1, f_true, u_true
+    )
     assert loss_exact.item() < loss_perturbed.item()
 
 
@@ -88,15 +100,27 @@ def test_smoke_train_step(tmp_path):
         cfg = yaml.safe_load(f)
     sim_cfg = SimulatorConfig.from_dict(cfg["simulator"])
     train_ds = SyntheticWildfireDataset(
-        num_episodes=4, grid_size=32, episode_steps=8, seed_offset=1, sim_config=sim_cfg, precompute=True
+        num_episodes=4,
+        grid_size=32,
+        episode_steps=8,
+        seed_offset=1,
+        sim_config=sim_cfg,
+        precompute=True,
     )
     val_ds = SyntheticWildfireDataset(
-        num_episodes=2, grid_size=32, episode_steps=8, seed_offset=50, sim_config=sim_cfg, precompute=True
+        num_episodes=2,
+        grid_size=32,
+        episode_steps=8,
+        seed_offset=50,
+        sim_config=sim_cfg,
+        precompute=True,
     )
     cfg["simulator"]["episode_steps"] = 8
     cfg["training"]["batch_size"] = 2
     cfg["training"]["rollout_schedule"] = [[0, 4]]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    summary = train_single_model("fc_nca", cfg, train_ds, val_ds, tmp_path, device, seed=42, epochs_override=2)
+    summary = train_single_model(
+        "fc_nca", cfg, train_ds, val_ds, tmp_path, device, seed=42, epochs_override=2
+    )
     assert (tmp_path / "checkpoints" / "seed_42" / "fc_nca" / "best.pt").exists()
     assert summary["param_count"] == 15048

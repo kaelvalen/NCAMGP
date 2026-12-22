@@ -10,7 +10,9 @@ from src.models.baselines import PersistenceBaseline, RuleBasedCA, WildfireUNet
 def test_unet_capacity_and_no_batchnorm():
     unet = WildfireUNet(base_channels=24, num_groups=8)
     n_params = unet.count_parameters()
-    assert 150_000 <= n_params <= 300_000, f"U-Net params out of target range: {n_params}"
+    assert 150_000 <= n_params <= 300_000, (
+        f"U-Net params out of target range: {n_params}"
+    )
     # Strictly no BatchNorm layers (must use GroupNorm for fair zero-shot spatial scaling).
     for mod in unet.modules():
         assert not isinstance(mod, (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d))

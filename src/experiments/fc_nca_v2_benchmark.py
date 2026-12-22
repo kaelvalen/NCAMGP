@@ -25,7 +25,11 @@ from src.data.ndws import NDWSDataset
 from src.data.wsts import WildfireSpreadTSDataset
 from src.eval import _mean_std
 from src.experiments.case_studies import _place_downwind_firebreak
-from src.experiments.clamp_ablation import eval_firebreak, eval_split, firebreak_scenarios
+from src.experiments.clamp_ablation import (
+    eval_firebreak,
+    eval_split,
+    firebreak_scenarios,
+)
 from src.experiments.ndws_benchmark import (
     MaskedNDWSLoss,
     compute_masked_binary_metrics,
@@ -34,7 +38,10 @@ from src.experiments.ndws_benchmark import (
 )
 from src.experiments.rebuttal_round1 import compute_ndws_extended_subsets
 from src.experiments.rebuttal_round2 import BurnedHistoryFuelDepletionLoss
-from src.experiments.rebuttal_round3 import _build_wsts_downwind_firebreak, _eval_step1_dataset
+from src.experiments.rebuttal_round3 import (
+    _build_wsts_downwind_firebreak,
+    _eval_step1_dataset,
+)
 from src.experiments.rebuttal_round4 import _train_synthetic_generic
 from src.experiments.rebuttal_round5 import _measure_flops_and_latency
 from src.experiments.significance import group_metrics, significance_rows
@@ -147,10 +154,14 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
         in_b1 = make_inputs(1)
 
         def _call_b1():
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"):
+            with torch.amp.autocast(
+                device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"
+            ):
                 return make_call(model, in_b1)
 
-        gflops_b1, ms_b1, std_b1 = _measure_flops_and_latency(_call_b1, device, warmup=6, repeats=20)
+        gflops_b1, ms_b1, std_b1 = _measure_flops_and_latency(
+            _call_b1, device, warmup=6, repeats=20
+        )
         row = {
             "benchmark": benchmark,
             "model": name,
@@ -165,18 +176,27 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
             in_b16 = make_inputs(16)
 
             def _call_b16():
-                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"):
+                with torch.amp.autocast(
+                    device_type=device.type,
+                    dtype=amp_dtype,
+                    enabled=device.type == "cuda",
+                ):
                     return make_call(model, in_b16)
 
-            _, ms_b16, std_b16 = _measure_flops_and_latency(_call_b16, device, warmup=6, repeats=20)
+            _, ms_b16, std_b16 = _measure_flops_and_latency(
+                _call_b16, device, warmup=6, repeats=20
+            )
             row["eager_b16_ms_per_ex"] = round(ms_b16 / 16.0, 3)
             row["eager_b16_std_per_ex"] = round(std_b16 / 16.0, 3)
 
             if run_compile:
+
                 def _make_compiled_call(m):
                     def _fn():
                         with torch.amp.autocast(
-                            device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"
+                            device_type=device.type,
+                            dtype=amp_dtype,
+                            enabled=device.type == "cuda",
                         ):
                             return make_call(m, in_b16)
 
@@ -185,7 +205,9 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
                 c_ms, c_std, status = _measure_compiled_latency(
                     _call_b16, model, _make_compiled_call, device, warmup=5, repeats=15
                 )
-                row["compile_b16_ms_per_ex"] = round(c_ms / 16.0, 3) if c_ms is not None else ""
+                row["compile_b16_ms_per_ex"] = (
+                    round(c_ms / 16.0, 3) if c_ms is not None else ""
+                )
                 row["compile_status"] = status
             else:
                 row["compile_b16_ms_per_ex"] = ""
@@ -215,17 +237,33 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
         return st, f0, u0
 
     syn_specs = [
-        ("v1_fc_nca", FuelConservingNCA(4, 6, (128, 64), True, 1e-2), lambda m, x: m.rollout(*x, steps=32)),
-        ("v1_8fire", FuelConservingNCA8Fire(4, 6, (128, 64), 1e-2), lambda m, x: m.rollout(*x, steps=32)),
-        ("v2_surface", AnisotropicFCNCA(4, use_spotting=False), lambda m, x: m.rollout(*x, steps=32)),
+        (
+            "v1_fc_nca",
+            FuelConservingNCA(4, 6, (128, 64), True, 1e-2),
+            lambda m, x: m.rollout(*x, steps=32),
+        ),
+        (
+            "v1_8fire",
+            FuelConservingNCA8Fire(4, 6, (128, 64), 1e-2),
+            lambda m, x: m.rollout(*x, steps=32),
+        ),
+        (
+            "v2_surface",
+            AnisotropicFCNCA(4, use_spotting=False),
+            lambda m, x: m.rollout(*x, steps=32),
+        ),
         (
             "v2_spot_L3",
             AnisotropicFCNCA(4, use_spotting=True, spotting_levels=3),
-            lambda m, x: m.rollout(*x, steps=32, spotting_active=True, spotting_every=1),
+            lambda m, x: m.rollout(
+                *x, steps=32, spotting_active=True, spotting_every=1
+            ),
         ),
         (
             "unet_nonorm_tt",
-            TrainTimeReachabilityWrapper(WildfireUNet(base_channels=24, norm_type="none"), tau=1e-2),
+            TrainTimeReachabilityWrapper(
+                WildfireUNet(base_channels=24, norm_type="none"), tau=1e-2
+            ),
             lambda m, x: m.rollout(*x, steps=32),
         ),
     ]
@@ -241,9 +279,24 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
         return st, f0, u0
 
     ndws_specs = [
-        ("v1_fc_nca_K8", 8, FuelConservingNCA(11, 6, (128, 64), True, 1e-2), lambda m, x: m.rollout(*x, steps=8)),
-        ("v2_surface_K8", 8, AnisotropicFCNCA(11, use_spotting=False), lambda m, x: m.rollout(*x, steps=8)),
-        ("v2_surface_K4", 4, AnisotropicFCNCA(11, use_spotting=False), lambda m, x: m.rollout(*x, steps=4)),
+        (
+            "v1_fc_nca_K8",
+            8,
+            FuelConservingNCA(11, 6, (128, 64), True, 1e-2),
+            lambda m, x: m.rollout(*x, steps=8),
+        ),
+        (
+            "v2_surface_K8",
+            8,
+            AnisotropicFCNCA(11, use_spotting=False),
+            lambda m, x: m.rollout(*x, steps=8),
+        ),
+        (
+            "v2_surface_K4",
+            4,
+            AnisotropicFCNCA(11, use_spotting=False),
+            lambda m, x: m.rollout(*x, steps=4),
+        ),
         (
             "v2_spot_K4_L4",
             4,
@@ -253,13 +306,21 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
         (
             "v1_spot_K4_L4",
             4,
-            SpottingWrappedFCNCA(FuelConservingNCA(11, 6, (128, 64), True, 1e-2), spotting_levels=4),
+            SpottingWrappedFCNCA(
+                FuelConservingNCA(11, 6, (128, 64), True, 1e-2), spotting_levels=4
+            ),
             lambda m, x: m.rollout(*x, steps=4, spotting_active=True, spotting_every=4),
         ),
         (
             "unet_gn",
             1,
-            WildfireUNet(in_channels=13, base_channels=24, num_groups=8, out_channels=1, norm_type="group"),
+            WildfireUNet(
+                in_channels=13,
+                base_channels=24,
+                num_groups=8,
+                out_channels=1,
+                norm_type="group",
+            ),
             lambda m, x: m.forward_logits(*x),
         ),
     ]
@@ -303,13 +364,21 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
             "v2_spot_K4_L3",
             4,
             AnisotropicFCNCA(16, use_spotting=True, spotting_levels=3),
-            lambda m, x: m.rollout(*x, steps=20, steps_per_forcing=4, spotting_active=True, spotting_every=4),
+            lambda m, x: m.rollout(
+                *x,
+                steps=20,
+                steps_per_forcing=4,
+                spotting_active=True,
+                spotting_every=4,
+            ),
         ),
         (
             "unet_nonorm_tt",
             1,
             TrainTimeReachabilityWrapper(
-                WildfireUNet(in_channels=18, base_channels=24, out_channels=1, norm_type="none"),
+                WildfireUNet(
+                    in_channels=18, base_channels=24, out_channels=1, norm_type="none"
+                ),
                 tau=1e-2,
                 steps_per_day=6,
             ),
@@ -382,14 +451,18 @@ def build_thinning_scenarios(
 
             post_fires, post_fuels = [], []
             for t in range(fb_step, steps):
-                state = sim.step(state, enable_spotting=False, step_seed=seed * 1009 + t)
+                state = sim.step(
+                    state, enable_spotting=False, step_seed=seed * 1009 + t
+                )
                 post_fires.append(state.fire)
                 post_fuels.append(state.fuel)
             pf = torch.stack(post_fires, dim=1)  # (1, steps - fb_step, 1, H, W)
             pu = torch.stack(post_fuels, dim=1)
             gt_post_f[float(r)] = pf
             gt_post_u[float(r)] = pu
-            gt_burned[float(r)] = float(((pf.max(dim=1).values >= thr) & protected).sum().item())
+            gt_burned[float(r)] = float(
+                ((pf.max(dim=1).values >= thr) & protected).sum().item()
+            )
             gt_strip_du[float(r)] = (u_thinned - pu[:, -1])[fb_mask].detach()
 
         scenarios.append(
@@ -425,11 +498,15 @@ def rollout_model_thinning(
     steps = int(scenario["steps"])
     r = float(retained_ratio)
 
-    is_reach = isinstance(model, (TrainTimeReachabilityWrapper, PostHocReachabilityWrapper))
+    is_reach = isinstance(
+        model, (TrainTimeReachabilityWrapper, PostHocReachabilityWrapper)
+    )
     inner = model.inner if is_reach else model
     has_hidden = hasattr(inner, "init_hidden")
 
-    def _step_one(f_cur: torch.Tensor, u_cur: torch.Tensor, c_cur: Optional[torch.Tensor]):
+    def _step_one(
+        f_cur: torch.Tensor, u_cur: torch.Tensor, c_cur: Optional[torch.Tensor]
+    ):
         if is_reach:
             reach = geodesic_reachability_mask(
                 f_cur, u_cur, steps=1, tau=model.tau, fuel_eps=model.fuel_eps
@@ -440,7 +517,11 @@ def rollout_model_thinning(
                 f_n, u_n = inner.step(static, f_cur, u_cur)
                 c_n = None
             f_n = f_n.clamp(0.0, 1.0) * reach.to(f_n.dtype)
-            u_n = torch.minimum(u_n, u_cur).clamp_min(0.0) if model.monotonic_fuel else u_n.clamp(0.0, 1.0)
+            u_n = (
+                torch.minimum(u_n, u_cur).clamp_min(0.0)
+                if model.monotonic_fuel
+                else u_n.clamp(0.0, 1.0)
+            )
             return f_n, u_n, c_n
         if has_hidden:
             return inner.step(static, f_cur, u_cur, c_cur)
@@ -452,7 +533,9 @@ def rollout_model_thinning(
         c = inner.init_hidden(scenario["init"].fire) if has_hidden else None
         if has_hidden:
             for t in range(fb_step):
-                _, _, c = inner.step(static, scenario["pre_f"][:, t], scenario["pre_u"][:, t], c)
+                _, _, c = inner.step(
+                    static, scenario["pre_f"][:, t], scenario["pre_u"][:, t], c
+                )
         f = scenario["pre_f"][:, fb_step].clone()
         u = scenario["pre_u"][:, fb_step].clone()
     elif protocol.upper() == "A":
@@ -504,10 +587,12 @@ def evaluate_thinning_criterion(
     mean_iou_unet: float,
 ) -> dict:
     """Apply the pre-registered statistical criterion:
-      (1) One-sided paired Wilcoxon on (err_fc - err_unet), alternative='less', p < 0.05 (N=16)
-      (2) mean_iou_fc > mean_iou_unet over r in {0.20, 0.30, 0.40, 0.50}
+    (1) One-sided paired Wilcoxon on (err_fc - err_unet), alternative='less', p < 0.05 (N=16)
+    (2) mean_iou_fc > mean_iou_unet over r in {0.20, 0.30, 0.40, 0.50}
     """
-    diff = np.asarray(err_fc_per_scen, dtype=np.float64) - np.asarray(err_unet_per_scen, dtype=np.float64)
+    diff = np.asarray(err_fc_per_scen, dtype=np.float64) - np.asarray(
+        err_unet_per_scen, dtype=np.float64
+    )
     if np.allclose(diff, 0.0):
         stat, p_val = 0.0, 1.0
     else:
@@ -547,25 +632,44 @@ def load_existing_synthetic_models(
     }
     for s in seeds:
         # FC-NCA v1 Final (tau=1e-2, p_t0=0.25)
-        m_fc = FuelConservingNCA(4, 6, (128, 64), use_physics_constraint=True, fire_eps=1.0e-2).to(device)
+        m_fc = FuelConservingNCA(
+            4, 6, (128, 64), use_physics_constraint=True, fire_eps=1.0e-2
+        ).to(device)
         m_fc.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v3/checkpoints/fc_nca_final_syn/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v3/checkpoints/fc_nca_final_syn/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         models["fc_nca_v1"][s] = m_fc.eval()
 
         # Opponent 1: U-Net (No-Norm) + Train-Time Reachability Mask (tau=1e-2, p_t0=0.25)
         m_tt = TrainTimeReachabilityWrapper(
-            WildfireUNet(base_channels=24, norm_type="none"), tau=1.0e-2, monotonic_fuel=True
+            WildfireUNet(base_channels=24, norm_type="none"),
+            tau=1.0e-2,
+            monotonic_fuel=True,
         ).to(device)
         m_tt.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/unet_nonorm_tt_syn/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v4/checkpoints/unet_nonorm_tt_syn/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         models["unet_nonorm_tt"][s] = m_tt.eval()
 
         # Opponent 2: U-Net (No-Norm, p_t0=0.25) + Post-Hoc Reachability Mask (tau=1e-2)
         m_ph_pt0_inner = WildfireUNet(base_channels=24, norm_type="none").to(device)
         m_ph_pt0_inner.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/syn_unet_nonorm_pt0/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v4/checkpoints/syn_unet_nonorm_pt0/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         models["unet_nonorm_ph_pt0"][s] = PostHocReachabilityWrapper(
             m_ph_pt0_inner.eval(), tau=1.0e-2, monotonic_fuel=True
@@ -574,7 +678,12 @@ def load_existing_synthetic_models(
         # Opponent 3: U-Net (No-Norm, uniform) + Post-Hoc Reachability Mask (exact Table I row)
         m_ph_u_inner = WildfireUNet(base_channels=24, norm_type="none").to(device)
         m_ph_u_inner.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v3/checkpoints/syn_unet_nonorm/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v3/checkpoints/syn_unet_nonorm/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         models["unet_nonorm_ph_unif"][s] = PostHocReachabilityWrapper(
             m_ph_u_inner.eval(), tau=1.0e-2, monotonic_fuel=True
@@ -583,15 +692,25 @@ def load_existing_synthetic_models(
         # Unmasked No-Norm U-Net control (p_t0=0.25)
         m_un = WildfireUNet(base_channels=24, norm_type="none").to(device)
         m_un.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/syn_unet_nonorm_pt0/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v4/checkpoints/syn_unet_nonorm_pt0/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         models["unet_nonorm_unmasked"][s] = m_un.eval()
 
         # Fair Unconstrained NCA control (p_t0=0.25)
-        m_unc = FuelConservingNCA(4, 6, (128, 64), use_physics_constraint=False, fire_eps=1.0e-4).to(device)
+        m_unc = FuelConservingNCA(
+            4, 6, (128, 64), use_physics_constraint=False, fire_eps=1.0e-4
+        ).to(device)
         m_unc.load_state_dict(
             _load_ckpt_state(
-                Path(f"outputs/rebuttal/checkpoints/fair_pt0/seed_{s}/unc_nca_t0/best.pt"), device
+                Path(
+                    f"outputs/rebuttal/checkpoints/fair_pt0/seed_{s}/unc_nca_t0/best.pt"
+                ),
+                device,
             )
         )
         models["unc_nca_fair"][s] = m_unc.eval()
@@ -610,8 +729,12 @@ def evaluate_models_on_thinning(
     thr = float(cfg["evaluation"]["fire_threshold"])
     n_scen = len(scenarios)
     gt_base_total = sum(sc["gt_burned"][1.00] for sc in scenarios)
-    gt_micro = {r: sum(sc["gt_burned"][r] for sc in scenarios) / gt_base_total for r in ratios}
-    gt_contained = {r: sum(1 for sc in scenarios if sc["gt_burned"][r] == 0.0) for r in ratios}
+    gt_micro = {
+        r: sum(sc["gt_burned"][r] for sc in scenarios) / gt_base_total for r in ratios
+    }
+    gt_contained = {
+        r: sum(1 for sc in scenarios if sc["gt_burned"][r] == 0.0) for r in ratios
+    }
 
     rows: List[dict] = []
     # Add GT reference rows
@@ -658,24 +781,37 @@ def evaluate_models_on_thinning(
                 protected = sc["protected"]
                 u_gt_base = sc["pre_u"][:, sc["fb_step"]]
                 for r in ratios:
-                    pf, pu = rollout_model_thinning(model, sc, retained_ratio=r, protocol=protocol)
-                    b_pred = float(((pf.max(dim=1).values >= thr) & protected).sum().item())
+                    pf, pu = rollout_model_thinning(
+                        model, sc, retained_ratio=r, protocol=protocol
+                    )
+                    b_pred = float(
+                        ((pf.max(dim=1).values >= thr) & protected).sum().item()
+                    )
                     burned_by_r[r].append(b_pred)
-                    errs_by_r[r].append(abs(b_pred - sc["gt_burned"][r]) / max(sc["gt_burned"][1.00], 1.0))
-                    ious_by_r[r].append(_post_barrier_iou(pf, sc["gt_post_f"][r], protected, thr))
+                    errs_by_r[r].append(
+                        abs(b_pred - sc["gt_burned"][r])
+                        / max(sc["gt_burned"][1.00], 1.0)
+                    )
+                    ious_by_r[r].append(
+                        _post_barrier_iou(pf, sc["gt_post_f"][r], protected, thr)
+                    )
 
                     # Cumulative fuel consumed in thinned strip (for Protocol B start is exact u_gt_base * r)
                     u_start = (u_gt_base * r)[fb_mask]
                     du_pred = u_start - pu[:, -1][fb_mask]
                     du_gt = sc["gt_strip_du"][r]
-                    strip_mae_by_r[r].append(float((du_pred - du_gt).abs().mean().item()))
+                    strip_mae_by_r[r].append(
+                        float((du_pred - du_gt).abs().mean().item())
+                    )
 
             base_pred_total = sum(burned_by_r[1.00])
             for r in ratios:
                 att_m = sum(burned_by_r[r]) / max(base_pred_total, 1.0)
                 per_seed_att[r].append(att_m)
                 per_seed_iou[r].append(float(np.mean(ious_by_r[r])))
-                per_seed_cnt[r].append(float(sum(1 for b in burned_by_r[r] if b == 0.0)))
+                per_seed_cnt[r].append(
+                    float(sum(1 for b in burned_by_r[r] if b == 0.0))
+                )
                 per_seed_strip_mae[r].append(float(np.mean(strip_mae_by_r[r])))
                 per_scen_err[r].append(errs_by_r[r])
 
@@ -688,12 +824,24 @@ def evaluate_models_on_thinning(
                 vals.append(float(np.mean(seed_vals)))
             scen_err_criterion.append(float(np.mean(vals)))
 
-        mean_iou_criterion = float(np.mean([float(np.mean(per_seed_iou[r])) for r in CRITERION_IOU_RATIOS]))
+        mean_iou_criterion = float(
+            np.mean([float(np.mean(per_seed_iou[r])) for r in CRITERION_IOU_RATIOS])
+        )
         micro_mae_criterion = float(
-            np.mean([abs(float(np.mean(per_seed_att[r])) - gt_micro[r]) for r in CRITERION_ERR_RATIOS])
+            np.mean(
+                [
+                    abs(float(np.mean(per_seed_att[r])) - gt_micro[r])
+                    for r in CRITERION_ERR_RATIOS
+                ]
+            )
         )
         micro_mae_partial4 = float(
-            np.mean([abs(float(np.mean(per_seed_att[r])) - gt_micro[r]) for r in CRITERION_IOU_RATIOS])
+            np.mean(
+                [
+                    abs(float(np.mean(per_seed_att[r])) - gt_micro[r])
+                    for r in CRITERION_IOU_RATIOS
+                ]
+            )
         )
 
         per_model_stats[m_name] = {
@@ -706,7 +854,9 @@ def evaluate_models_on_thinning(
         for r in ratios:
             att_mean = float(np.mean(per_seed_att[r]))
             att_std = float(np.std(per_seed_att[r], ddof=1)) if len(seeds) > 1 else 0.0
-            nerr_per_seed = [float(np.mean(per_scen_err[r][si])) for si in range(len(seeds))]
+            nerr_per_seed = [
+                float(np.mean(per_scen_err[r][si])) for si in range(len(seeds))
+            ]
             rows.append(
                 {
                     "protocol": protocol,
@@ -716,42 +866,66 @@ def evaluate_models_on_thinning(
                     "att_micro_std": round(att_std, 4),
                     "att_micro_mae": round(abs(att_mean - gt_micro[r]), 4),
                     "norm_err_mean": round(float(np.mean(nerr_per_seed)), 4),
-                    "norm_err_std": round(float(np.std(nerr_per_seed, ddof=1)) if len(seeds) > 1 else 0.0, 4),
+                    "norm_err_std": round(
+                        float(np.std(nerr_per_seed, ddof=1)) if len(seeds) > 1 else 0.0,
+                        4,
+                    ),
                     "post_barrier_iou_mean": round(float(np.mean(per_seed_iou[r])), 4),
                     "post_barrier_iou_std": round(
-                        float(np.std(per_seed_iou[r], ddof=1)) if len(seeds) > 1 else 0.0, 4
+                        float(np.std(per_seed_iou[r], ddof=1))
+                        if len(seeds) > 1
+                        else 0.0,
+                        4,
                     ),
                     "contained_mean": round(float(np.mean(per_seed_cnt[r])), 2),
                     "contained_std": round(
-                        float(np.std(per_seed_cnt[r], ddof=1)) if len(seeds) > 1 else 0.0, 2
+                        float(np.std(per_seed_cnt[r], ddof=1))
+                        if len(seeds) > 1
+                        else 0.0,
+                        2,
                     ),
-                    "in_strip_du_mae_mean": round(float(np.mean(per_seed_strip_mae[r])), 4),
+                    "in_strip_du_mae_mean": round(
+                        float(np.mean(per_seed_strip_mae[r])), 4
+                    ),
                     "in_strip_du_mae_std": round(
-                        float(np.std(per_seed_strip_mae[r], ddof=1)) if len(seeds) > 1 else 0.0, 4
+                        float(np.std(per_seed_strip_mae[r], ddof=1))
+                        if len(seeds) > 1
+                        else 0.0,
+                        4,
                     ),
                 }
             )
     return rows, per_model_stats
 
 
-def run_thinning_existing(cfg: dict, seeds: Sequence[int], device: torch.device) -> dict:
+def run_thinning_existing(
+    cfg: dict, seeds: Sequence[int], device: torch.device
+) -> dict:
     """Run Stage 1A Part 1: existing-checkpoint zero-shot thinning under Protocols B (primary) & A."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     scenarios = build_thinning_scenarios(cfg, width=3, device=device)
 
     # Verify Lock 1 CUDA anchors before scoring any model
     base_total = sum(sc["gt_burned"][1.00] for sc in scenarios)
-    print("=== CUDA GT Thinning Anchors (width=3, t=8, seeds 30000..30015) ===", flush=True)
+    print(
+        "=== CUDA GT Thinning Anchors (width=3, t=8, seeds 30000..30015) ===",
+        flush=True,
+    )
     for r in THINNING_RATIOS:
         micro_att = sum(sc["gt_burned"][r] for sc in scenarios) / base_total
         cnt = sum(1 for sc in scenarios if sc["gt_burned"][r] == 0.0)
-        print(f"  r={r:4.2f}  att_micro={micro_att:.3f}  contained={cnt:2d}/16", flush=True)
+        print(
+            f"  r={r:4.2f}  att_micro={micro_att:.3f}  contained={cnt:2d}/16",
+            flush=True,
+        )
 
     model_bank = load_existing_synthetic_models(seeds=seeds, device=device)
     summary: dict = {"seeds": list(seeds), "device": str(device), "protocols": {}}
 
     for proto in ("B", "A"):
-        rows, stats = evaluate_models_on_thinning(model_bank, scenarios, cfg, protocol=proto)
+        rows, stats = evaluate_models_on_thinning(
+            model_bank, scenarios, cfg, protocol=proto
+        )
         _write_csv(OUT_DIR / f"thinning_protocol_{proto.lower()}.csv", rows)
 
         verdict_v1 = evaluate_thinning_criterion(
@@ -764,7 +938,9 @@ def run_thinning_existing(cfg: dict, seeds: Sequence[int], device: torch.device)
             "fc_nca_v1_vs_unet_nonorm_tt": verdict_v1,
             "model_summaries": {
                 k: {
-                    "mean_norm_err_5r": round(float(np.mean(v["scen_err_criterion"])), 4),
+                    "mean_norm_err_5r": round(
+                        float(np.mean(v["scen_err_criterion"])), 4
+                    ),
                     "mean_iou_partial4": round(v["mean_iou_criterion"], 4),
                     "micro_mae_5r": round(v["micro_mae_5r"], 4),
                     "micro_mae_partial4": round(v["micro_mae_partial4"], 4),
@@ -774,7 +950,13 @@ def run_thinning_existing(cfg: dict, seeds: Sequence[int], device: torch.device)
         }
 
         print(f"\n=== Thinning Protocol {proto} Results (3 seeds) ===", flush=True)
-        for m in ("ground_truth", "fc_nca_v1", "unet_nonorm_tt", "unet_nonorm_unmasked", "unc_nca_fair"):
+        for m in (
+            "ground_truth",
+            "fc_nca_v1",
+            "unet_nonorm_tt",
+            "unet_nonorm_unmasked",
+            "unc_nca_fair",
+        ):
             m_rows = [row for row in rows if row["model"] == m]
             parts = " | ".join(
                 f"r={row['retained_ratio']:.2f}: att={row['att_micro_mean']:.3f} "
@@ -883,7 +1065,11 @@ def run_syn_root_cause(
         (
             "v2_wide",
             lambda: AnisotropicFCNCA(
-                4, hidden_channels=6, hidden_dims=(128, 64), use_spotting=False, fire_eps=1.0e-2
+                4,
+                hidden_channels=6,
+                hidden_dims=(128, 64),
+                use_spotting=False,
+                fire_eps=1.0e-2,
             ),
             CKPT_DIR / "syn_v2_wide",
         ),
@@ -913,8 +1099,12 @@ def run_syn_root_cause(
             trained_models[name][s] = m
 
             m64 = eval_split(m, test64, 32, cfg, device, batch_size=16)
-            m128 = eval_split(m, test128, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
-            m256 = eval_split(m, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4)
+            m128 = eval_split(
+                m, test128, int(cc["zero_shot_steps"]), cfg, device, batch_size=4
+            )
+            m256 = eval_split(
+                m, test256, int(cc["zero_shot_steps"]), cfg, device, batch_size=4
+            )
             step1_iou = float(_eval_step1_dataset(m, test64, thr, device))
             fb_res = {w: eval_firebreak(m, fb_scens[w], cfg, eps) for w in fb_widths}
 
@@ -962,7 +1152,9 @@ def run_syn_root_cause(
 
     thin_summary: dict = {"seeds": list(seeds), "device": str(device), "protocols": {}}
     for proto in ("B", "A"):
-        t_rows, t_stats = evaluate_models_on_thinning(model_bank, thin_scens, cfg, protocol=proto)
+        t_rows, t_stats = evaluate_models_on_thinning(
+            model_bank, thin_scens, cfg, protocol=proto
+        )
         _write_csv(OUT_DIR / f"thinning_v2_protocol_{proto.lower()}.csv", t_rows)
 
         verdicts = {}
@@ -978,7 +1170,9 @@ def run_syn_root_cause(
             "verdicts": verdicts,
             "model_summaries": {
                 k: {
-                    "mean_norm_err_5r": round(float(np.mean(v["scen_err_criterion"])), 4),
+                    "mean_norm_err_5r": round(
+                        float(np.mean(v["scen_err_criterion"])), 4
+                    ),
                     "mean_iou_partial4": round(v["mean_iou_criterion"], 4),
                     "micro_mae_5r": round(v["micro_mae_5r"], 4),
                     "micro_mae_partial4": round(v["micro_mae_partial4"], 4),
@@ -986,7 +1180,10 @@ def run_syn_root_cause(
                 for k, v in t_stats.items()
             },
         }
-        print(f"\n=== Synthetic Root-Cause Thinning Protocol {proto} (seeds={list(seeds)}) ===", flush=True)
+        print(
+            f"\n=== Synthetic Root-Cause Thinning Protocol {proto} (seeds={list(seeds)}) ===",
+            flush=True,
+        )
         for m in (
             "ground_truth",
             "v2_wide",
@@ -1035,24 +1232,37 @@ def run_syn_root_cause(
 
 
 @torch.no_grad()
-def run_v1_8fire_compute_audit(device: torch.device, run_compile: bool = True) -> List[dict]:
+def run_v1_8fire_compute_audit(
+    device: torch.device, run_compile: bool = True
+) -> List[dict]:
     """Exact Params, GFLOPs, eager ms, and compiled ms for locked surface core v1_8fire across K."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     amp_dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
     rows: List[dict] = []
 
-    def _bench(benchmark: str, name: str, k_steps: int, model: nn.Module, make_inputs, make_call) -> None:
+    def _bench(
+        benchmark: str,
+        name: str,
+        k_steps: int,
+        model: nn.Module,
+        make_inputs,
+        make_call,
+    ) -> None:
         model = model.to(device).eval()
         params = sum(p.numel() for p in model.parameters() if p.requires_grad)
         in_b1 = make_inputs(1)
         in_b16 = make_inputs(16)
 
         def _c1():
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"):
+            with torch.amp.autocast(
+                device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"
+            ):
                 return make_call(model, in_b1)
 
         def _c16():
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"):
+            with torch.amp.autocast(
+                device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"
+            ):
                 return make_call(model, in_b16)
 
         gf1, ms1, std1 = _measure_flops_and_latency(_c1, device, warmup=6, repeats=20)
@@ -1061,13 +1271,21 @@ def run_v1_8fire_compute_audit(device: torch.device, run_compile: bool = True) -
         comp_ms = ""
         comp_st = "skipped"
         if run_compile:
+
             def _mk_c(m):
                 def _fn():
-                    with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=device.type == "cuda"):
+                    with torch.amp.autocast(
+                        device_type=device.type,
+                        dtype=amp_dtype,
+                        enabled=device.type == "cuda",
+                    ):
                         return make_call(m, in_b16)
+
                 return _fn
 
-            cm, _, st = _measure_compiled_latency(_c16, model, _mk_c, device, warmup=5, repeats=15)
+            cm, _, st = _measure_compiled_latency(
+                _c16, model, _mk_c, device, warmup=5, repeats=15
+            )
             comp_ms = round(cm / 16.0, 3) if cm is not None else ""
             comp_st = st
 
@@ -1154,7 +1372,11 @@ def _train_ndws_nca_seed(
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
     lw = tcfg["loss_weights"]
     criterion = MaskedNDWSLoss(
         focal_bce_weight=float(lw["focal_bce"]),
@@ -1162,8 +1384,14 @@ def _train_ndws_nca_seed(
         focal_gamma=float(lw["focal_gamma"]),
         pos_weight=float(lw["pos_weight"]),
     )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(tcfg["lr"]), weight_decay=float(tcfg["weight_decay"]))
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(tcfg["lr"]),
+        weight_decay=float(tcfg["weight_decay"]),
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
     loader = DataLoader(
         train_ds,
         batch_size=batch_size,
@@ -1189,11 +1417,17 @@ def _train_ndws_nca_seed(
             tgt = batch["target_fire"].to(device, non_blocking=True)
             vm = batch["target_valid"].to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_seq, _ = model.rollout(st, f0, u0, steps=k_steps)
                 loss, _ = criterion(f_seq[:, -1], tgt, vm)
             if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite NDWS loss {tag} seed={seed} ep={epoch+1}")
+                raise RuntimeError(
+                    f"Non-finite NDWS loss {tag} seed={seed} ep={epoch + 1}"
+                )
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
             optimizer.step()
@@ -1202,8 +1436,15 @@ def _train_ndws_nca_seed(
         scheduler.step()
 
         if ((epoch + 1) % 3 == 0) or (epoch == epochs - 1) or (epoch == 0):
-            val_preds, _ = predict_ndws_split("fc_nca", model, val_ds, k_steps, viol_eps, device, amp_dtype=amp_dtype)
-            tau, val_m = tune_threshold_on_val(val_preds, val_ds.target_fire, val_ds.target_valid, ecfg["threshold_grid"])
+            val_preds, _ = predict_ndws_split(
+                "fc_nca", model, val_ds, k_steps, viol_eps, device, amp_dtype=amp_dtype
+            )
+            tau, val_m = tune_threshold_on_val(
+                val_preds,
+                val_ds.target_fire,
+                val_ds.target_valid,
+                ecfg["threshold_grid"],
+            )
             if val_m["pr_auc"] > best_val_prauc:
                 best_val_prauc = val_m["pr_auc"]
                 torch.save(
@@ -1221,30 +1462,49 @@ def _train_ndws_nca_seed(
                 )
             if (epoch == 0) or ((epoch + 1) == epochs // 2) or (epoch == epochs - 1):
                 print(
-                    f"[NDWS {tag:14s} s={seed}] ep {epoch+1:02d}/{epochs} | loss={ep_loss/max(1,nb):.4f} "
+                    f"[NDWS {tag:14s} s={seed}] ep {epoch + 1:02d}/{epochs} | loss={ep_loss / max(1, nb):.4f} "
                     f"| eval PR-AUC={val_m['pr_auc']:.4f} F1={val_m['f1']:.4f}",
                     flush=True,
                 )
 
     elapsed = time.perf_counter() - t0
-    peak = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
-    print(f"  -> NDWS {tag} s={seed} done in {elapsed:.1f}s | peak VRAM={peak:.2f} GiB | best eval PR-AUC={best_val_prauc:.4f}", flush=True)
+    peak = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
+    print(
+        f"  -> NDWS {tag} s={seed} done in {elapsed:.1f}s | peak VRAM={peak:.2f} GiB | best eval PR-AUC={best_val_prauc:.4f}",
+        flush=True,
+    )
     return best_path
 
 
-def run_ndws_surface(seeds: Sequence[int], device: torch.device, skip_existing: bool = True) -> List[dict]:
+def run_ndws_surface(
+    seeds: Sequence[int], device: torch.device, skip_existing: bool = True
+) -> List[dict]:
     """Train and evaluate surface-only v1_8fire at K=8 and K=4 on NDWS (eval=val, test=held-out)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cfg = yaml.safe_load(open("configs/ndws.yaml", encoding="utf-8"))
     ncfg = cfg["ndws"]
     ecfg = cfg["evaluation"]
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     data_dir = Path(cfg["data_dir"])
-    train_ds = NDWSDataset(split="train", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"])
-    val_ds = NDWSDataset(split="eval", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"])
-    test_ds = NDWSDataset(split="test", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"])
+    train_ds = NDWSDataset(
+        split="train", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
+    val_ds = NDWSDataset(
+        split="eval", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
+    test_ds = NDWSDataset(
+        split="test", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
     subset_masks, _ = compute_ndws_extended_subsets(test_ds)
 
     rows: List[dict] = []
@@ -1271,17 +1531,31 @@ def run_ndws_surface(seeds: Sequence[int], device: torch.device, skip_existing: 
             m.eval()
 
             # Strictly tune threshold on eval.zarr.zip (validation split)
-            val_preds, _ = predict_ndws_split("fc_nca", m, val_ds, k, viol_eps, device, amp_dtype=amp_dtype)
-            tau, val_m = tune_threshold_on_val(val_preds, val_ds.target_fire, val_ds.target_valid, ecfg["threshold_grid"])
+            val_preds, _ = predict_ndws_split(
+                "fc_nca", m, val_ds, k, viol_eps, device, amp_dtype=amp_dtype
+            )
+            tau, val_m = tune_threshold_on_val(
+                val_preds,
+                val_ds.target_fire,
+                val_ds.target_valid,
+                ecfg["threshold_grid"],
+            )
 
             # Evaluate once on held-out test.zarr.zip
-            test_preds, phys = predict_ndws_split("fc_nca", m, test_ds, k, viol_eps, device, amp_dtype=amp_dtype)
-            ov = compute_masked_binary_metrics(test_preds, test_ds.target_fire, test_ds.target_valid, threshold=tau)
+            test_preds, phys = predict_ndws_split(
+                "fc_nca", m, test_ds, k, viol_eps, device, amp_dtype=amp_dtype
+            )
+            ov = compute_masked_binary_metrics(
+                test_preds, test_ds.target_fire, test_ds.target_valid, threshold=tau
+            )
 
             def _band_pr(key: str) -> float:
                 idx_m = torch.from_numpy(subset_masks[key])
                 return compute_masked_binary_metrics(
-                    test_preds[idx_m], test_ds.target_fire[idx_m], test_ds.target_valid[idx_m], threshold=tau
+                    test_preds[idx_m],
+                    test_ds.target_fire[idx_m],
+                    test_ds.target_valid[idx_m],
+                    threshold=tau,
                 )["pr_auc"]
 
             rec = {
@@ -1360,7 +1634,11 @@ def _train_wsts_nca_seed(
     batch_size = int(tcfg["batch_size"])
     grad_clip = float(tcfg["grad_clip"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = MultiDayMaskedLoss(
@@ -1370,8 +1648,14 @@ def _train_wsts_nca_seed(
         pos_weight=float(lw["pos_weight"]),
     )
     dep_loss_fn = BurnedHistoryFuelDepletionLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(tcfg["lr"]), weight_decay=float(tcfg["weight_decay"]))
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(tcfg["lr"]),
+        weight_decay=float(tcfg["weight_decay"]),
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
     loader = DataLoader(
         train_ds,
         batch_size=batch_size,
@@ -1398,15 +1682,23 @@ def _train_wsts_nca_seed(
             tgt = batch["target_fire"].to(device, non_blocking=True)
             vm = batch["target_valid"].to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
-                f_seq, u_seq = model.rollout(forcing, f0, u0, steps=total_steps, steps_per_forcing=steps_per_day)
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
+                f_seq, u_seq = model.rollout(
+                    forcing, f0, u0, steps=total_steps, steps_per_forcing=steps_per_day
+                )
                 f_days = f_seq[:, steps_per_day - 1 :: steps_per_day]
                 u_days = u_seq[:, steps_per_day - 1 :: steps_per_day]
                 fire_loss, parts = criterion(f_days, tgt, vm)
                 dep_loss = dep_loss_fn(u_days, f0, tgt, vm)
                 loss = fire_loss + float(lambda_dep) * dep_loss
             if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite WSTS loss {tag} seed={seed} ep={epoch+1}")
+                raise RuntimeError(
+                    f"Non-finite WSTS loss {tag} seed={seed} ep={epoch + 1}"
+                )
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
             optimizer.step()
@@ -1416,11 +1708,26 @@ def _train_wsts_nca_seed(
 
         if ((epoch + 1) % 3 == 0) or (epoch == epochs - 1) or (epoch == 0):
             val_probs, val_f0, val_tgts, val_valids, _ = predict_wsts_split(
-                "fc_nca", model, val_ds, horizon, steps_per_day, viol_eps, device, amp_dtype=amp_dtype
+                "fc_nca",
+                model,
+                val_ds,
+                horizon,
+                steps_per_day,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
             )
-            tau, val_m = tune_threshold_on_val(val_probs, val_tgts, val_valids, ecfg["threshold_grid"])
-            val_rb = compute_multiday_reburn_metrics(val_probs, val_f0, val_tgts, val_valids, threshold=tau)
-            val_info = {**val_m, "val_reburn_fp_pct": 100.0 * val_rb["reburn_rate"], "val_threshold": tau}
+            tau, val_m = tune_threshold_on_val(
+                val_probs, val_tgts, val_valids, ecfg["threshold_grid"]
+            )
+            val_rb = compute_multiday_reburn_metrics(
+                val_probs, val_f0, val_tgts, val_valids, threshold=tau
+            )
+            val_info = {
+                **val_m,
+                "val_reburn_fp_pct": 100.0 * val_rb["reburn_rate"],
+                "val_threshold": tau,
+            }
             if val_m["pr_auc"] > best_val_prauc:
                 best_val_prauc = val_m["pr_auc"]
                 best_val_info = val_info
@@ -1440,29 +1747,44 @@ def _train_wsts_nca_seed(
                 )
             if (epoch == 0) or ((epoch + 1) == epochs // 2) or (epoch == epochs - 1):
                 print(
-                    f"[WSTS {tag:14s} s={seed}] ep {epoch+1:02d}/{epochs} | loss={ep_loss/max(1,nb):.4f} "
+                    f"[WSTS {tag:14s} s={seed}] ep {epoch + 1:02d}/{epochs} | loss={ep_loss / max(1, nb):.4f} "
                     f"| 2021 val PR={val_m['pr_auc']:.4f} F1={val_m['f1']:.4f} rb={val_info['val_reburn_fp_pct']:.1f}%",
                     flush=True,
                 )
 
     elapsed = time.perf_counter() - t0
-    peak = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
-    print(f"  -> WSTS {tag} s={seed} done in {elapsed:.1f}s | peak VRAM={peak:.2f} GiB | best val PR={best_val_prauc:.4f}", flush=True)
+    peak = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
+    print(
+        f"  -> WSTS {tag} s={seed} done in {elapsed:.1f}s | peak VRAM={peak:.2f} GiB | best val PR={best_val_prauc:.4f}",
+        flush=True,
+    )
     return best_path, best_val_info
 
 
-def run_wsts_surface_cal(seed: int, device: torch.device, skip_existing: bool = True) -> List[dict]:
+def run_wsts_surface_cal(
+    seed: int, device: torch.device, skip_existing: bool = True
+) -> List[dict]:
     """Stage 1B: 1-seed 2021 validation calibration of v1_8fire across K in {3, 4, 6} (zero 2020 test touch)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cfg = yaml.safe_load(open("configs/wsts.yaml", encoding="utf-8"))
     wcfg = cfg["wsts"]
     data_dir = Path(cfg["data_dir"])
     train_ds = WildfireSpreadTSDataset(
-        split="train", data_dir=data_dir, crop_size=int(wcfg["train_crop_size"]),
-        random_crop=True, jitter_radius=int(wcfg["train_jitter_radius"]),
+        split="train",
+        data_dir=data_dir,
+        crop_size=int(wcfg["train_crop_size"]),
+        random_crop=True,
+        jitter_radius=int(wcfg["train_jitter_radius"]),
     )
     val_ds64 = WildfireSpreadTSDataset(
-        split="val", data_dir=data_dir, crop_size=int(wcfg["train_crop_size"]), random_crop=False
+        split="val",
+        data_dir=data_dir,
+        crop_size=int(wcfg["train_crop_size"]),
+        random_crop=False,
     )
 
     rows: List[dict] = []
@@ -1526,7 +1848,9 @@ def _eval_wsts_downwind_firebreaks(
             forcing = item["forcing"].unsqueeze(0).to(device)
             f0 = item["f0"].unsqueeze(0).to(device)
             u0 = item["u0"].unsqueeze(0).to(device)
-            res = _build_wsts_downwind_firebreak(f0, forcing, width=float(w), margin_cells=3.5)
+            res = _build_wsts_downwind_firebreak(
+                f0, forcing, width=float(w), margin_cells=3.5
+            )
             if res is None:
                 continue
             fb_mask, protected = res
@@ -1537,14 +1861,28 @@ def _eval_wsts_downwind_firebreaks(
             forcing_fb = forcing.clone()
             fb_exp = fb_mask.unsqueeze(1).expand(-1, horizon, -1, -1, -1)
             # Mark strip non-burnable in landcover channels (ch 4,5=0; ch 6=1)
-            forcing_fb[:, :, 4:5] = torch.where(fb_exp, torch.zeros_like(forcing_fb[:, :, 4:5]), forcing_fb[:, :, 4:5])
-            forcing_fb[:, :, 5:6] = torch.where(fb_exp, torch.zeros_like(forcing_fb[:, :, 5:6]), forcing_fb[:, :, 5:6])
-            forcing_fb[:, :, 6:7] = torch.where(fb_exp, torch.ones_like(forcing_fb[:, :, 6:7]), forcing_fb[:, :, 6:7])
+            forcing_fb[:, :, 4:5] = torch.where(
+                fb_exp, torch.zeros_like(forcing_fb[:, :, 4:5]), forcing_fb[:, :, 4:5]
+            )
+            forcing_fb[:, :, 5:6] = torch.where(
+                fb_exp, torch.zeros_like(forcing_fb[:, :, 5:6]), forcing_fb[:, :, 5:6]
+            )
+            forcing_fb[:, :, 6:7] = torch.where(
+                fb_exp, torch.ones_like(forcing_fb[:, :, 6:7]), forcing_fb[:, :, 6:7]
+            )
             u0_fb = torch.where(fb_mask, torch.zeros_like(u0), u0)
             f0_fb = torch.where(fb_mask, torch.zeros_like(f0), f0)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 f_seq, _ = model.rollout(
-                    forcing_fb, f0_fb, u0_fb, steps=total_steps, steps_per_forcing=steps_per_day
+                    forcing_fb,
+                    f0_fb,
+                    u0_fb,
+                    steps=total_steps,
+                    steps_per_forcing=steps_per_day,
                 )
             f_days = f_seq[:, steps_per_day - 1 :: steps_per_day].float()
             if float(f_days.max(dim=1).values[protected].max().item()) >= threshold:
@@ -1566,17 +1904,30 @@ def run_wsts_surface(
     ecfg = cfg["evaluation"]
     horizon = int(wcfg["horizon"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
     data_dir = Path(cfg["data_dir"])
 
     val_ds64 = WildfireSpreadTSDataset(
-        split="val", data_dir=data_dir, crop_size=int(wcfg["train_crop_size"]), random_crop=False
+        split="val",
+        data_dir=data_dir,
+        crop_size=int(wcfg["train_crop_size"]),
+        random_crop=False,
     )
     test_ds64 = WildfireSpreadTSDataset(
-        split="test", data_dir=data_dir, crop_size=int(wcfg["train_crop_size"]), random_crop=False
+        split="test",
+        data_dir=data_dir,
+        crop_size=int(wcfg["train_crop_size"]),
+        random_crop=False,
     )
     test_ds128 = WildfireSpreadTSDataset(
-        split="test", data_dir=data_dir, crop_size=int(wcfg["chip_size"]), random_crop=False
+        split="test",
+        data_dir=data_dir,
+        crop_size=int(wcfg["chip_size"]),
+        random_crop=False,
     )
 
     summary_rows: List[dict] = []
@@ -1589,34 +1940,82 @@ def run_wsts_surface(
         fire_scores_128[ref_key] = []
     for s in seeds:
         # v1 Final (lambda_dep = 1.0, K=6)
-        m_v1 = FuelConservingNCA(16, 6, (128, 64), use_physics_constraint=True, fire_eps=1.0e-4).to(device)
+        m_v1 = FuelConservingNCA(
+            16, 6, (128, 64), use_physics_constraint=True, fire_eps=1.0e-4
+        ).to(device)
         m_v1.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal/checkpoints/wsts_weak_lam_1/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(f"outputs/rebuttal/checkpoints/wsts_weak_lam_1/seed_{s}/best.pt"),
+                device,
+            )
         )
         m_v1.eval()
-        vp, _, vt, vv, _ = predict_wsts_split("fc_nca", m_v1, val_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype)
+        vp, _, vt, vv, _ = predict_wsts_split(
+            "fc_nca", m_v1, val_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype
+        )
         tau_v1, _ = tune_threshold_on_val(vp, vt, vv, ecfg["threshold_grid"])
-        p64, _, t64, v64, _ = predict_wsts_split("fc_nca", m_v1, test_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype)
-        p128, _, t128, v128, _ = predict_wsts_split("fc_nca", m_v1, test_ds128, horizon, 6, viol_eps, device, batch_size=16, amp_dtype=amp_dtype)
-        fire_scores_64["v1_final"].append(group_metrics(p64, t64, v64, test_ds64.fire_idx, threshold=tau_v1))
-        fire_scores_128["v1_final"].append(group_metrics(p128, t128, v128, test_ds128.fire_idx, threshold=tau_v1))
+        p64, _, t64, v64, _ = predict_wsts_split(
+            "fc_nca", m_v1, test_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype
+        )
+        p128, _, t128, v128, _ = predict_wsts_split(
+            "fc_nca",
+            m_v1,
+            test_ds128,
+            horizon,
+            6,
+            viol_eps,
+            device,
+            batch_size=16,
+            amp_dtype=amp_dtype,
+        )
+        fire_scores_64["v1_final"].append(
+            group_metrics(p64, t64, v64, test_ds64.fire_idx, threshold=tau_v1)
+        )
+        fire_scores_128["v1_final"].append(
+            group_metrics(p128, t128, v128, test_ds128.fire_idx, threshold=tau_v1)
+        )
 
         # U-Net No-Norm + TT mask
         m_tt = TrainTimeReachabilityWrapper(
-            WildfireUNet(in_channels=18, base_channels=24, out_channels=1, norm_type="none"),
+            WildfireUNet(
+                in_channels=18, base_channels=24, out_channels=1, norm_type="none"
+            ),
             tau=1.0e-2,
             steps_per_day=6,
         ).to(device)
         m_tt.load_state_dict(
-            _load_ckpt_state(Path(f"outputs/rebuttal_v4/checkpoints/unet_nonorm_tt_wsts/seed_{s}/best.pt"), device)
+            _load_ckpt_state(
+                Path(
+                    f"outputs/rebuttal_v4/checkpoints/unet_nonorm_tt_wsts/seed_{s}/best.pt"
+                ),
+                device,
+            )
         )
         m_tt.eval()
-        vp, _, vt, vv, _ = predict_wsts_split("unet", m_tt, val_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype)
+        vp, _, vt, vv, _ = predict_wsts_split(
+            "unet", m_tt, val_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype
+        )
         tau_tt, _ = tune_threshold_on_val(vp, vt, vv, ecfg["threshold_grid"])
-        p64, _, t64, v64, _ = predict_wsts_split("unet", m_tt, test_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype)
-        p128, _, t128, v128, _ = predict_wsts_split("unet", m_tt, test_ds128, horizon, 6, viol_eps, device, batch_size=16, amp_dtype=amp_dtype)
-        fire_scores_64["unet_nonorm_tt"].append(group_metrics(p64, t64, v64, test_ds64.fire_idx, threshold=tau_tt))
-        fire_scores_128["unet_nonorm_tt"].append(group_metrics(p128, t128, v128, test_ds128.fire_idx, threshold=tau_tt))
+        p64, _, t64, v64, _ = predict_wsts_split(
+            "unet", m_tt, test_ds64, horizon, 6, viol_eps, device, amp_dtype=amp_dtype
+        )
+        p128, _, t128, v128, _ = predict_wsts_split(
+            "unet",
+            m_tt,
+            test_ds128,
+            horizon,
+            6,
+            viol_eps,
+            device,
+            batch_size=16,
+            amp_dtype=amp_dtype,
+        )
+        fire_scores_64["unet_nonorm_tt"].append(
+            group_metrics(p64, t64, v64, test_ds64.fire_idx, threshold=tau_tt)
+        )
+        fire_scores_128["unet_nonorm_tt"].append(
+            group_metrics(p128, t128, v128, test_ds128.fire_idx, threshold=tau_tt)
+        )
 
     for k in k_list:
         tag = f"v1_8fire_K{k}"
@@ -1628,8 +2027,11 @@ def run_wsts_surface(
 
         for s in seeds:
             train_ds = WildfireSpreadTSDataset(
-                split="train", data_dir=data_dir, crop_size=int(wcfg["train_crop_size"]),
-                random_crop=True, jitter_radius=int(wcfg["train_jitter_radius"]),
+                split="train",
+                data_dir=data_dir,
+                crop_size=int(wcfg["train_crop_size"]),
+                random_crop=True,
+                jitter_radius=int(wcfg["train_jitter_radius"]),
             )
             ckpt, _ = _train_wsts_nca_seed(
                 model_fn=fn,
@@ -1648,7 +2050,9 @@ def run_wsts_surface(
             m.load_state_dict(_load_ckpt_state(ckpt, device))
             m.eval()
 
-            vp, _, vt, vv, _ = predict_wsts_split("fc_nca", m, val_ds64, horizon, k, viol_eps, device, amp_dtype=amp_dtype)
+            vp, _, vt, vv, _ = predict_wsts_split(
+                "fc_nca", m, val_ds64, horizon, k, viol_eps, device, amp_dtype=amp_dtype
+            )
             tau, _ = tune_threshold_on_val(vp, vt, vv, ecfg["threshold_grid"])
 
             for gs, ds_t, bs, f_store in (
@@ -1656,10 +2060,20 @@ def run_wsts_surface(
                 (128, test_ds128, 16, fire_scores_128),
             ):
                 preds, f0s, tgts, valids, phys = predict_wsts_split(
-                    "fc_nca", m, ds_t, horizon, k, viol_eps, device, batch_size=bs, amp_dtype=amp_dtype
+                    "fc_nca",
+                    m,
+                    ds_t,
+                    horizon,
+                    k,
+                    viol_eps,
+                    device,
+                    batch_size=bs,
+                    amp_dtype=amp_dtype,
                 )
                 ov = compute_masked_binary_metrics(preds, tgts, valids, threshold=tau)
-                rb = compute_multiday_reburn_metrics(preds, f0s, tgts, valids, threshold=tau)
+                rb = compute_multiday_reburn_metrics(
+                    preds, f0s, tgts, valids, threshold=tau
+                )
                 rec = {
                     "seed": s,
                     "val_threshold": tau,
@@ -1671,11 +2085,15 @@ def run_wsts_surface(
                     "fuel_inc_pct": 100.0 * float(phys["fuel_increase_rate"] or 0.0),
                 }
                 if gs == 128:
-                    fb = _eval_wsts_downwind_firebreaks(m, ds_t, horizon, k, tau, device, amp_dtype)
+                    fb = _eval_wsts_downwind_firebreaks(
+                        m, ds_t, horizon, k, tau, device, amp_dtype
+                    )
                     rec["fb_w2_breach_pct"] = fb[2]
                     rec["fb_w3_breach_pct"] = fb[3]
                 per_grid[gs].append(rec)
-                f_store[tag].append(group_metrics(preds, tgts, valids, ds_t.fire_idx, threshold=tau))
+                f_store[tag].append(
+                    group_metrics(preds, tgts, valids, ds_t.fire_idx, threshold=tau)
+                )
 
             print(
                 f"  [WSTS {tag:11s} s={s}] 64: PR={per_grid[64][-1]['pr_auc']:.4f} F1={per_grid[64][-1]['f1']:.4f} "
@@ -1688,7 +2106,13 @@ def run_wsts_surface(
 
         for gs in (64, 128):
             runs = per_grid[gs]
-            row = {"model": tag, "k_steps": k, "grid_size": gs, "params": n_params, "n_seeds": len(runs)}
+            row = {
+                "model": tag,
+                "k_steps": k,
+                "grid_size": gs,
+                "params": n_params,
+                "n_seeds": len(runs),
+            }
             for mk in runs[0]:
                 if mk == "seed":
                     continue
@@ -1701,8 +2125,18 @@ def run_wsts_surface(
 
     sig_all: List[dict] = []
     for gs, f_store in ((64, fire_scores_64), (128, fire_scores_128)):
-        comps = [(f"v1_8fire_K{k}", ref) for k in k_list for ref in ("v1_final", "unet_nonorm_tt")]
-        s_rows = significance_rows(f_store, comparisons=comps, metrics=("pr_auc", "f1", "iou"), n_resamples=10_000, seed=0)
+        comps = [
+            (f"v1_8fire_K{k}", ref)
+            for k in k_list
+            for ref in ("v1_final", "unet_nonorm_tt")
+        ]
+        s_rows = significance_rows(
+            f_store,
+            comparisons=comps,
+            metrics=("pr_auc", "f1", "iou"),
+            n_resamples=10_000,
+            seed=0,
+        )
         for r in s_rows:
             r["grid_size"] = gs
             r["level"] = "fire"
@@ -1761,15 +2195,26 @@ def main() -> None:
     elif args.task == "thinning_existing":
         run_thinning_existing(cfg=cfg, seeds=args.seeds, device=device)
     elif args.task == "syn_root_cause":
-        run_syn_root_cause(cfg=cfg, seeds=args.seeds, device=device, skip_existing=args.skip_existing)
+        run_syn_root_cause(
+            cfg=cfg, seeds=args.seeds, device=device, skip_existing=args.skip_existing
+        )
     elif args.task == "v1_8fire_compute":
         run_v1_8fire_compute_audit(device=device, run_compile=not args.no_compile)
     elif args.task == "ndws_surface":
-        run_ndws_surface(seeds=args.seeds, device=device, skip_existing=args.skip_existing)
+        run_ndws_surface(
+            seeds=args.seeds, device=device, skip_existing=args.skip_existing
+        )
     elif args.task == "wsts_surface_cal":
-        run_wsts_surface_cal(seed=int(args.seeds[0]), device=device, skip_existing=args.skip_existing)
+        run_wsts_surface_cal(
+            seed=int(args.seeds[0]), device=device, skip_existing=args.skip_existing
+        )
     elif args.task == "wsts_surface":
-        run_wsts_surface(seeds=args.seeds, k_list=args.wsts_k, device=device, skip_existing=args.skip_existing)
+        run_wsts_surface(
+            seeds=args.seeds,
+            k_list=args.wsts_k,
+            device=device,
+            skip_existing=args.skip_existing,
+        )
 
 
 if __name__ == "__main__":

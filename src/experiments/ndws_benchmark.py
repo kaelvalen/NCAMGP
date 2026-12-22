@@ -62,7 +62,9 @@ class MaskedNDWSLoss(nn.Module):
         bce = -(y * torch.log(p) + (1.0 - y) * torch.log(1.0 - p))
         pt = y * p + (1.0 - y) * (1.0 - p)
         focal = (1.0 - pt).pow(self.focal_gamma)
-        pw = torch.where(y > 0.5, torch.full_like(y, self.pos_weight), torch.ones_like(y))
+        pw = torch.where(
+            y > 0.5, torch.full_like(y, self.pos_weight), torch.ones_like(y)
+        )
         loss_bce = (m * pw * focal * bce).sum() / m.sum().clamp_min(1.0)
 
         pm = p * m
@@ -89,7 +91,7 @@ def compute_masked_binary_metrics(
         return {"iou": 0.0, "f1": 0.0, "pr_auc": 0.0}
 
     p_v = probs[vm].float()
-    y_v = (targets[vm] >= 0.5)
+    y_v = targets[vm] >= 0.5
     pred_bin = p_v >= threshold
 
     tp = int((pred_bin & y_v).sum().item())
@@ -182,7 +184,9 @@ def predict_split(
         u0 = batch["u0"].to(device)
         v_mask = batch["target_valid"].to(device)  # (B, 1, H, W)
 
-        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+        with torch.amp.autocast(
+            device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")
+        ):
             if model_name == "persistence":
                 f_pred = f0
             elif model_name == "unet":
@@ -214,9 +218,13 @@ def predict_split(
                 inc_viol_sum += float(inc_ex[inc_m].sum().item())
 
                 # Spontaneous ignition across internal steps (>1e-4 neighborhood mask).
-                f_prev = torch.cat([f0.float().unsqueeze(1), f_seq[:, :-1].float()], dim=1)
+                f_prev = torch.cat(
+                    [f0.float().unsqueeze(1), f_seq[:, :-1].float()], dim=1
+                )
                 B, K, C, H, W = f_prev.shape
-                nb_max = F.max_pool2d(f_prev.reshape(B * K, C, H, W), 3, 1, 1).reshape(B, K, C, H, W)
+                nb_max = F.max_pool2d(f_prev.reshape(B * K, C, H, W), 3, 1, 1).reshape(
+                    B, K, C, H, W
+                )
                 far_m = (nb_max <= 1e-4) & vm_seq
                 far_total += int(far_m.sum().item())
                 spont_count += int((far_m & (f_seq.float() >= 0.15)).sum().item())
@@ -229,10 +237,14 @@ def predict_split(
         phys: Dict[str, Optional[float]] = {
             "neg_fuel_rate": float(neg_count) / max(1, neg_total_cells),
             "neg_fuel_mag_all": neg_mag_all_sum / max(1, neg_total_cells),
-            "neg_fuel_mag_violating": neg_viol_sum / max(1, neg_count) if neg_count > 0 else 0.0,
+            "neg_fuel_mag_violating": neg_viol_sum / max(1, neg_count)
+            if neg_count > 0
+            else 0.0,
             "fuel_increase_rate": float(inc_count) / max(1, inc_total_trans),
             "fuel_inc_mag_all": inc_mag_all_sum / max(1, inc_total_trans),
-            "fuel_inc_mag_violating": inc_viol_sum / max(1, inc_count) if inc_count > 0 else 0.0,
+            "fuel_inc_mag_violating": inc_viol_sum / max(1, inc_count)
+            if inc_count > 0
+            else 0.0,
             "spontaneous_ignition_rate": float(spont_count) / max(1, far_total),
         }
     else:
@@ -259,7 +271,7 @@ def tune_threshold_on_val(
     """Select decision threshold strictly on the validation split maximizing F1 (and IoU)."""
     vm = val_valid.bool()
     p_v = val_probs[vm].float()
-    y_v = (val_targets[vm] >= 0.5)
+    y_v = val_targets[vm] >= 0.5
 
     best_t = float(threshold_grid[0])
     best_f1 = -1.0
@@ -274,7 +286,9 @@ def tune_threshold_on_val(
             best_f1 = f1
             best_t = float(t)
 
-    metrics = compute_masked_binary_metrics(val_probs, val_targets, val_valid, threshold=best_t)
+    metrics = compute_masked_binary_metrics(
+        val_probs, val_targets, val_valid, threshold=best_t
+    )
     return best_t, metrics
 
 
@@ -299,7 +313,11 @@ def train_ndws_model(
     grad_clip = float(tcfg["grad_clip"])
     internal_steps = int(cfg["ndws"]["internal_steps"])
     viol_eps = float(ecfg["violation_eps"])
-    amp_dtype = torch.bfloat16 if tcfg.get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if tcfg.get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     lw = tcfg["loss_weights"]
     criterion = MaskedNDWSLoss(
@@ -314,7 +332,9 @@ def train_ndws_model(
         lr=float(tcfg["lr"]),
         weight_decay=float(tcfg["weight_decay"]),
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs), eta_min=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(1, epochs), eta_min=1e-4
+    )
 
     ckpt_dir = out_dir / "checkpoints" / f"seed_{seed}" / model_name
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -351,7 +371,11 @@ def train_ndws_model(
             v_mask = batch["target_valid"].to(device, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=(device.type == "cuda")):
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=amp_dtype,
+                enabled=(device.type == "cuda"),
+            ):
                 if model_name == "unet":
                     f_prob = model.predict_fire_prob(static, f0, u0)
                 else:
@@ -360,7 +384,9 @@ def train_ndws_model(
                 loss, parts = criterion(f_prob, target, v_mask)
 
             if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite loss in {model_name} seed={seed} epoch={epoch + 1}")
+                raise RuntimeError(
+                    f"Non-finite loss in {model_name} seed={seed} epoch={epoch + 1}"
+                )
 
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -379,9 +405,17 @@ def train_ndws_model(
         should_val = ((epoch + 1) % 5 == 0) or (epoch == epochs - 1) or (epoch == 0)
         if should_val:
             val_probs, _ = predict_split(
-                model_name, model, val_ds, internal_steps, viol_eps, device, amp_dtype=amp_dtype
+                model_name,
+                model,
+                val_ds,
+                internal_steps,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
             )
-            tau, val_m = tune_threshold_on_val(val_probs, val_targets, val_valid, ecfg["threshold_grid"])
+            tau, val_m = tune_threshold_on_val(
+                val_probs, val_targets, val_valid, ecfg["threshold_grid"]
+            )
             rec["val_pr_auc"] = val_m["pr_auc"]
             rec["val_f1"] = val_m["f1"]
             rec["val_iou"] = val_m["iou"]
@@ -412,7 +446,11 @@ def train_ndws_model(
         history.append(rec)
 
     elapsed = time.perf_counter() - t_start
-    peak_vram = torch.cuda.max_memory_allocated(device) / (1024**3) if device.type == "cuda" else 0.0
+    peak_vram = (
+        torch.cuda.max_memory_allocated(device) / (1024**3)
+        if device.type == "cuda"
+        else 0.0
+    )
     summary = {
         "model_name": model_name,
         "seed": seed,
@@ -428,7 +466,9 @@ def train_ndws_model(
     return summary
 
 
-def compute_test_subset_masks(test_ds: NDWSDataset, internal_steps: int) -> Dict[str, np.ndarray]:
+def compute_test_subset_masks(
+    test_ds: NDWSDataset, internal_steps: int
+) -> Dict[str, np.ndarray]:
     """Partition test chips into scientifically meaningful diagnostic subsets."""
     f0 = test_ds.f0.float()  # (N, 1, H, W)
     tgt = test_ds.target_fire.float()
@@ -482,17 +522,21 @@ def _render_ndws_chip(
     rgb[~valid_mask] = np.array([0.45, 0.50, 0.58], dtype=np.float32)
 
     fc = np.clip(fire_prob, 0.0, 1.0)
-    alpha = (fc >= 0.5).astype(np.float32) * 0.92 if is_gt else np.clip(fc * 1.4, 0.0, 1.0)
+    alpha = (
+        (fc >= 0.5).astype(np.float32) * 0.92 if is_gt else np.clip(fc * 1.4, 0.0, 1.0)
+    )
     alpha = alpha * valid_mask.astype(np.float32)
     fire_rgb = np.stack(
         [
             np.clip(0.96 + 0.04 * fc, 0.0, 1.0),
             np.clip(0.24 + 0.74 * fc, 0.0, 1.0),
-            np.clip(0.05 + 0.25 * (fc ** 2), 0.0, 1.0),
+            np.clip(0.05 + 0.25 * (fc**2), 0.0, 1.0),
         ],
         axis=-1,
     )
-    return np.clip((1.0 - alpha[..., None]) * rgb + alpha[..., None] * fire_rgb, 0.0, 1.0)
+    return np.clip(
+        (1.0 - alpha[..., None]) * rgb + alpha[..., None] * fire_rgb, 0.0, 1.0
+    )
 
 
 def plot_ndws_comparison(
@@ -510,13 +554,27 @@ def plot_ndws_comparison(
     ax = axes[0]
     bw = 0.25
     for m_idx, (mk, label, col) in enumerate(
-        [("pr_auc", "PR-AUC", "#4c78a8"), ("f1", "F1", "#f58518"), ("iou", "IoU", "#54a24b")]
+        [
+            ("pr_auc", "PR-AUC", "#4c78a8"),
+            ("f1", "F1", "#f58518"),
+            ("iou", "IoU", "#54a24b"),
+        ]
     ):
         means = [agg_overall[n][f"{mk}_mean"] for n in order]
         stds = [agg_overall[n][f"{mk}_std"] for n in order]
-        ax.bar(x + (m_idx - 1) * bw, means, yerr=stds, width=bw, capsize=2.5, label=label, color=col)
+        ax.bar(
+            x + (m_idx - 1) * bw,
+            means,
+            yerr=stds,
+            width=bw,
+            capsize=2.5,
+            label=label,
+            color=col,
+        )
     ax.set_xticks(x)
-    ax.set_xticklabels([MODEL_DISPLAY[n] for n in order], rotation=18, ha="right", fontsize=8.5)
+    ax.set_xticklabels(
+        [MODEL_DISPLAY[n] for n in order], rotation=18, ha="right", fontsize=8.5
+    )
     ax.set_ylim(0, 0.65)
     ax.set_ylabel("Score (Valid Pixels)")
     ax.set_title("Overall NDWS Test Performance", fontsize=9.8)
@@ -526,14 +584,60 @@ def plot_ndws_comparison(
     # Panel 2: Local (within K steps) vs Non-Local (>K steps) PR-AUC breakdown.
     ax2 = axes[1]
     bw2 = 0.34
-    loc_m = [next(r["pr_auc_mean"] for r in subset_rows if r["subset"] == "local_within_K" and r["model"] == n) for n in order]
-    loc_s = [next(r["pr_auc_std"] for r in subset_rows if r["subset"] == "local_within_K" and r["model"] == n) for n in order]
-    non_m = [next(r["pr_auc_mean"] for r in subset_rows if r["subset"] == "nonlocal_beyond_K" and r["model"] == n) for n in order]
-    non_s = [next(r["pr_auc_std"] for r in subset_rows if r["subset"] == "nonlocal_beyond_K" and r["model"] == n) for n in order]
-    ax2.bar(x - bw2 / 2, loc_m, yerr=loc_s, width=bw2, capsize=2.5, label=f"Local Spread (<= {internal_steps} km)", color="#2ca02c")
-    ax2.bar(x + bw2 / 2, non_m, yerr=non_s, width=bw2, capsize=2.5, label=f"Has Jump (> {internal_steps} km)", color="#d62728")
+    loc_m = [
+        next(
+            r["pr_auc_mean"]
+            for r in subset_rows
+            if r["subset"] == "local_within_K" and r["model"] == n
+        )
+        for n in order
+    ]
+    loc_s = [
+        next(
+            r["pr_auc_std"]
+            for r in subset_rows
+            if r["subset"] == "local_within_K" and r["model"] == n
+        )
+        for n in order
+    ]
+    non_m = [
+        next(
+            r["pr_auc_mean"]
+            for r in subset_rows
+            if r["subset"] == "nonlocal_beyond_K" and r["model"] == n
+        )
+        for n in order
+    ]
+    non_s = [
+        next(
+            r["pr_auc_std"]
+            for r in subset_rows
+            if r["subset"] == "nonlocal_beyond_K" and r["model"] == n
+        )
+        for n in order
+    ]
+    ax2.bar(
+        x - bw2 / 2,
+        loc_m,
+        yerr=loc_s,
+        width=bw2,
+        capsize=2.5,
+        label=f"Local Spread (<= {internal_steps} km)",
+        color="#2ca02c",
+    )
+    ax2.bar(
+        x + bw2 / 2,
+        non_m,
+        yerr=non_s,
+        width=bw2,
+        capsize=2.5,
+        label=f"Has Jump (> {internal_steps} km)",
+        color="#d62728",
+    )
     ax2.set_xticks(x)
-    ax2.set_xticklabels([MODEL_DISPLAY[n] for n in order], rotation=18, ha="right", fontsize=8.5)
+    ax2.set_xticklabels(
+        [MODEL_DISPLAY[n] for n in order], rotation=18, ha="right", fontsize=8.5
+    )
     ax2.set_ylim(0, 0.65)
     ax2.set_ylabel("PR-AUC (Valid Pixels)")
     ax2.set_title(f"Local Reach vs. Non-Local Jumps (K={internal_steps})", fontsize=9.8)
@@ -551,12 +655,30 @@ def plot_ndws_comparison(
     inc_s = [agg_overall[n]["fuel_increase_rate_std"] * 100.0 for n in nca_models]
     neg_err = [np.minimum(neg_m, neg_s), neg_s]
     inc_err = [np.minimum(inc_m, inc_s), inc_s]
-    ax3.bar(nx - bw3 / 2, neg_m, yerr=neg_err, width=bw3, capsize=3, label="Neg Fuel (<-1e-3)", color="#17becf")
-    ax3.bar(nx + bw3 / 2, inc_m, yerr=inc_err, width=bw3, capsize=3, label="Fuel Inc (>1e-3)", color="#9467bd")
+    ax3.bar(
+        nx - bw3 / 2,
+        neg_m,
+        yerr=neg_err,
+        width=bw3,
+        capsize=3,
+        label="Neg Fuel (<-1e-3)",
+        color="#17becf",
+    )
+    ax3.bar(
+        nx + bw3 / 2,
+        inc_m,
+        yerr=inc_err,
+        width=bw3,
+        capsize=3,
+        label="Fuel Inc (>1e-3)",
+        color="#9467bd",
+    )
     ax3.set_xticks(nx)
     ax3.set_xticklabels([MODEL_DISPLAY[n] for n in nca_models], fontsize=9)
     ax3.set_ylabel("Violation Rate (%)")
-    ax3.set_title(f"Internal K={internal_steps} Fuel Violations (U-Net: N/A)", fontsize=9.8)
+    ax3.set_title(
+        f"Internal K={internal_steps} Fuel Violations (U-Net: N/A)", fontsize=9.8
+    )
     ax3.legend(frameon=False, fontsize=8)
     ax3.grid(True, axis="y", alpha=0.25)
     top3 = max([m + s for m, s in zip(neg_m + inc_m, neg_s + inc_s)] + [1.0])
@@ -591,12 +713,15 @@ def plot_ndws_failure_cases(
 
     # 1. Non-local jump >K steps: largest fire area outside K-step reach
     k_size = 2 * internal_steps + 1
-    reach = (F.max_pool2d(f0.unsqueeze(1), k_size, 1, internal_steps)[:, 0] > 0.5)
+    reach = F.max_pool2d(f0.unsqueeze(1), k_size, 1, internal_steps)[:, 0] > 0.5
     outside_area = ((tgt >= 0.5) & v_tgt & (~reach)).sum(dim=(1, 2)).numpy()
     idx_jump = int(np.argmax(outside_area))
 
     # 2. Extinction / suppression: clear day t+1 (>=95% unmasked), FireMask==0 everywhere, large PrevFireMask
-    ext_idxs = np.where(subsets["extinction_zero_tgt"] & (v_tgt.float().mean(dim=(1, 2)).numpy() >= 0.95))[0]
+    ext_idxs = np.where(
+        subsets["extinction_zero_tgt"]
+        & (v_tgt.float().mean(dim=(1, 2)).numpy() >= 0.95)
+    )[0]
     if ext_idxs.size == 0:
         ext_idxs = np.where(subsets["extinction_zero_tgt"])[0]
     if ext_idxs.size > 0:
@@ -606,10 +731,16 @@ def plot_ndws_failure_cases(
         idx_ext = 0
 
     # 3. Heavy cloud occlusion on day t / t+1 with active fire
-    cloud_score = ((~v_prev).float().mean(dim=(1, 2)) + (~v_tgt).float().mean(dim=(1, 2))).numpy()
+    cloud_score = (
+        (~v_prev).float().mean(dim=(1, 2)) + (~v_tgt).float().mean(dim=(1, 2))
+    ).numpy()
     has_fire = ((tgt >= 0.5) & v_tgt).sum(dim=(1, 2)).numpy() >= 15
     cloud_candidates = np.where(has_fire)[0]
-    idx_cloud = int(cloud_candidates[np.argmax(cloud_score[cloud_candidates])]) if cloud_candidates.size > 0 else 1
+    idx_cloud = (
+        int(cloud_candidates[np.argmax(cloud_score[cloud_candidates])])
+        if cloud_candidates.size > 0
+        else 1
+    )
 
     # 4. Clean local spread success (high FC-NCA overlap on a spreading fire within K steps)
     loc_idxs = np.where(subsets["local_within_K"])[0]
@@ -634,7 +765,13 @@ def plot_ndws_failure_cases(
     ]
 
     fig, axes = plt.subplots(4, 5, figsize=(12.8, 10.2))
-    col_titles = ["Day t (PrevFire)", "Day t+1 (GT Fire)", "FC-NCA (Ours)", "Unconstrained NCA", "2D U-Net"]
+    col_titles = [
+        "Day t (PrevFire)",
+        "Day t+1 (GT Fire)",
+        "FC-NCA (Ours)",
+        "Unconstrained NCA",
+        "2D U-Net",
+    ]
 
     for r, (row_label, idx) in enumerate(selected):
         ndvi_np = u0[idx].numpy()
@@ -655,7 +792,13 @@ def plot_ndws_failure_cases(
             ax.imshow(img, interpolation="nearest")
             # Overlay white dashed contour of Day-t PrevFireMask on prediction panels for spatial reference.
             if c >= 1 and (pf_np >= 0.5).any():
-                ax.contour((pf_np >= 0.5).astype(float), levels=[0.5], colors=["#ffffff"], linestyles="--", linewidths=0.75)
+                ax.contour(
+                    (pf_np >= 0.5).astype(float),
+                    levels=[0.5],
+                    colors=["#ffffff"],
+                    linestyles="--",
+                    linewidths=0.75,
+                )
             ax.set_xticks([])
             ax.set_yticks([])
             if r == 0:
@@ -675,7 +818,9 @@ def plot_ndws_failure_cases(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train and evaluate FC-NCA and baselines on NDWS.")
+    parser = argparse.ArgumentParser(
+        description="Train and evaluate FC-NCA and baselines on NDWS."
+    )
     parser.add_argument("--config", type=str, default="configs/ndws.yaml")
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
     parser.add_argument("--epochs", type=int, default=None)
@@ -699,13 +844,23 @@ def main() -> None:
     internal_steps = int(cfg["ndws"]["internal_steps"])
     viol_eps = float(cfg["evaluation"]["violation_eps"])
     thresh_grid = [float(t) for t in cfg["evaluation"]["threshold_grid"]]
-    amp_dtype = torch.bfloat16 if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16" else torch.float16
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
 
     t0 = time.perf_counter()
     clip_bounds = cfg["ndws"]["clip_bounds"]
-    train_ds = NDWSDataset("train", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_train)
-    val_ds = NDWSDataset("eval", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_eval)
-    test_ds = NDWSDataset("test", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_eval)
+    train_ds = NDWSDataset(
+        "train", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_train
+    )
+    val_ds = NDWSDataset(
+        "eval", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_eval
+    )
+    test_ds = NDWSDataset(
+        "test", data_dir=data_dir, clip_bounds=clip_bounds, max_samples=args.max_eval
+    )
     print(
         f"Loaded NDWS splits in {time.perf_counter() - t0:.2f}s | "
         f"train={len(train_ds)}, eval={len(val_ds)}, test={len(test_ds)} | device={device} | K={internal_steps}",
@@ -718,7 +873,10 @@ def main() -> None:
             for m in neural_models:
                 ckpt_best = out_dir / "checkpoints" / f"seed_{seed}" / m / "best.pt"
                 if args.skip_existing and ckpt_best.exists():
-                    print(f"[NDWS seed={seed} | {m}] skipping existing {ckpt_best}", flush=True)
+                    print(
+                        f"[NDWS seed={seed} | {m}] skipping existing {ckpt_best}",
+                        flush=True,
+                    )
                     continue
                 train_ndws_model(
                     model_name=m,
@@ -735,7 +893,9 @@ def main() -> None:
     subsets = compute_test_subset_masks(test_ds, internal_steps=internal_steps)
     print("\n=== NDWS Test Subset Counts ===")
     for sname, smask in subsets.items():
-        print(f"  {sname:22s}: {int(smask.sum()):4d} / {len(test_ds)} ({smask.mean()*100:5.1f}%)")
+        print(
+            f"  {sname:22s}: {int(smask.sum()):4d} / {len(test_ds)} ({smask.mean() * 100:5.1f}%)"
+        )
 
     val_targets = val_ds.target_fire.float()
     val_valid = val_ds.target_valid
@@ -760,14 +920,34 @@ def main() -> None:
                 ckpt_path = out_dir / "checkpoints" / f"seed_{s}" / name / "best.pt"
                 payload = torch.load(ckpt_path, map_location=device, weights_only=False)
                 model.load_state_dict(payload["state_dict"])
-                val_probs, _ = predict_split(name, model, val_ds, internal_steps, viol_eps, device, amp_dtype=amp_dtype)
-                tau, _ = tune_threshold_on_val(val_probs, val_targets, val_valid, thresh_grid)
+                val_probs, _ = predict_split(
+                    name,
+                    model,
+                    val_ds,
+                    internal_steps,
+                    viol_eps,
+                    device,
+                    amp_dtype=amp_dtype,
+                )
+                tau, _ = tune_threshold_on_val(
+                    val_probs, val_targets, val_valid, thresh_grid
+                )
 
-            test_probs, phys = predict_split(name, model, test_ds, internal_steps, viol_eps, device, amp_dtype=amp_dtype)
+            test_probs, phys = predict_split(
+                name,
+                model,
+                test_ds,
+                internal_steps,
+                viol_eps,
+                device,
+                amp_dtype=amp_dtype,
+            )
             if s == seeds[0]:
                 seed0_preds[name] = test_probs
 
-            overall_m = compute_masked_binary_metrics(test_probs, test_targets, test_valid, threshold=tau)
+            overall_m = compute_masked_binary_metrics(
+                test_probs, test_targets, test_valid, threshold=tau
+            )
             rec = {
                 "seed": s,
                 "param_count": n_params,
@@ -782,22 +962,42 @@ def main() -> None:
                 key = (sname, name)
                 per_subset_runs.setdefault(key, [])
                 if idxs.size == 0:
-                    per_subset_runs[key].append({"iou": float("nan"), "f1": float("nan"), "pr_auc": float("nan"), "fp_rate": float("nan")})
+                    per_subset_runs[key].append(
+                        {
+                            "iou": float("nan"),
+                            "f1": float("nan"),
+                            "pr_auc": float("nan"),
+                            "fp_rate": float("nan"),
+                        }
+                    )
                 else:
                     idx_t = torch.from_numpy(idxs)
                     sub_m = compute_masked_binary_metrics(
-                        test_probs[idx_t], test_targets[idx_t], test_valid[idx_t], threshold=tau
+                        test_probs[idx_t],
+                        test_targets[idx_t],
+                        test_valid[idx_t],
+                        threshold=tau,
                     )
                     # False-positive fire fraction (especially informative on extinction chips where target==0).
                     vm_s = test_valid[idx_t].bool()
-                    fp_rate = float(((test_probs[idx_t][vm_s] >= tau) & (test_targets[idx_t][vm_s] < 0.5)).float().mean().item())
+                    fp_rate = float(
+                        (
+                            (test_probs[idx_t][vm_s] >= tau)
+                            & (test_targets[idx_t][vm_s] < 0.5)
+                        )
+                        .float()
+                        .mean()
+                        .item()
+                    )
                     sub_m["fp_rate"] = fp_rate
                     per_subset_runs[key].append(sub_m)
 
     # Aggregate overall metrics.
     agg_overall: Dict[str, dict] = {}
     summary_rows = []
-    print(f"\n=== NDWS Test Evaluation ({len(seeds)} seeds: {seeds}, K={internal_steps}, eps={viol_eps:.0e}) ===")
+    print(
+        f"\n=== NDWS Test Evaluation ({len(seeds)} seeds: {seeds}, K={internal_steps}, eps={viol_eps:.0e}) ==="
+    )
     for name in all_models:
         runs = per_model_runs[name]
         row: dict = {
@@ -835,8 +1035,8 @@ def main() -> None:
             phys_str = "neg_u=   N/A | u_inc=   N/A"
         else:
             phys_str = (
-                f"neg_u={row['neg_fuel_rate_mean']*100:5.2f}% (mag={row['neg_fuel_mag_violating_mean']:.4f}) | "
-                f"u_inc={row['fuel_increase_rate_mean']*100:5.2f}% (mag={row['fuel_inc_mag_violating_mean']:.4f})"
+                f"neg_u={row['neg_fuel_rate_mean'] * 100:5.2f}% (mag={row['neg_fuel_mag_violating_mean']:.4f}) | "
+                f"u_inc={row['fuel_increase_rate_mean'] * 100:5.2f}% (mag={row['fuel_inc_mag_violating_mean']:.4f})"
             )
         print(
             f"{MODEL_DISPLAY[name]:18s} | params={row['param_count']:7d} | "
@@ -868,12 +1068,21 @@ def main() -> None:
                     srow[f"{k}_mean"] = m
                     srow[f"{k}_std"] = sd
             subset_rows.append(srow)
-            if sname in ("local_within_K", "nonlocal_beyond_K", "extinction_zero_tgt", "heavy_prev_cloud") and n_chips > 0:
+            if (
+                sname
+                in (
+                    "local_within_K",
+                    "nonlocal_beyond_K",
+                    "extinction_zero_tgt",
+                    "heavy_prev_cloud",
+                )
+                and n_chips > 0
+            ):
                 print(
                     f"  [{sname:19s} n={n_chips:4d}] {MODEL_DISPLAY[name]:18s} | "
                     f"PR-AUC={srow['pr_auc_mean']:.4f}±{srow['pr_auc_std']:.4f} "
                     f"IoU={srow['iou_mean']:.4f}±{srow['iou_std']:.4f} "
-                    f"FP_rate={srow['fp_rate_mean']*100:.3f}%"
+                    f"FP_rate={srow['fp_rate_mean'] * 100:.3f}%"
                 )
 
     # Save CSVs & JSON.
@@ -888,10 +1097,18 @@ def main() -> None:
         writer.writerows(subset_rows)
 
     failure_chips = plot_ndws_failure_cases(
-        test_ds, seed0_preds, subsets, internal_steps=internal_steps, out_path=fig_dir / "ndws_failures.png"
+        test_ds,
+        seed0_preds,
+        subsets,
+        internal_steps=internal_steps,
+        out_path=fig_dir / "ndws_failures.png",
     )
     plot_ndws_comparison(
-        agg_overall, subset_rows, out_path=fig_dir / "ndws_comparison.png", n_seeds=len(seeds), internal_steps=internal_steps
+        agg_overall,
+        subset_rows,
+        out_path=fig_dir / "ndws_comparison.png",
+        n_seeds=len(seeds),
+        internal_steps=internal_steps,
     )
 
     with open(out_dir / "ndws_summary.json", "w", encoding="utf-8") as f:

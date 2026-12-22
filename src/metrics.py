@@ -27,8 +27,8 @@ def compute_fire_mask_metrics(
         f_true: ground-truth fire intensity tensor (..., H, W) in [0, 1].
         fire_threshold: binary threshold defining active fire cells.
     """
-    pred_bin = (f_pred >= fire_threshold)
-    true_bin = (f_true >= fire_threshold)
+    pred_bin = f_pred >= fire_threshold
+    true_bin = f_true >= fire_threshold
 
     tp = (pred_bin & true_bin).sum().item()
     fp = (pred_bin & ~true_bin).sum().item()
@@ -78,7 +78,9 @@ def compute_physical_metrics(
     neg_mask = u_pred_seq < -violation_eps
     neg_fuel_rate = float(neg_mask.float().mean().item())
     neg_fuel_mag_all = float(neg_excess.mean().item())
-    neg_fuel_mag_violating = float(neg_excess[neg_mask].mean().item()) if neg_mask.any() else 0.0
+    neg_fuel_mag_violating = (
+        float(neg_excess[neg_mask].mean().item()) if neg_mask.any() else 0.0
+    )
 
     # 2. Fuel monotonicity violations: (u_{t+1} - u_t) > violation_eps, plus magnitudes.
     u_full = torch.cat([u0.unsqueeze(1), u_pred_seq], dim=1)  # (B, T+1, 1, H, W)
@@ -87,7 +89,9 @@ def compute_physical_metrics(
     fuel_inc = du > violation_eps
     fuel_increase_rate = float(fuel_inc.float().mean().item())
     fuel_inc_mag_all = float(inc_excess.mean().item())
-    fuel_inc_mag_violating = float(inc_excess[fuel_inc].mean().item()) if fuel_inc.any() else 0.0
+    fuel_inc_mag_violating = (
+        float(inc_excess[fuel_inc].mean().item()) if fuel_inc.any() else 0.0
+    )
 
     # 3. Re-burn rate:
     #    (a) true_reburn_rate: fraction of depleted cells (u_0 > 0.15, u_pred[t-1] < depleted_thresh)
@@ -122,13 +126,17 @@ def compute_physical_metrics(
     init_fuel_total = u0.sum(dim=(1, 2, 3)).clamp_min(1e-6)  # (B,)
     pred_fuel_total = u_pred_seq.sum(dim=(2, 3, 4))  # (B, T)
     true_fuel_total = u_true_seq.sum(dim=(2, 3, 4))  # (B, T)
-    rel_drift_all = (pred_fuel_total - true_fuel_total).abs() / init_fuel_total.unsqueeze(1)
+    rel_drift_all = (
+        pred_fuel_total - true_fuel_total
+    ).abs() / init_fuel_total.unsqueeze(1)
     fuel_drift_mean = float(rel_drift_all.mean().item())
     fuel_drift_final = float(rel_drift_all[:, -1].mean().item())
 
     # 5. Spontaneous ignition rate: far-from-fire cells jumping to active fire in one step.
     B, T, C, H, W = f_prev.shape
-    nb_max = F.max_pool2d(f_prev.reshape(B * T, C, H, W), kernel_size=3, stride=1, padding=1)
+    nb_max = F.max_pool2d(
+        f_prev.reshape(B * T, C, H, W), kernel_size=3, stride=1, padding=1
+    )
     nb_max = nb_max.reshape(B, T, C, H, W)
     far_mask = nb_max <= fire_eps
     far_count = int(far_mask.sum().item())
@@ -177,7 +185,9 @@ def evaluate_rollout_horizons(
             f_pred_seq[:, t], f_true_seq[:, t], fire_threshold=fire_threshold
         )
         step_metrics["step"] = t + 1
-        step_metrics["fuel_mae"] = float((u_pred_seq[:, t] - u_true_seq[:, t]).abs().mean().item())
+        step_metrics["fuel_mae"] = float(
+            (u_pred_seq[:, t] - u_true_seq[:, t]).abs().mean().item()
+        )
         per_step.append(step_metrics)
 
     horizon_summary: Dict[str, Dict[str, float]] = {}
@@ -218,7 +228,9 @@ def benchmark_inference_latency(
     device: torch.device | str = "cuda",
 ) -> float:
     """Measure single-step inference latency in milliseconds."""
-    dev = torch.device(device if (str(device) != "cuda" or torch.cuda.is_available()) else "cpu")
+    dev = torch.device(
+        device if (str(device) != "cuda" or torch.cuda.is_available()) else "cpu"
+    )
     model.eval()
     static = torch.rand(batch_size, 4, grid_size, grid_size, device=dev)
     f = torch.rand(batch_size, 1, grid_size, grid_size, device=dev)
