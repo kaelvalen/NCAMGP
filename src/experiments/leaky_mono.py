@@ -1,7 +1,7 @@
 """Exploratory, not pre-registered: the monotone model with heat that leaks away.
 
-Second simulator, validation scenarios only. Leaking heat makes the timing of fire matter, so the
-monotone-response proof does not apply and wrong-way responses are counted instead.
+Second simulator, validation scenarios only. Leaking heat makes the timing of fire matter: the
+monotone-response proof fails (counterexample in the G2 note), so wrong-way responses are counted instead.
 Usage: uv run python -m src.experiments.leaky_mono
 """
 

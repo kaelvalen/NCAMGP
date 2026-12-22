@@ -98,3 +98,43 @@ model that ruled it out would be wrong, not safer.
 
 On WSTS the forcing changes daily and h depends on it as well, so no G2 claim is made there. Fuel stays
 nonnegative and nonincreasing, and ignition stays local, under any forcing.
+
+## Exploratory: does G2 survive leaking heat?
+
+Question (peak form in src/experiments/leaky_mono.py): heat leaks at rate lam in (0, 1), and a cell burns when its
+heat reaches a new maximum M_T = max_{t<=T} E_t:
+
+    E_{t+1} = (1-lam) E_t + k(s) m W f_t,   B_T = s (H(M_T) - H(M_a)),   f_{t+1} = (1-delta) f_t + B_{t+1} - B_t
+
+Leaking accumulation and the running maximum are both monotone in the fire series f_a, ..., f_{T-1}. That is not
+enough, because the induction does not order the fire series. It orders cumulative burning B only: with less fuel
+a cell may burn later and so carry more fire at a later step. The question is whether E is monotone in B.
+
+Write K(n) = sum_{j=0}^{n-1} (1-delta)^{n-1-j} (1-lam)^j for the heat left n steps after a unit of fuel burned, K(0) = 0.
+Heat received after step a is, up to the factor k(s) m W and the initial fire term K(T-a) f_a,
+
+    sum_{t=a+1}^{T-1} K(T-t) (B_t - B_{t-1}) = sum_{t=a+1}^{T-1} [K(T-t) - K(T-t-1)] B_t        (B_a = 0)
+
+It is nondecreasing in B if K is nondecreasing. The rest of the G2 proof then applies unchanged.
+
+- lam = 0: K(n) = sum (1-delta)^j is nondecreasing. This is G2.
+- delta = 0 (fire never dies down): K(n) = sum (1-lam)^j is nondecreasing. G2 holds with leaking heat.
+- lam > 0 and delta > 0: K rises, then falls to 0. The argument covers only the first steps after treatment, up to the
+  lag where K peaks. For lam = 0.35 and delta = 0.32, K = 1, 1.33, 1.327, 1.177, ..., so it ends after about two steps.
+
+Beyond that lag the claim is false, not only unproved. Five cells in a row, f_0 = (1, 0, 0, 0, 0),
+u_0 = (1, 1, 0.5, 0.5, 0.5), lam = 0.35, delta = 0.32, h(E) = max(E - 0.6, 0), k = m = 1, weights in
+tests/test_leaky_mono.py. Consumed fuel after 24 steps:
+
+| u_0 of cell 1 | cell 1 | cell 2 | cell 3 | cell 4 | cell 5 |
+|---|---|---|---|---|---|
+| 1.0 | 1.000 | 0.999 | 0.497 | 0.113 | 0.000 |
+| 0.3 (thinned) | 0.300 | 0.998 | 0.497 | 0.286 | 0.472 |
+
+Thinning changes when the neighbors burn. Heat pulses that used to arrive apart now overlap, the peak is higher, and
+the fire passes a cell it did not pass before. With lam = 0 or delta = 0 the same chain shows no increase. A random
+search over 400,000 such chains per setting found none for lam = 0 or delta = 0, and increases in 0.5% of chains for
+lam = 0.35, delta = 0.32.
+
+Consequence: a model whose heat leaks and whose fire dies down cannot carry G2 with this proof, and the peak form does
+not have the property. It stays exploratory. The constant-weather guarantee depends on heat that is never lost.
