@@ -66,11 +66,35 @@ time, not only on its sum. Placing the threshold on accumulated exposure removes
 
 ## Scope limits
 
-- Time-varying forcing (WSTS) breaks (A1). Thinning can delay a fire into a windier day, and then more
-  can burn. On WSTS the G2 guarantee does not apply unless weather is held fixed within the rollout.
+- Time-varying forcing (WSTS) breaks one part of (A1): W, m and delta constant in time. See below.
 - The base simulator is not exactly in the family: it thresholds current heat and clamps f. In 320
   random plans, 0.31% of cells consumed more fuel after treatment (largest increase 0.0012), and no plan
   raised the number of burned cells. G2 is therefore a close approximation there, not an identity.
 - The family is close to the base simulator's burn law, which favors this model on that simulator.
   The second simulator must fall outside the family.
-- Checks: tests/test_fc_nca_mono.py, double precision, random weights.
+- The guarantee covers consumed fuel and cumulative fire. Zero wrong-way responses in those quantities is
+  a consequence of the theorem, not an empirical finding, and is reported as such.
+- Checks: tests/test_fc_nca_mono.py, double precision, random weights. They test the code, not the theorem.
+
+## Time-varying weather: which assumption fails
+
+If every one-step map were monotone in one fixed order, the composition would be monotone too, whatever
+the weather does. That premise fails here. One step is not monotone in (f, u): more fire now leaves less
+fuel later. The proof avoids this by using cumulative fire C, where the heat input of step t is
+W_t f_t = W_t (C_t - C_{t-1}), which decreases in C_{t-1}. With constant W the terms telescope to
+W C_{T-1} and the negative part cancels. With time-varying W, summation by parts leaves
+
+    E_T = E_a + k(s) [ W_{T-1} C_{T-1} + sum_{t=a}^{T-2} (W_t - W_{t+1}) C_t ]
+
+and similarly sum delta_t f_t = delta_{T-1} C_{T-1} - sum (delta_{t+1} - delta_t) C_t.
+
+So, with h fixed in time, G2 still holds when W_t m_t is nonincreasing and delta_t is nondecreasing in
+every cell, that is, when fire weather only eases. It can fail when weather worsens.
+
+Counterexample: three cells in a row, u_0 = 1, f_0 = (0.6, 0, 0), delta = 0.95, h(E) = E. All weights are 0.5
+for five steps, then 1.0 for five steps. Removing the fuel of cell 1 raises consumption in cell 3 from
+0.902 to 0.924. The treatment delays the fire into the worse weather. This is a plausible physical effect, so a
+model that ruled it out would be wrong, not safer.
+
+On WSTS the forcing changes daily and h depends on it as well, so no G2 claim is made there. Fuel stays
+nonnegative and nonincreasing, and ignition stays local, under any forcing.
