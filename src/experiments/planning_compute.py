@@ -18,6 +18,8 @@ from src.experiments.rebuttal_round5 import _measure_flops_and_latency
 from src.experiments.train_planning_models import MODELS
 
 STEPS, GRID = 32, 64
+# Daily weather in the WSTS layout. U-Nets predict one day per pass there, NCAs take six steps per day.
+DAYS, STEPS_PER_DAY, DAILY_GRID = 5, 6, 128
 # PyTorch's FLOP counter sees only convolutions and matrix products. One operation per output element here.
 POINTWISE = {
     "add", "add_", "sub", "rsub", "mul", "mul_", "div", "neg", "pow", "exp", "expm1", "sigmoid", "tanh",
@@ -42,18 +44,25 @@ class ElementwiseCounter(TorchDispatchMode):
 
 
 @torch.no_grad()
-def measure(name: str, device: torch.device, latency: bool) -> dict:
+def measure(name: str, device: torch.device, latency: bool, daily: bool = False) -> dict:
     model = MODELS[name]().to(device).eval()
 
     def call(batch: int):
-        static = torch.rand(batch, 4, GRID, GRID, device=device)
-        fuel = torch.full((batch, 1, GRID, GRID), 0.7, device=device)
+        grid = DAILY_GRID if daily else GRID
+        shape = (batch, DAYS, 4, grid, grid) if daily else (batch, 4, grid, grid)
+        static = torch.rand(shape, device=device)
+        fuel = torch.full((batch, 1, grid, grid), 0.7, device=device)
+        steps = dict(steps=STEPS)
+        if daily:
+            steps = dict(steps=DAYS)
+            if hasattr(model, "init_hidden"):
+                steps = dict(steps=DAYS * STEPS_PER_DAY, steps_per_forcing=STEPS_PER_DAY)
         fire = torch.zeros_like(fuel)
         fire[..., 30:34, 30:34] = 1.0
 
         def run():
             with torch.autocast(device.type, torch.bfloat16):
-                return model.rollout(static, fire, fuel, steps=STEPS)
+                return model.rollout(static, fire, fuel, **steps)
 
         return run
 
@@ -62,7 +71,7 @@ def measure(name: str, device: torch.device, latency: bool) -> dict:
     with ElementwiseCounter() as counter:
         call(1)()
     row = {
-        "model": name, "params": sum(p.numel() for p in model.parameters()),
+        "weather": "daily" if daily else "constant", "model": name, "params": sum(p.numel() for p in model.parameters()),
         "gflops_conv": gflops, "gflops_elementwise": counter.total / 1e9,
         "gflops_total": gflops + counter.total / 1e9,
     }
@@ -77,7 +86,10 @@ def main() -> None:
     parser.add_argument("--flops-only", action="store_true")
     args = parser.parse_args()
     device = torch.device("cpu" if args.flops_only else "cuda")
-    table = pd.DataFrame([measure(name, device, not args.flops_only) for name in MODELS])
+    rows = [measure(name, device, not args.flops_only) for name in MODELS]
+    # The masked U-Net is left out: its daily WSTS mask has its own rollout.
+    rows += [measure(name, device, not args.flops_only, daily=True) for name in MODELS if name != "unet_tt"]
+    table = pd.DataFrame(rows)
     print(table.round(4).to_string(index=False))
     if not args.flops_only:
         table.to_csv(Path("results/planning/compute.csv"), index=False)

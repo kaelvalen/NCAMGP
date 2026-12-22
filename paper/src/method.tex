@@ -31,7 +31,9 @@ We want less fuel to never cause more burning. Letting $r_t$ increase with curre
 E_{t+1} &= E_t + \kappa(s)\, g(q) \sum_{j} W_{ij} f_t(j), \label{eq:heat}\\
 d_t &= s\,\bigl[H(E_{t+1}) - H(E_t)\bigr],\quad H(E) = 1 - e^{-h(E)}. \label{eq:burn}
 \end{align}
-Here $q$ is moisture. A small network maps local elevation differences and wind to nine weights $W_{ij}\ge 0$, the decay $\delta\in(0,1)$ and the threshold of $h$. The functions $h$ and $\kappa$ are nondecreasing, $g$ is nonincreasing, and none of the network's inputs is fuel, fire or moisture. The model has 5,647 parameters.
+Here $q$ is moisture. The network and the automaton have separate roles. The network runs once, before the rollout. It maps local elevation differences and wind to nine weights $W_{ij}\ge 0$, the decay $\delta\in(0,1)$ and the threshold of $h$ in every cell. The cellular automaton \eqref{eq:heat}, \eqref{eq:burn} then runs all steps with these coefficients and no further network calls. If the weather changes, the network runs again at each change, for example once per day. The functions $h$ and $\kappa$ are nondecreasing, $g$ is nonincreasing, and none of the network's inputs is fuel, fire or moisture. The model has 5,647 parameters.
+
+Zhenirovskyy et al.~\cite{zhenirovskyy} also use a network to produce the parameters of a cellular automaton, once per day, so this division of work is not our contribution. The difference is what the network may see and output. Theirs reads fuel type and canopy maps together with terrain and wind, so a change in fuel changes every parameter map, in a direction that nothing constrains. In ours, fuel enters only through $s$, and only in ways that cannot increase burning when fuel is removed. This is what the following guarantee rests on.
 
 \textit{Proposition 1.} Let two runs share their history up to step $a$. If the second then has no more fuel and no more fire in any cell, it has burned no more fuel in any cell at any later step.
 
