@@ -49,6 +49,7 @@
   .seg button { border: 0; background: none; padding: 4px 11px 2px; border-radius: 3px; color: var(--muted); white-space: nowrap; }
   .seg button:hover { color: var(--ink); background: var(--wash); }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .modellink { color: var(--ink); text-underline-offset: 3px; white-space: nowrap; }
   .status { margin: 0 0 0 auto; color: var(--muted); font-size: 14px; text-align: right; min-height: 1.45em; }
   .status.warn { color: #8e2418; }
 
@@ -182,6 +183,7 @@
       <button data-mode="ndws" aria-pressed="false">NDWS 1 km</button>
       <button data-mode="wsts" aria-pressed="false">WSTS 375 m</button>
     </div>
+    <a class="modellink" href="/model">Inside the model</a>
     <p class="status" id="status" role="status" aria-live="polite"></p>
     <div class="seg" id="viewTabs" role="group" aria-label="View">
       <button data-view="map" aria-pressed="true">Map</button>

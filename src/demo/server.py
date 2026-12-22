@@ -15,7 +15,7 @@ from typing import Dict, Optional
 
 import torch
 import yaml
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 
 from src.data.ndws import NDWSDataset
@@ -29,6 +29,7 @@ from src.experiments.ndws_benchmark import (
 from src.experiments.wsts_benchmark import build_wsts_model
 from src.metrics import compute_fire_mask_metrics
 from src.models.baselines import WildfireUNet
+from src.models.fc_nca_mono import MonotoneFCNCA
 from src.models.fc_nca_v2 import FuelConservingNCA8Fire
 from src.models.reachability import TrainTimeReachabilityWrapper
 from src.sim.wildfire import SimulatorConfig, WildfireSimulator, WildfireState
@@ -1121,6 +1122,22 @@ def create_app(
                 k: wsts_runtime.models[k].count_parameters()
                 for k in ("fc_nca", "unc_nca", "unet")
             },
+        }
+
+    @app.get("/model")
+    def model_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "model.html")
+
+    @app.get("/api/model")
+    def model_weights() -> dict:
+        """Every trained number of the monotone FC-NCA, for the architecture page."""
+        path = ROOT_DIR / "outputs/planning/base/mono/seed_42/best.pt"
+        if not path.exists():
+            raise HTTPException(404, f"No trained monotone model at {path.relative_to(ROOT_DIR)}")
+        state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
+        return {
+            "beta": MonotoneFCNCA.BETA,
+            "weights": {k: v.squeeze().tolist() for k, v in state.items()},
         }
 
     @app.get("/")

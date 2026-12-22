@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same map-sheet palette as the workbench. Red marks the parts that are ours; grey is borrowed. */
+  :root {
+    --paper: #f1f3ee; --sheet: #f6f7f3; --ink: #2b2622; --muted: #6a625a; --rule: #c9cec4;
+    --fire: #d4401f; --font: "Overpass", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sheet); color: var(--ink); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 12px 24px 9px; border-bottom: 1px solid var(--rule); }
+  h1 { margin: 0; font-size: 18px; }
+  header a { color: var(--ink); text-underline-offset: 3px; }
+  header p { margin: 0 0 0 auto; color: var(--muted); }
+  .own { color: var(--fire); font-weight: 600; }
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 20px; }
+  .flow { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: 30px; align-items: start; }
+  h2 { margin: 0 0 2px; font-size: 16px; }
+  .note { margin: 0 0 10px; color: var(--muted); font-size: 14px; max-width: 58ch; }
+  label { display: block; margin-top: 12px; font-size: 14.5px; }
+  label output { float: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--ink); }
+  #compass { display: block; width: 170px; height: 170px; margin: 6px auto 0; touch-action: none; cursor: grab; }
+  .mats { display: flex; align-items: center; gap: 12px; }
+  .mats figure { margin: 0; }
+  .mats canvas { display: block; width: 100%; image-rendering: pixelated; border: 1px solid #b0a89e; }
+  .mats figcaption { margin-top: 5px; font-size: 13.5px; color: var(--muted); }
+  #rose + .note { margin-top: 8px; }
+  #rose { display: block; width: 100%; height: auto; }
+  .rule { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--fire); }
+  .rule svg { display: block; width: 100%; height: 104px; margin: 4px 0 6px; overflow: visible; }
+  .rule p { margin: 0; font-size: 14px; color: var(--muted); }
+  .rule h2 { font-size: 15px; }
+  svg text { font: 12.5px var(--font); fill: var(--muted); }
+  #error { padding: 40px 24px; }
+  @media (max-width: 1020px) {
+    .flow { grid-template-columns: 1fr; }
+    .rule { grid-template-columns: 1fr 1fr; }
+    #rose { max-width: 360px; margin: 0 auto; }
+  }
+  @media (max-width: 560px) { .rule { grid-template-columns: 1fr; } header p { margin: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inside the model</h1>
+  <a href="/">Back to the workbench</a>
+  <p>Grey is a standard neural cellular automaton. <span class="own">Red is what we added.</span></p>
+</header>
+<p id="error" role="alert" hidden></p>
+<main hidden>
+  <div class="flow">
+    <section>
+      <h2>What a cell sees</h2>
+      <p class="note">Wind and nine height differences enter the network. Drag the arrow to set the wind.</p>
+      <svg id="compass" viewBox="-85 -85 170 170" role="img" aria-label="Wind direction and strength"></svg>
+      <label>Wind direction <output id="dirOut"></output><input id="dir" type="range" min="0" max="355" step="5" value="35"></label>
+      <label>Wind strength <output id="speedOut"></output><input id="speed" type="range" min="0" max="100" value="70"></label>
+      <label>Uphill to the east <output id="slopeOut"></output><input id="slope" type="range" min="-10" max="10" value="0"></label>
+      <label>Fuel moisture <output id="wetOut"></output><input id="wet" type="range" min="5" max="85" value="30"></label>
+    </section>
+    <section>
+      <h2 id="count"></h2>
+      <p class="note">Each pixel is one trained number: dark is positive, light is negative. The strip above each block is the signal entering it now. Four more numbers set the first two curves below.</p>
+      <div class="mats" id="mats"></div>
+    </section>
+    <section>
+      <h2 class="own">How strongly each neighbor heats this cell</h2>
+      <svg id="rose" viewBox="0 0 330 330" role="img" aria-label="Nine spread weights"></svg>
+      <p class="note">The network may only output weights of zero or more, so a burning neighbor can never cool a cell.</p>
+    </section>
+  </div>
+  <section class="rule" aria-label="Update rule">
+    <div><h2 class="own">Damp fuel takes less heat</h2><svg id="c0" viewBox="0 0 260 104"></svg><p>Heat falls as moisture rises, whatever else the network learns.</p></div>
+    <div><h2 class="own">More fuel catches more heat</h2><svg id="c1" viewBox="0 0 260 104"></svg><p>The curve can only rise. Thinning can lower a cell's heat but not raise it.</p></div>
+    <div><h2 class="own">Heat adds up, then the cell burns</h2><svg id="c2" viewBox="0 0 260 104"></svg><p>Share of fuel burned against heat received so far. It never goes back down.</p></div>
+    <div><h2 class="own">Fire comes only from burned fuel</h2><svg id="c3" viewBox="0 0 260 104"></svg><p>One cell beside a steady fire: <span style="color:var(--ink)">fuel</span> is used up, <span class="own">fire</span> follows it.</p></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const softplus = (x) => x > 30 ? x : Math.log1p(Math.exp(x));
+const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+const silu = (x) => x * sigmoid(x);
+const NS = "http://www.w3.org/2000/svg";
+function add(parent, tag, attrs, text) {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+let W, beta, blocks;
+
+function dense(x, w, b) { return w.map((row, i) => row.reduce((s, v, j) => s + v * x[j], b[i])); }
+
+// The same arithmetic as MonotoneFCNCA.rates and _advance, for one cell.
+function forward() {
+  const a = +$("dir").value * Math.PI / 180, speed = $("speed").value / 100, rise = $("slope").value / 100;
+  const x = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) x.push(10 * rise * (1 - j));
+  x.push(speed * Math.cos(a), speed * Math.sin(a));
+  const h1 = dense(x, W["mlp.0.weight"], W["mlp.0.bias"]).map(silu);
+  const h2 = dense(h1, W["mlp.2.weight"], W["mlp.2.bias"]).map(silu);
+  const out = dense(h2, W["head.weight"], W["head.bias"]);
+  const [ma, mb] = W.moisture_raw.map(softplus);
+  const damp = (q) => Math.exp(-(ma * q + mb * q * q));
+  const q = $("wet").value / 100;
+  return { x, h1, h2, out, damp, q, weights: out.slice(0, 9).map((v) => softplus(v) * damp(q)),
+           decay: sigmoid(out[9]), theta: softplus(out[10]) };
+}
+
+function paint(canvas, rows, limit) {
+  canvas.height = rows.length; canvas.width = rows[0].length;
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(canvas.width, canvas.height);
+  rows.flat().forEach((v, i) => {
+    const t = Math.max(-1, Math.min(1, v / limit)), mid = 176;
+    const g = t > 0 ? mid - t * (mid - 30) : mid - t * (250 - mid);
+    img.data.set([g, g - 2, g - 5, 255], i * 4);
+  });
+  ctx.putImageData(img, 0, 0);
+}
+const transpose = (m) => m[0].map((_, j) => m.map((row) => row[j]));
+const spread = (rows) => { const s = rows.flat().map(Math.abs).sort((a, b) => a - b); return s[Math.floor(s.length * 0.98)] || 1; };
+
+function buildMatrices() {
+  // Drawn with inputs across and outputs down, so each block hands its rows to the next block's columns.
+  blocks = [["mlp.0", 11, "11 to 64", "x"], ["mlp.2", 64, "64 to 64", "h1"], ["head", 64, "64 to 11: nine weights, decay, threshold", "h2"]]
+    .map(([name, cols, text, key]) => {
+      const fig = document.createElement("figure"), strip = document.createElement("canvas"), body = document.createElement("canvas");
+      const rows = W[name + ".weight"].map((row, i) => [...row, W[name + ".bias"][i]]);
+      fig.style.flex = `${cols === 11 ? 24 : 65} 1 0`;
+      strip.style.height = "9px"; strip.style.marginBottom = "4px";
+      paint(body, rows, spread(rows));
+      if (rows.length === 11) body.style.height = "92px";
+      if (cols === 11) body.style.aspectRatio = "24 / 64";
+      body.setAttribute("role", "img"); body.setAttribute("aria-label", `Weights, ${text}`);
+      const cap = document.createElement("figcaption"); cap.textContent = text;
+      fig.append(strip, body, cap); $("mats").append(fig);
+      return { strip, key };
+    });
+}
+
+function curve(svg, fns, xmax, xlabel, marker) {
+  svg.replaceChildren();
+  add(svg, "path", { d: "M0 0V84H258", fill: "none", stroke: "#b0a89e" });
+  add(svg, "text", { x: 258, y: 101, "text-anchor": "end" }, xlabel);
+  for (const [fn, color] of fns) {
+    let d = "";
+    for (let i = 0; i <= 120; i++) d += `${i ? "L" : "M"}${(i / 120 * 258).toFixed(1)} ${(84 - 78 * fn(i / 120 * xmax)).toFixed(1)}`;
+    add(svg, "path", { d, fill: "none", stroke: color, "stroke-width": 2.5 });
+  }
+  if (marker !== undefined) add(svg, "circle", { cx: marker / xmax * 258, cy: 84 - 78 * fns[0][0](marker), r: 5, fill: "#2b2622" });
+}
+
+function draw() {
+  const r = forward(), RED = "#d4401f", INK = "#2b2622";
+  $("dirOut").textContent = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][Math.round($("dir").value / 45) % 8];
+  $("speedOut").textContent = `${$("speed").value}%`;
+  $("slopeOut").textContent = +$("slope").value === 0 ? "flat" : `${$("slope").value > 0 ? "+" : "−"}${Math.abs($("slope").value)}% per cell`;
+  $("wetOut").textContent = `${$("wet").value}%`;
+  for (const b of blocks) paint(b.strip, [[...r[b.key], 1]], spread([r[b.key]]));
+
+  const c = $("compass"), a = +$("dir").value * Math.PI / 180, len = 18 + 0.52 * $("speed").value;
+  c.replaceChildren();
+  add(c, "circle", { r: 72, fill: "#f1f3ee", stroke: "#b0a89e" });
+  add(c, "text", { x: 0, y: -58, "text-anchor": "middle" }, "N");
+  const g = add(c, "g", { transform: `rotate(${$("dir").value})` });
+  add(g, "path", { d: `M${-len} 0H${len - 9}`, stroke: INK, "stroke-width": 4 });
+  add(g, "path", { d: `M${len} 0l-14 -8v16z`, fill: INK });
+
+  const rose = $("rose"), top = Math.max(...r.weights);
+  rose.replaceChildren();
+  r.weights.forEach((w, k) => {
+    const i = Math.floor(k / 3), j = k % 3, size = 96 * Math.sqrt(w / top);
+    const cx = 55 + 110 * j, cy = 55 + 110 * i;
+    add(rose, "rect", { x: cx - 52, y: cy - 52, width: 104, height: 104, fill: "#f1f3ee", stroke: k === 4 ? INK : "#c9cec4", "stroke-width": k === 4 ? 2.5 : 1 });
+    add(rose, "rect", { x: cx - size / 2, y: cy - size / 2, width: size, height: size, fill: RED });
+    const inside = size > 52;
+    add(rose, "text", { x: cx, y: inside ? cy + 5 : cy + 45, "text-anchor": "middle", style: `font-size:15px;fill:${inside ? "#fff" : INK}` }, w.toFixed(2));
+  });
+
+  const [ra, rb] = W.receptivity_raw.map(softplus), full = 1 + ra + rb;
+  const h = (e) => (softplus(beta * (e - r.theta)) - softplus(-beta * r.theta)) / beta;
+  curve($("c0"), [[r.damp, RED]], 1, "moisture", r.q);
+  curve($("c1"), [[(s) => (1 + ra * s + rb * s * s) / full, RED]], 1, "fuel load");
+  curve($("c2"), [[(e) => 1 - Math.exp(-h(e)), RED]], 3, "heat received");
+  // One full cell whose strongest neighbor burns at 0.5 for ten steps.
+  let u = 1, f = 0, e = 0; const us = [1], fs = [0];
+  for (let t = 0; t < 14; t++) {
+    const e2 = e + full * (top * (t < 10 ? 0.5 : 0) + r.weights[4] * f), d = u * (1 - Math.exp(h(e) - h(e2)));
+    f = (1 - r.decay) * f + d; u -= d; e = e2; us.push(u); fs.push(Math.min(1, f));
+  }
+  const at = (v) => (t) => { const i = Math.min(13, Math.floor(t)); return v[i] + (v[i + 1] - v[i]) * (t - i); };
+  curve($("c3"), [[at(us), INK], [at(fs), RED]], 14, "steps");
+}
+
+$("compass").addEventListener("pointerdown", (ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); aim(ev); });
+$("compass").addEventListener("pointermove", (ev) => { if (ev.buttons) aim(ev); });
+function aim(ev) {
+  const b = $("compass").getBoundingClientRect();
+  const dx = ev.clientX - b.x - b.width / 2, dy = ev.clientY - b.y - b.height / 2;
+  $("dir").value = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  $("speed").value = Math.min(100, Math.max(0, (Math.hypot(dx, dy) * 170 / b.width - 18) / 0.52));
+  draw();
+}
+
+fetch("/api/model").then(async (res) => {
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail);
+  W = data.weights; beta = data.beta;
+  const n = Object.values(W).flat(2).length;
+  $("count").textContent = `All ${n.toLocaleString("en")} trained numbers`;
+  document.querySelector("main").hidden = false;
+  buildMatrices(); draw();
+  for (const id of ["dir", "speed", "slope", "wet"]) $(id).addEventListener("input", draw);
+}).catch((err) => { $("error").hidden = false; $("error").textContent = `The model could not be loaded. ${err.message}. Train it with: uv run python -m src.experiments.train_planning_models --sim base --models mono`; });
+</script>
+</body>
+</html>

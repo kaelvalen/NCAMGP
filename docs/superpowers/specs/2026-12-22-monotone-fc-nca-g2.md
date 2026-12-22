@@ -92,7 +92,7 @@ So, with h fixed in time, G2 still holds when W_t m_t is nonincreasing and delta
 every cell, that is, when fire weather only eases. It can fail when weather worsens.
 
 Counterexample: three cells in a row, u_0 = 1, f_0 = (0.6, 0, 0), delta = 0.95, h(E) = E. All weights are 0.5
-for five steps, then 1.0 for five steps. Removing the fuel of cell 1 raises consumption in cell 3 from
+for five steps, then 2.0 for five steps. Removing the fuel of cell 1 raises consumption in cell 3 from
 0.902 to 0.924. The treatment delays the fire into the worse weather. This is a plausible physical effect, so a
 model that ruled it out would be wrong, not safer.
 

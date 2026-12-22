@@ -379,3 +379,17 @@ def test_demo_thinning_brush_and_preset(tmp_path):
         pf2 = ws.receive_json()
         assert pf2["step"] == 12
         assert pf2["metrics"]["fc_nca"]["neg_fuel_cells"] == 0
+
+
+def test_model_page_serves_every_weight_or_explains_what_is_missing():
+    client = TestClient(create_app())
+    assert "Inside the model" in client.get("/model").text
+    res = client.get("/api/model")
+    if res.status_code == 404:  # checkpoints are not in git
+        assert "No trained monotone model" in res.json()["detail"]
+        return
+
+    def count(node):
+        return sum(map(count, node)) if isinstance(node, list) else 1
+
+    assert sum(count(w) for w in res.json()["weights"].values()) == 5647
