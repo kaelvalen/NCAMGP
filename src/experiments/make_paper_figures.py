@@ -176,18 +176,20 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     nn_reach = r3_row("unet_nonorm")
     nn_tt_syn = next(r for r in tt_v4 if r["benchmark"] == "Synthetic_64_256")
 
-    fig, axes = plt.subplots(2, 3, figsize=(16.0, 8.4))
+    fig, axes = plt.subplots(
+        2, 3, figsize=(16.4, 7.6), gridspec_kw={"width_ratios": [1.18, 0.96, 0.90]}
+    )
 
     # --- Panel (a): Zero-shot 256x256 IoU across scaling, normalization & reachability baselines ---
     ax = axes[0, 0]
     ax.set_axisbelow(True)
     scale_items = [
-        ("FC-NCA\n(v1)", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
+        ("FC-NCA\nv1", float(fc_fin_256["iou_mean"]), float(fc_fin_256["iou_std"]), "fc_nca"),
         ("FC-NCA\n+8-fire", float(fc8["iou_256_mean"]), float(fc8["iou_256_std"]), "fc_nca_8"),
         ("Unc.\nNCA", float(c_row("zeroshot256", "unc_nca")["iou_mean"]), float(c_row("zeroshot256", "unc_nca")["iou_std"]), "unc_nca"),
-        ("U-Net\n(GN)", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
-        ("U-Net\n(Tiled)", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
-        ("U-Net\n(LN)", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
+        ("U-Net\nGN", float(c_row("zeroshot256", "unet")["iou_mean"]), float(c_row("zeroshot256", "unet")["iou_std"]), "unet"),
+        ("U-Net\nTiled", float(t_cos["iou_mean"]), float(t_cos["iou_std"]), "unet_tiled"),
+        ("U-Net\nLN", float(n_row("zeroshot256")["iou_mean"]), float(n_row("zeroshot256")["iou_std"]), "unet_ln"),
         ("U-Net\nNo-Norm", float(nn_pt0["iou_256_mean"]), float(nn_pt0["iou_256_std"]), "unet_nonorm"),
         ("No-Norm\n+ PH", float(nn_reach["iou_256_mean"]), float(nn_reach["iou_256_std"]), "unet_nonorm_reach"),
         ("No-Norm\n+ TT", float(nn_tt_syn["iou_256_mean"]), float(nn_tt_syn["iou_256_std"]), "unet_nonorm_tt"),
@@ -196,12 +198,12 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     for j, (lbl, m, s, key) in enumerate(scale_items):
         ye = _bounded_yerr([m], [s], lo=0.0, hi=1.0)
         ax.bar(
-            xs[j], m, width=0.72, yerr=ye, color=PALETTE[key], hatch=HATCHES[key],
+            xs[j], m, width=0.68, yerr=ye, color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
             capsize=2.3, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xs)
-    ax.set_xticklabels([x[0] for x in scale_items], fontsize=7.6)
+    ax.set_xticklabels([x[0] for x in scale_items], fontsize=8.0)
     ax.set_ylim(0.0, 0.98)
     ax.set_ylabel("IoU")
     ax.set_title("(a) Zero-shot 256×256 scaling IoU", pad=6)
@@ -238,10 +240,10 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
             Patch(facecolor="#555555", edgecolor="none", label="Regime A (7.3% GT fuel inc.)"),
             Patch(facecolor="#555555", alpha=0.50, hatch="//", edgecolor="#1F1F1F", label="Regime B (12.7% GT fuel inc.)"),
         ],
-        frameon=False, loc="upper left", fontsize=7.6, ncol=1,
+        frameon=False, loc="upper left", fontsize=8.2, ncol=1,
     )
     ax.set_xticks(xm)
-    ax.set_xticklabels([x[0] for x in mis_models], fontsize=7.5)
+    ax.set_xticklabels([x[0] for x in mis_models], fontsize=8.2)
     ax.set_ylim(0.0, 1.06)
     ax.set_ylabel("IoU (64×64)")
     ax.set_title("(b) Misspecification regimes A & B", pad=6)
@@ -251,24 +253,24 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[0, 2]
     ax.set_axisbelow(True)
     inc_items = [
-        ("FC-NCA\n(Final)", float(fc_fin_64["fuel_inc_pct_mean"]), float(fc_fin_64["fuel_inc_pct_std"]), "fc_nca"),
+        ("FC-NCA\nv1", float(fc_fin_64["fuel_inc_pct_mean"]), float(fc_fin_64["fuel_inc_pct_std"]), "fc_nca"),
         ("Unc.\nNCA", float(c_row("test64", "unc_nca")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca")["fuel_inc_pct_std"]), "unc_nca"),
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["fuel_inc_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["fuel_inc_pct_mean"]), float(p_row("test64")["fuel_inc_pct_std"]), "unc_nca_pinn"),
-        ("U-Net\n(GN)", float(c_row("test64", "unet")["fuel_inc_pct_mean"]), float(c_row("test64", "unet")["fuel_inc_pct_std"]), "unet"),
-        ("U-Net\n(No-Norm)", float(nn_pt0["inc_64_mean"]), float(nn_pt0["inc_64_std"]), "unet_nonorm"),
+        ("U-Net\nGN", float(c_row("test64", "unet")["fuel_inc_pct_mean"]), float(c_row("test64", "unet")["fuel_inc_pct_std"]), "unet"),
+        ("U-Net\nNo-Norm", float(nn_pt0["inc_64_mean"]), float(nn_pt0["inc_64_std"]), "unet_nonorm"),
         ("No-Norm\n+ Reach.", float(nn_reach["inc_64_mean"]), float(nn_reach["inc_64_std"]), "unet_nonorm_reach"),
     ]
     xi = np.arange(len(inc_items))
     for j, (lbl, m, s, key) in enumerate(inc_items):
         ax.bar(
-            xi[j], m, width=0.70, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
+            xi[j], m, width=0.68, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
             color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
             capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xi)
-    ax.set_xticklabels([x[0] for x in inc_items], fontsize=7.8)
+    ax.set_xticklabels([x[0] for x in inc_items], fontsize=8.0)
     ax.set_ylim(0.0, 36.0)
     ax.set_ylabel("Cell-steps (%)")
     ax.set_title("(c) Fuel increase (64×64 test)", pad=6)
@@ -276,7 +278,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
 
     # --- Panels (d) & (e): Firebreak containment (%) and strip regrowth (%) ---
     fb_variants = (
-        ("fc_nca", "FC-NCA (Final)"),
+        ("fc_nca", "FC-NCA v1"),
         ("unc_nca", "Unconstrained NCA"),
         ("unc_nca+mono_clamp", "Unc. NCA + mono. clamp"),
         ("unc_nca_pinn", "Unc. NCA + Soft-Penalty"),
@@ -346,24 +348,24 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     ax = axes[1, 2]
     ax.set_axisbelow(True)
     neg_items = [
-        ("FC-NCA\n(Final)", float(fc_fin_64["neg_fuel_pct_mean"]), float(fc_fin_64["neg_fuel_pct_std"]), "fc_nca"),
+        ("FC-NCA\nv1", float(fc_fin_64["neg_fuel_pct_mean"]), float(fc_fin_64["neg_fuel_pct_std"]), "fc_nca"),
         ("Unc.\nNCA", float(c_row("test64", "unc_nca")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca")["neg_fuel_pct_std"]), "unc_nca"),
         ("Unc.\n+ mono", float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_mean"]), float(c_row("test64", "unc_nca+mono_clamp")["neg_fuel_pct_std"]), "unc_nca+mono_clamp"),
         ("Soft-\nPenalty", float(p_row("test64")["neg_fuel_pct_mean"]), float(p_row("test64")["neg_fuel_pct_std"]), "unc_nca_pinn"),
-        ("U-Net\n(GN)", float(c_row("test64", "unet")["neg_fuel_pct_mean"]), float(c_row("test64", "unet")["neg_fuel_pct_std"]), "unet"),
-        ("U-Net\n(No-Norm)", float(nn_pt0["neg_64_mean"]), float(nn_pt0["neg_64_std"]), "unet_nonorm"),
+        ("U-Net\nGN", float(c_row("test64", "unet")["neg_fuel_pct_mean"]), float(c_row("test64", "unet")["neg_fuel_pct_std"]), "unet"),
+        ("U-Net\nNo-Norm", float(nn_pt0["neg_64_mean"]), float(nn_pt0["neg_64_std"]), "unet_nonorm"),
         ("No-Norm\n+ Reach.", float(nn_reach["neg_64_mean"]), float(nn_reach["neg_64_std"]), "unet_nonorm_reach"),
     ]
     xn = np.arange(len(neg_items))
     for j, (lbl, m, s, key) in enumerate(neg_items):
         ax.bar(
-            xn[j], m, width=0.70, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
+            xn[j], m, width=0.68, yerr=_bounded_yerr([m], [s], lo=0.0, hi=100.0),
             color=PALETTE[key], hatch=HATCHES[key],
             edgecolor="#1F1F1F" if HATCHES[key] else "none", linewidth=0.5,
             capsize=2.4, error_kw={"elinewidth": 0.9, "ecolor": "#222222"},
         )
     ax.set_xticks(xn)
-    ax.set_xticklabels([x[0] for x in neg_items], fontsize=7.8)
+    ax.set_xticklabels([x[0] for x in neg_items], fontsize=8.0)
     ax.set_ylim(0.0, 11.5)
     ax.set_ylabel("Cells (%)")
     ax.set_title("(f) Negative fuel (64×64 test)", pad=6)
@@ -372,7 +374,7 @@ def make_fig1_clamp_ablation(out_dir: Path) -> None:
     handles, labels = axes[1, 0].get_legend_handles_labels()
     fig.legend(
         handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.006),
-        ncol=4, frameon=False, columnspacing=1.3, fontsize=8.3,
+        ncol=4, frameon=False, columnspacing=1.3, fontsize=9.0,
     )
     fig.tight_layout(rect=(0.0, 0.085, 1.0, 1.0))
     fig.savefig(out_dir / "fig1_clamp_ablation.png", dpi=300)
@@ -610,7 +612,7 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
 
     all_h = horizons + reb_horizons + strong_h + v2_h
     days = np.arange(1, 6)
-    fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.5))
+    fig, axes = plt.subplots(1, 3, figsize=(15.6, 4.35))
 
     for ax, gsize, marker, title, model_list in (
         (
@@ -701,8 +703,8 @@ def make_fig4_wsts_benchmark(out_dir: Path) -> None:
     ax2.grid(axis="x", visible=False)
 
     handles, labels = axes[1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=4, frameon=False, fontsize=8.1)
-    fig.tight_layout(rect=(0.0, 0.12, 1.0, 1.0))
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.005), ncol=4, frameon=False, fontsize=8.8)
+    fig.tight_layout(rect=(0.0, 0.13, 1.0, 1.0))
     fig.savefig(out_dir / "fig4_wsts_benchmark.png", dpi=300)
     plt.close(fig)
 
