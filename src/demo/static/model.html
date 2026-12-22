@@ -104,8 +104,9 @@ let W, beta, blocks;
 function dense(x, w, b) { return w.map((row, i) => row.reduce((s, v, j) => s + v * x[j], b[i])); }
 
 // The same arithmetic as MonotoneFCNCA.rates and _advance, for one cell.
-function forward() {
-  const a = +$("dir").value * Math.PI / 180, speed = $("speed").value / 100, rise = $("slope").value / 100;
+// degrees: where the wind blows to, clockwise from east. rise: height gained per cell eastward.
+function forward(degrees, speed, rise, q) {
+  const a = degrees * Math.PI / 180;
   const x = [];
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) x.push(10 * rise * (1 - j));
   x.push(speed * Math.cos(a), speed * Math.sin(a));
@@ -114,10 +115,11 @@ function forward() {
   const out = dense(h2, W["head.weight"], W["head.bias"]);
   const [ma, mb] = W.moisture_raw.map(softplus);
   const damp = (q) => Math.exp(-(ma * q + mb * q * q));
-  const q = $("wet").value / 100;
   return { x, h1, h2, out, damp, q, weights: out.slice(0, 9).map((v) => softplus(v) * damp(q)),
            decay: sigmoid(out[9]), theta: softplus(out[10]) };
 }
+
+const hazard = (theta) => (e) => (softplus(beta * (e - theta)) - softplus(-beta * theta)) / beta;
 
 function paint(canvas, rows, limit) {
   canvas.height = rows.length; canvas.width = rows[0].length;
@@ -163,7 +165,7 @@ function curve(svg, fns, xmax, xlabel, marker) {
 }
 
 function draw() {
-  const r = forward(), RED = "#d4401f", INK = "#2b2622";
+  const r = forward(+$("dir").value, $("speed").value / 100, $("slope").value / 100, $("wet").value / 100), RED = "#d4401f", INK = "#2b2622";
   $("dirOut").textContent = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][Math.round($("dir").value / 45) % 8];
   $("speedOut").textContent = `${$("speed").value}%`;
   $("slopeOut").textContent = +$("slope").value === 0 ? "flat" : `${$("slope").value > 0 ? "+" : "−"}${Math.abs($("slope").value)}% per cell`;
@@ -190,7 +192,7 @@ function draw() {
   });
 
   const [ra, rb] = W.receptivity_raw.map(softplus), full = 1 + ra + rb;
-  const h = (e) => (softplus(beta * (e - r.theta)) - softplus(-beta * r.theta)) / beta;
+  const h = hazard(r.theta);
   curve($("c0"), [[r.damp, RED]], 1, "moisture", r.q);
   curve($("c1"), [[(s) => (1 + ra * s + rb * s * s) / full, RED]], 1, "fuel load");
   curve($("c2"), [[(e) => 1 - Math.exp(-h(e)), RED]], 3, "heat received");
