@@ -68,6 +68,29 @@ class PostHocReachabilityWrapper(nn.Module):
     def count_parameters(self) -> int:
         return sum(p.numel() for p in self.inner.parameters() if p.requires_grad)
 
+    def step(
+        self,
+        static: torch.Tensor,
+        fire: torch.Tensor,
+        fuel: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Single synthetic rollout step with detached 1-step geodesic reachability mask."""
+        u_prev = fuel.clamp(0.0, 1.0)
+        reach = geodesic_reachability_mask(
+            fire.detach(),
+            u_prev.detach(),
+            steps=1,
+            tau=self.tau,
+            fuel_eps=self.fuel_eps,
+        )
+        f_next, u_next = self.inner.step(static, fire, u_prev)
+        f_out = f_next.clamp(0.0, 1.0) * reach.to(f_next.dtype)
+        if self.monotonic_fuel:
+            u_out = torch.minimum(u_next, u_prev).clamp_min(0.0)
+        else:
+            u_out = u_next.clamp(0.0, 1.0)
+        return f_out, u_out
+
     @torch.no_grad()
     def rollout(
         self,
@@ -216,6 +239,29 @@ class TrainTimeReachabilityWrapper(nn.Module):
 
     def count_parameters(self) -> int:
         return sum(p.numel() for p in self.inner.parameters() if p.requires_grad)
+
+    def step(
+        self,
+        static: torch.Tensor,
+        fire: torch.Tensor,
+        fuel: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Single synthetic rollout step with detached 1-step geodesic reachability mask."""
+        u_prev = fuel.clamp(0.0, 1.0)
+        reach = geodesic_reachability_mask(
+            fire.detach(),
+            u_prev.detach(),
+            steps=1,
+            tau=self.tau,
+            fuel_eps=self.fuel_eps,
+        )
+        f_next, u_next = self.inner.step(static, fire, u_prev)
+        f_out = f_next.clamp(0.0, 1.0) * reach.to(f_next.dtype)
+        if self.monotonic_fuel:
+            u_out = torch.minimum(u_next, u_prev).clamp_min(0.0)
+        else:
+            u_out = u_next.clamp(0.0, 1.0)
+        return f_out, u_out
 
     def rollout(
         self,

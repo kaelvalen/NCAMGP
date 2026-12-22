@@ -21,12 +21,16 @@ from fastapi.responses import FileResponse
 from src.data.ndws import NDWSDataset
 from src.data.wsts import WildfireSpreadTSDataset
 from src.eval import load_all_models
+from src.experiments.case_studies import _place_downwind_firebreak
 from src.experiments.ndws_benchmark import (
     build_ndws_model,
     compute_masked_binary_metrics,
 )
 from src.experiments.wsts_benchmark import build_wsts_model
 from src.metrics import compute_fire_mask_metrics
+from src.models.baselines import WildfireUNet
+from src.models.fc_nca_v2 import FuelConservingNCA8Fire
+from src.models.reachability import TrainTimeReachabilityWrapper
 from src.sim.wildfire import SimulatorConfig, WildfireSimulator, WildfireState
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -64,15 +68,16 @@ def _unit(x: torch.Tensor) -> torch.Tensor:
 
 
 class LiveSession:
-    """Synchronized four-way synthetic simulation session (GT, FC-NCA, Unconstrained NCA, U-Net)."""
+    """Synchronized synthetic simulation session (GT + loaded NCA/U-Net models)."""
 
-    MODEL_KEYS = ("gt", "fc_nca", "unc_nca", "unet")
+    MODEL_KEYS = ("gt", "fc_nca_8fire", "fc_nca", "unc_nca", "unet_tt", "unet")
 
     def __init__(
         self, cfg: dict, models: Dict[str, torch.nn.Module], device: torch.device
     ) -> None:
         self.cfg = cfg
         self.models = models
+        self.model_keys = tuple(k for k in self.MODEL_KEYS if k == "gt" or k in models)
         self.device = device
         self.sim = WildfireSimulator(SimulatorConfig.from_dict(cfg["simulator"]))
         self.fire_threshold = float(cfg["evaluation"]["fire_threshold"])
@@ -86,10 +91,12 @@ class LiveSession:
         self.wind_speed = 0.65
 
         self.static: Optional[torch.Tensor] = None
+        self.init_fuel: Optional[torch.Tensor] = None
         self.base_gust_x: Optional[torch.Tensor] = None
         self.base_gust_y: Optional[torch.Tensor] = None
         self.states: Dict[str, Dict[str, Optional[torch.Tensor]]] = {}
         self.firebreak_mask: Optional[torch.Tensor] = None
+        self.thin_mask: Optional[torch.Tensor] = None
         # One entry per step so the client can scrub back and paint from there.
         self.history: list = []
         self.history_cap = 256
@@ -119,6 +126,7 @@ class LiveSession:
             n_ignitions=1,
         )
         self.static = init.static.clone()
+        self.init_fuel = init.fuel.clone()
         mean_wx = float(self.static[0, 1].mean().item())
         mean_wy = float(self.static[0, 2].mean().item())
         self.base_gust_x = self.static[:, 1:2] - mean_wx
@@ -133,11 +141,14 @@ class LiveSession:
         self.firebreak_mask = torch.zeros(
             (1, 1, self.grid_size, self.grid_size), dtype=torch.bool, device=self.device
         )
+        self.thin_mask = torch.zeros(
+            (1, 1, self.grid_size, self.grid_size), dtype=torch.bool, device=self.device
+        )
 
         self.states = {}
-        for k in self.MODEL_KEYS:
+        for k in self.model_keys:
             c_init = None
-            if k in ("fc_nca", "unc_nca"):
+            if k != "gt" and hasattr(self.models[k], "init_hidden"):
                 c_init = self.models[k].init_hidden(init.fire)
             self.states[k] = {
                 "fire": init.fire.clone(),
@@ -148,11 +159,16 @@ class LiveSession:
 
     def _save(self) -> None:
         """Record the current step; repeated saves at one step (paint, wind) replace it."""
-        assert self.static is not None and self.firebreak_mask is not None
+        assert (
+            self.static is not None
+            and self.firebreak_mask is not None
+            and self.thin_mask is not None
+        )
         entry = {
             "step": self.step_idx,
             "static": self.static.clone(),
             "firebreak": self.firebreak_mask.clone(),
+            "thin": self.thin_mask.clone(),
             "wind": (self.wind_angle_deg, self.wind_speed),
             # Kept on the CPU so long runs on big grids don't fill the GPU.
             "states": {
@@ -177,6 +193,7 @@ class LiveSession:
         self.step_idx = e["step"]
         self.static = e["static"].clone()
         self.firebreak_mask = e["firebreak"].clone()
+        self.thin_mask = e["thin"].clone()
         self.wind_angle_deg, self.wind_speed = e["wind"]
         self.states = {
             k: {
@@ -200,9 +217,15 @@ class LiveSession:
         if self.history:
             self._save()
 
-    def paint(self, mode: str, x: int, y: int, radius: int = 2) -> None:
-        """Apply live ignition or zero-fuel firebreak brush identically to all 4 models."""
-        assert self.firebreak_mask is not None
+    def paint(
+        self, mode: str, x: int, y: int, radius: int = 2, retain: float = 0.20
+    ) -> None:
+        """Apply live ignition, partial fuel thinning, or zero-fuel firebreak brush."""
+        assert (
+            self.firebreak_mask is not None
+            and self.thin_mask is not None
+            and self.init_fuel is not None
+        )
         H = W = self.grid_size
         yy = torch.arange(H, device=self.device, dtype=torch.float32).view(1, 1, H, 1)
         xx = torch.arange(W, device=self.device, dtype=torch.float32).view(1, 1, 1, W)
@@ -212,7 +235,8 @@ class LiveSession:
 
         if mode == "firebreak":
             self.firebreak_mask = self.firebreak_mask | brush
-            for k in self.MODEL_KEYS:
+            self.thin_mask = self.thin_mask & (~brush)
+            for k in self.model_keys:
                 self.states[k]["fuel"] = torch.where(
                     brush,
                     torch.zeros_like(self.states[k]["fuel"]),
@@ -223,9 +247,23 @@ class LiveSession:
                     torch.zeros_like(self.states[k]["fire"]),
                     self.states[k]["fire"],
                 )
+        elif mode == "thin":
+            frac = max(0.0, min(1.0, float(retain)))
+            self.thin_mask = self.thin_mask | brush
+            self.firebreak_mask = self.firebreak_mask & (~brush)
+            target_u = (self.init_fuel * frac).clamp(0.0, 1.0)
+            for k in self.model_keys:
+                cur_u = self.states[k]["fuel"]
+                thinned_u = torch.minimum(cur_u, target_u)
+                self.states[k]["fuel"] = torch.where(brush, thinned_u, cur_u)
+                self.states[k]["fire"] = torch.where(
+                    brush,
+                    torch.zeros_like(self.states[k]["fire"]),
+                    self.states[k]["fire"],
+                )
         elif mode == "ignite":
             spot = (0.85 * torch.exp(-dist2 / max(1.5, r * r * 0.5))).clamp(0.0, 1.0)
-            for k in self.MODEL_KEYS:
+            for k in self.model_keys:
                 self.states[k]["fuel"] = torch.where(
                     brush,
                     self.states[k]["fuel"].clamp_min(0.75),
@@ -237,6 +275,41 @@ class LiveSession:
                     self.states[k]["fire"],
                 )
             self.firebreak_mask = self.firebreak_mask & (~brush)
+            self.thin_mask = self.thin_mask & (~brush)
+        self._save()
+
+    @torch.no_grad()
+    def load_thinning_preset(
+        self,
+        seed: int = 30014,
+        retain: float = 0.20,
+        width: float = 3.0,
+        step_insert: int = 8,
+    ) -> None:
+        """Load a Case Study 2 width-3 partial thinning scenario (r=20%) anchored at t=8."""
+        self.reset(seed=seed, grid_size=64, spotting=False)
+        self.step(step_insert)
+        assert (
+            self.static is not None
+            and self.thin_mask is not None
+            and self.firebreak_mask is not None
+        )
+        spec, _ = _place_downwind_firebreak(
+            self.states["gt"]["fire"], self.static, width=width, margin_cells=3.5
+        )
+        strip = self.sim.build_firebreak_mask(
+            self.grid_size, self.grid_size, spec, device=self.device
+        )
+        frac = max(0.0, min(1.0, float(retain)))
+        self.thin_mask = strip.clone()
+        self.firebreak_mask = torch.zeros_like(strip)
+        gt_u = self.states["gt"]["fuel"]
+        gt_f = self.states["gt"]["fire"]
+        thinned_u = torch.where(strip, gt_u * frac, gt_u)
+        thinned_f = torch.where(strip, torch.zeros_like(gt_f), gt_f)
+        for k in self.model_keys:
+            self.states[k]["fire"] = thinned_f.clone()
+            self.states[k]["fuel"] = thinned_u.clone()
         self._save()
 
     @torch.no_grad()
@@ -256,11 +329,13 @@ class LiveSession:
             self.states["gt"]["fire"] = gt_next.fire
             self.states["gt"]["fuel"] = gt_next.fuel
 
-            for k in ("fc_nca", "unc_nca", "unet"):
+            for k in self.model_keys:
+                if k == "gt":
+                    continue
                 model = self.models[k]
                 f_cur = self.states[k]["fire"]
                 u_cur = self.states[k]["fuel"]
-                if k in ("fc_nca", "unc_nca"):
+                if hasattr(model, "init_hidden"):
                     f_n, u_n, c_n = model.step(
                         self.static, f_cur, u_cur, self.states[k]["hidden"]
                     )
@@ -274,11 +349,15 @@ class LiveSession:
             self._save()
 
     def snapshot(self) -> dict:
-        assert self.static is not None and self.firebreak_mask is not None
+        assert (
+            self.static is not None
+            and self.firebreak_mask is not None
+            and self.thin_mask is not None
+        )
         gt_f = self.states["gt"]["fire"]
         models = {}
         metrics = {}
-        for k in self.MODEL_KEYS:
+        for k in self.model_keys:
             u_cur = self.states[k]["fuel"]
             f_cur = self.states[k]["fire"]
             neg_cells = int((u_cur < -self.violation_eps).sum().item())
@@ -313,6 +392,7 @@ class LiveSession:
                 "elev": _b64(_unit(self.static[0, 0])),
                 "valid": _b64(torch.ones_like(gt_f[0, 0]), 1.0),
                 "firebreak": _b64(self.firebreak_mask[0, 0], 1.0),
+                "thinned": _b64(self.thin_mask[0, 0], 1.0),
                 "ground": _b64(self.states["gt"]["fuel"][0, 0]),
                 "models": models,
             },
@@ -921,6 +1001,52 @@ def create_app(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     models = load_all_models(cfg, out_root / "checkpoints", device)
 
+    extra_loaded: Dict[str, bool] = {}
+    if output_dir is None:
+        ckpt_8f = (
+            ROOT_DIR
+            / "outputs"
+            / "fc_nca_v2"
+            / "checkpoints"
+            / "syn_v1_8fire"
+            / "seed_42"
+            / "best.pt"
+        )
+        if ckpt_8f.exists():
+            m_8f = FuelConservingNCA8Fire(4, 6, (128, 64), fire_eps=1.0e-2).to(device)
+            pl = torch.load(ckpt_8f, map_location=device, weights_only=False)
+            m_8f.load_state_dict(pl.get("state_dict", pl))
+            m_8f.eval()
+            models["fc_nca_8fire"] = m_8f
+            extra_loaded["fc_nca_8fire"] = True
+
+        ckpt_tt = (
+            ROOT_DIR
+            / "outputs"
+            / "rebuttal_v4"
+            / "checkpoints"
+            / "unet_nonorm_tt_syn"
+            / "seed_42"
+            / "best.pt"
+        )
+        if ckpt_tt.exists():
+            m_tt = TrainTimeReachabilityWrapper(
+                WildfireUNet(
+                    in_channels=6,
+                    base_channels=24,
+                    num_groups=8,
+                    out_channels=2,
+                    norm_type="none",
+                ),
+                tau=1.0e-2,
+                monotonic_fuel=True,
+            ).to(device)
+            pl = torch.load(ckpt_tt, map_location=device, weights_only=False)
+            m_tt.load_state_dict(pl.get("state_dict", pl))
+            m_tt.eval()
+            models["unet_tt"] = m_tt
+            extra_loaded["unet_tt"] = True
+
     # NDWS and WSTS runtimes stay completely lazy until their tabs are requested.
     ndws_runtime = NDWSRuntime(
         ndws_config_path=ndws_config_path,
@@ -949,6 +1075,7 @@ def create_app(
             for k in ("fc_nca", "unc_nca", "unet")
         }
         loaded["rule_ca_calibrated"] = (ckpt_root / "rule_based_ca.json").exists()
+        loaded.update(extra_loaded)
         return {
             "status": "ok",
             "device": str(device),
@@ -957,7 +1084,9 @@ def create_app(
             "ndws_loaded": ndws_runtime.loaded,
             "wsts_loaded": wsts_runtime.loaded,
             "params": {
-                k: models[k].count_parameters() for k in ("fc_nca", "unc_nca", "unet")
+                k: models[k].count_parameters()
+                for k in ("fc_nca_8fire", "fc_nca", "unc_nca", "unet_tt", "unet")
+                if k in models
             },
         }
 
@@ -1023,6 +1152,12 @@ def create_app(
                         x=int(msg.get("x", 0)),
                         y=int(msg.get("y", 0)),
                         radius=int(msg.get("radius", 2)),
+                        retain=float(msg.get("retain", 0.20)),
+                    )
+                elif cmd == "preset_thinning":
+                    session.load_thinning_preset(
+                        seed=int(msg.get("seed", 30014)),
+                        retain=float(msg.get("retain", 0.20)),
                     )
                 elif cmd == "wind":
                     session.set_wind(

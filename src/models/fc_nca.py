@@ -1,4 +1,4 @@
-"""Fuel-Conserving Neural Cellular Automaton (FC-NCA) for 2D wildfire spread.
+"""Fuel-Constrained Neural Cellular Automaton (FC-NCA) for 2D wildfire spread.
 
 State tensor (12 channels by default):
 - 4 read-only static channels: [z, wx, wy, h]

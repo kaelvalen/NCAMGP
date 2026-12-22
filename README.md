@@ -52,7 +52,7 @@ paper/
   FC-NCA_paper_final.docx        # Final manuscript (DOCX)
   fc_nca_paper_latex.zip         # Camera-ready LaTeX source bundle (IEEEtran + figures)
   figures/                       # 300-DPI unified-palette figures and demo screenshot
-tests/                           # 75 unit tests for physics invariants, thinning anchors, scaling, VRAM budget, NDWS, WSTS, reachability, demo
+  tests/                           # 76 unit tests for physics invariants, thinning anchors, scaling, VRAM budget, NDWS, WSTS, reachability, demo
 ```
 
 ## Architecture Summary
@@ -94,7 +94,7 @@ Run the three multi-seed case-study experiments (zero-shot `64 -> 128 -> 256` sc
 uv run python -m src.experiments.case_studies --config configs/default.yaml
 ```
 
-Launch the workbench at `http://127.0.0.1:8000`. It has three data modes (simulated, NDWS 1 km with chips 915, 346, 1387 and 1434, WSTS 375 m with windows 71, 85 and 19 at 64 or 128 cells). The map colours each model's fire against the truth, the chart underneath counts cells with fuel below zero at every step and doubles as the timeline, and you can step back, paint a firebreak or ignition, and let the run continue from there. NDWS and WSTS load only when their tab is opened:
+Launch the workbench at `http://127.0.0.1:8000`. It has three data modes (simulated, NDWS 1 km with chips 915, 346, 1387 and 1434, WSTS 375 m with windows 71, 85 and 19 at 64 or 128 cells). In simulated mode it loads `FC-NCA + 8-fire` (`16,144` params) and `U-Net (No-Norm) + TT` (`266,210` params) alongside the 4 base models, supports a `Thin 20%` partial-thinning brush (`T` key) and a one-click `Load thinning test` preset (`seed=30014`, width-3 strip thinned to 20% fuel), and lets you step back, paint a firebreak, thinned strip, or ignition, and continue from there. NDWS and WSTS load only when their tab is opened:
 
 ```bash
 uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000
@@ -126,6 +126,7 @@ uv run python -m src.experiments.rebuttal_round5 --task all
 uv run python -m src.experiments.fc_nca_v2_benchmark --task stage0_audit
 uv run python -m src.experiments.fc_nca_v2_benchmark --task syn_root_cause --seeds 42 43 44 --skip-existing
 uv run python -m src.experiments.fc_nca_v2_benchmark --task ndws_surface --seeds 42 43 44 --skip-existing
+uv run python -m src.experiments.fc_nca_v2_benchmark --task ndws_spotting --seeds 42 43 44 --spotting-every 4 --spotting-levels 4 --skip-existing
 uv run python -m src.experiments.fc_nca_v2_benchmark --task wsts_surface --seeds 42 43 44 45 46 --wsts-k 6 3 --skip-existing
 uv run python -m src.experiments.audit_paper_numbers
 uv run python -m src.experiments.make_paper_figures
@@ -234,6 +235,8 @@ Evaluated on the official 64x64 daily splits (`14,979` train / `1,877` eval / `1
 | FC-NCA + 8-fire (`K=8, tau=1e-2`) | 19,728 | 0.2376 ± 0.0015 | 0.3334 ± 0.0005 | 0.2001 ± 0.0004 | **0.00 / 0.00** | 1.325 / 0.45 |
 | FC-NCA + 8-fire (`K=4, tau=1e-2`) | 19,728 | 0.2297 ± 0.0036 | 0.3333 ± 0.0035 | 0.2000 ± 0.0025 | **0.00 / 0.00** | 0.662 / 0.23 |
 | FC-NCA (`K=32, tau=1e-4`) | 18,632 | 0.2591 ± 0.0053 | 0.3318 ± 0.0045 | 0.1989 ± 0.0033 | **0.00 / 0.00** | 5.011 / 1.48 |
+| **FC-NCA v1 + Spotting (`K=8, se=4`)** | **40,389** | **0.2768 ± 0.0053** | 0.3500 ± 0.0029 | 0.2121 ± 0.0021 | **0.00 / 0.00** | 1.320 / 1.02 |
+| **FC-NCA + 8-fire + Spotting (`K=8, se=4`)** | **41,485** | **0.2715 ± 0.0032** | 0.3520 ± 0.0022 | 0.2136 ± 0.0016 | **0.00 / 0.00** | 1.392 / 1.14 |
 
 ### NDWS Diagnostic Subset Breakdown and `K`-Substep Reach Ablation (Test Split, 1,689 Chips)
 
@@ -241,6 +244,7 @@ Distance bands use Chebyshev (`L_inf`) distance (`max(|dy|, |dx|) <= K` km), mat
 
 - **Local spread (`<= 8 km`, 727 chips, 43.0%):** FC-NCA (`K=8`) achieves `PR-AUC = 0.3411 ± 0.0012` vs. Unconstrained NCA `0.3242 ± 0.0073`, 2D U-Net `0.3625 ± 0.0099`, and Persistence `0.1701`.
 - **Non-local jumps (`> 8 km`, 760 chips, 45.0%) & `K` ablation:** Raising FC-NCA internal substeps from `K = 8` to `16` and `32` closes over half the overall PR-AUC gap to 2D U-Net (`0.2465 -> 0.2520 -> 0.2591` vs. `0.2687`) while preserving `0.00%` fuel violations: `8 < d <= 16 km` (259 chips) climbs `0.230 -> 0.241 -> 0.244` (vs. U-Net `0.250`); `16 < d <= 32 km` (424 chips) climbs `0.128 -> 0.140 -> 0.149` (vs. `0.157`); `d > 32 km` (77 chips) stays at floor (`0.031 -> 0.035` vs. `0.070`). Training `Unconstrained NCA (K = 32)` yields only `0.040` on `d > 32 km` (and `0.238` overall pooled PR-AUC with `92.63%` negative fuel), isolating `3x3` locality rather than `m_t` gating as the primary reach ceiling. Binary F1 stays flat (`0.3339 -> 0.3318`) while batch inference latency scales `3.97x` (`74.1 -> 294.3 ms`). On chip-level paired tests (`test.zarr.zip` has no fire IDs; `n = 1,487` positive-target chips for PR-AUC, `n = 1,689` for F1/IoU), 2D U-Net leads both NCAs across all metrics (`Holm p < 1e-13`).
+- **Optional fuel-constrained spotting (`SpottingPyramid`, 4 levels, fired every 4 substeps):** Attaching the bias-free, normalization-free spotting pyramid (`+21.8k` params, `+0.07` GFLOPs) to `FC-NCA v1` (`40,389` params) and `FC-NCA + 8-fire` (`41,485` params) lifts pooled NDWS test PR-AUC to **`0.2768 ± 0.0053`** and **`0.2715 ± 0.0032`**, surpassing 268k 2D U-Net (`0.2687 ± 0.0080`) at `6.6x` fewer parameters with exact `0.00% / 0.00%` fuel violations. Long-range bands climb above U-Net (`8–16 km`: `0.263` vs. `0.250`; `16–32 km`: `0.199` vs. `0.157`; `> 32 km`: `0.092` vs. `0.070`), and chip-level paired Wilcoxon tests (`n = 1,487` positive-target chips) favor both spotting variants over U-Net (`+0.046`, `835/1,487` wins, `p = 2.4e-13` for v1; `+0.048`, `855/1,487` wins, `p = 1.4e-16` for 8-fire).
 - **Clear-sky overnight extinction (157 chips, 9.3%):** FC-NCA false-positive pixel rate is `0.084%` vs. 2D U-Net `0.075%`, Persistence `0.096%`, and Unconstrained NCA `0.131%`.
 - **Heavy day-t cloud occlusion (`> 5%` masked, 99 chips, 5.9%):** FC-NCA `PR-AUC = 0.1259` vs. 2D U-Net `0.1619` and Unconstrained NCA `0.1213`, reflecting that day-t cloud gaps hide active fire seeds needed by the local ignition mask.
 

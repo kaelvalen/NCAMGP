@@ -343,3 +343,39 @@ def test_demo_wsts_lazy_load_grid_toggle_and_rewind(tmp_path):
         assert fl["grid_size"] == 128
         assert fl["day"] == 0
         assert fl["perturbed"] is False
+
+
+def test_demo_thinning_brush_and_preset(tmp_path):
+    app = create_app(output_dir=tmp_path)
+    client = TestClient(app)
+
+    r_index = client.get("/")
+    assert "Thin 20%" in r_index.text
+    assert "Load thinning test" in r_index.text
+
+    with client.websocket_connect("/ws") as ws:
+        init_frame = ws.receive_json()
+        u0_val = float(_u8(init_frame["fields"]["ground"], 64)[10, 10]) / 255.0
+
+        # Painting thin twice at the same spot must retain ~20% (not 4%).
+        ws.send_json({"type": "paint", "mode": "thin", "x": 10, "y": 10, "radius": 2})
+        t1 = ws.receive_json()
+        assert _u8(t1["fields"]["thinned"], 64)[10, 10] == 1
+        assert _u8(t1["fields"]["firebreak"], 64)[10, 10] == 0
+        u1_val = float(_u8(t1["fields"]["ground"], 64)[10, 10]) / 255.0
+        assert abs(u1_val - u0_val * 0.20) < 0.02
+
+        ws.send_json({"type": "paint", "mode": "thin", "x": 10, "y": 10, "radius": 2})
+        t2 = ws.receive_json()
+        u2_val = float(_u8(t2["fields"]["ground"], 64)[10, 10]) / 255.0
+        assert abs(u2_val - u1_val) < 0.01
+
+        # Thinning preset jumps cleanly to step 8 with a thinned width-3 strip.
+        ws.send_json({"type": "preset_thinning", "seed": 30014, "retain": 0.20})
+        pf = ws.receive_json()
+        assert pf["step"] == 8
+        assert _u8(pf["fields"]["thinned"], 64).sum() > 50
+        ws.send_json({"type": "step", "n": 4})
+        pf2 = ws.receive_json()
+        assert pf2["step"] == 12
+        assert pf2["metrics"]["fc_nca"]["neg_fuel_cells"] == 0

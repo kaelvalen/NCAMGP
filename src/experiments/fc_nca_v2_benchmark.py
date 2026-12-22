@@ -135,6 +135,8 @@ def run_stage0_audit(device: torch.device, run_compile: bool = True) -> List[dic
     """Measure exact Params, FlopCounterMode GFLOPs, eager ms, and compiled ms across K."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     amp_dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    from torch.utils.flop_counter import FlopCounterMode
+
     rows: List[dict] = []
 
     def _bench(
@@ -736,6 +738,8 @@ def evaluate_models_on_thinning(
         r: sum(1 for sc in scenarios if sc["gt_burned"][r] == 0.0) for r in ratios
     }
 
+    from torch.utils.flop_counter import FlopCounterMode
+
     rows: List[dict] = []
     # Add GT reference rows
     for r in ratios:
@@ -1238,6 +1242,8 @@ def run_v1_8fire_compute_audit(
     """Exact Params, GFLOPs, eager ms, and compiled ms for locked surface core v1_8fire across K."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     amp_dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    from torch.utils.flop_counter import FlopCounterMode
+
     rows: List[dict] = []
 
     def _bench(
@@ -1507,6 +1513,8 @@ def run_ndws_surface(
     )
     subset_masks, _ = compute_ndws_extended_subsets(test_ds)
 
+    from torch.utils.flop_counter import FlopCounterMode
+
     rows: List[dict] = []
     for k in (8, 4):
         tag = f"v1_8fire_K{k}"
@@ -1598,6 +1606,178 @@ def run_ndws_surface(
             f"  {r['model']:12s} params={r['params']:6d} | PR={r['pr_auc_mean']:.4f}±{r['pr_auc_std']:.4f} "
             f"F1={r['f1_mean']:.4f}±{r['f1_std']:.4f} IoU={r['iou_mean']:.4f}±{r['iou_std']:.4f} "
             f"| <=8:{r['band_le8_pr_mean']:.3f} | viol={r['neg_fuel_pct_mean']:.2f}/{r['fuel_inc_pct_mean']:.2f}%",
+            flush=True,
+        )
+    return rows
+
+
+def run_ndws_spotting(
+    seeds: Sequence[int],
+    device: torch.device,
+    spotting_every: int = 4,
+    spotting_levels: int = 4,
+    skip_existing: bool = True,
+) -> List[dict]:
+    """Train and evaluate optional fuel-constrained SpottingPyramid on NDWS (K=8).
+
+    Includes both the mandatory `v1 + spotting` attribution control and `v1_8fire + spotting`.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cfg = yaml.safe_load(open("configs/ndws.yaml", encoding="utf-8"))
+    ncfg = cfg["ndws"]
+    ecfg = cfg["evaluation"]
+    viol_eps = float(ecfg["violation_eps"])
+    amp_dtype = (
+        torch.bfloat16
+        if cfg["training"].get("amp_dtype", "bfloat16") == "bfloat16"
+        else torch.float16
+    )
+
+    data_dir = Path(cfg["data_dir"])
+    train_ds = NDWSDataset(
+        split="train", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
+    val_ds = NDWSDataset(
+        split="eval", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
+    test_ds = NDWSDataset(
+        split="test", data_dir=data_dir, clip_bounds=ncfg["clip_bounds"]
+    )
+    subset_masks, _ = compute_ndws_extended_subsets(test_ds)
+
+    k = 8
+    specs = [
+        (
+            f"v1_spot_K{k}_se{spotting_every}",
+            lambda: SpottingWrappedFCNCA(
+                FuelConservingNCA(11, 6, (128, 64), True, fire_eps=1.0e-2),
+                spotting_channels=16,
+                spotting_levels=spotting_levels,
+                spotting_every=spotting_every,
+            ),
+        ),
+        (
+            f"v1_8fire_spot_K{k}_se{spotting_every}",
+            lambda: SpottingWrappedFCNCA(
+                FuelConservingNCA8Fire(11, 6, (128, 64), fire_eps=1.0e-2),
+                spotting_channels=16,
+                spotting_levels=spotting_levels,
+                spotting_every=spotting_every,
+            ),
+        ),
+    ]
+
+    from torch.utils.flop_counter import FlopCounterMode
+
+    rows: List[dict] = []
+    for tag, fn in specs:
+        probe = fn().to(device).eval()
+        n_params = probe.count_parameters()
+        with torch.no_grad():
+            st0 = torch.randn(1, 11, 64, 64, device=device)
+            f0 = torch.zeros(1, 1, 64, 64, device=device)
+            f0[:, :, 30:34, 30:34] = 1.0
+            u0 = torch.full((1, 1, 64, 64), 0.7, device=device)
+            with FlopCounterMode(display=False) as fc_mode:
+                probe.rollout(st0, f0, u0, steps=k)
+            gflops = fc_mode.get_total_flops() / 1.0e9
+        del probe
+
+        per_seed = []
+        for s in seeds:
+            ckpt = _train_ndws_nca_seed(
+                model_fn=fn,
+                tag=tag,
+                cfg=cfg,
+                train_ds=train_ds,
+                val_ds=val_ds,
+                k_steps=k,
+                save_dir=CKPT_DIR / f"ndws_{tag}" / f"seed_{s}",
+                device=device,
+                seed=s,
+                skip_existing=skip_existing,
+            )
+            m = fn().to(device)
+            m.load_state_dict(_load_ckpt_state(ckpt, device))
+            m.eval()
+
+            val_preds, _ = predict_ndws_split(
+                "fc_nca", m, val_ds, k, viol_eps, device, amp_dtype=amp_dtype
+            )
+            tau, val_m = tune_threshold_on_val(
+                val_preds,
+                val_ds.target_fire,
+                val_ds.target_valid,
+                ecfg["threshold_grid"],
+            )
+
+            test_preds, phys = predict_ndws_split(
+                "fc_nca", m, test_ds, k, viol_eps, device, amp_dtype=amp_dtype
+            )
+            ov = compute_masked_binary_metrics(
+                test_preds, test_ds.target_fire, test_ds.target_valid, threshold=tau
+            )
+
+            def _band_pr(key: str) -> float:
+                idx_m = torch.from_numpy(subset_masks[key])
+                return compute_masked_binary_metrics(
+                    test_preds[idx_m],
+                    test_ds.target_fire[idx_m],
+                    test_ds.target_valid[idx_m],
+                    threshold=tau,
+                )["pr_auc"]
+
+            rec = {
+                "seed": s,
+                "val_pr_auc": val_m["pr_auc"],
+                "val_f1": val_m["f1"],
+                "val_threshold": tau,
+                "pr_auc": ov["pr_auc"],
+                "f1": ov["f1"],
+                "iou": ov["iou"],
+                "neg_fuel_pct": 100.0 * float(phys["neg_fuel_rate"] or 0.0),
+                "fuel_inc_pct": 100.0 * float(phys["fuel_increase_rate"] or 0.0),
+                "band_le8_pr": _band_pr("local_le_8"),
+                "band_8_16_pr": _band_pr("jump_8_to_16"),
+                "band_16_32_pr": _band_pr("jump_16_to_32"),
+                "band_gt32_pr": _band_pr("jump_gt_32"),
+            }
+            per_seed.append(rec)
+            print(
+                f"  [NDWS {tag:22s} s={s}] test PR={rec['pr_auc']:.4f} F1={rec['f1']:.4f} IoU={rec['iou']:.4f} "
+                f"| <=8:{rec['band_le8_pr']:.3f} 8-16:{rec['band_8_16_pr']:.3f} "
+                f"16-32:{rec['band_16_32_pr']:.3f} >32:{rec['band_gt32_pr']:.3f} "
+                f"| viol={rec['neg_fuel_pct']:.2f}/{rec['fuel_inc_pct']:.2f}% | GF={gflops:.3f}",
+                flush=True,
+            )
+
+        agg = {
+            "model": tag,
+            "k_steps": k,
+            "spotting_every": spotting_every,
+            "spotting_levels": spotting_levels,
+            "params": n_params,
+            "gflops": round(gflops, 3),
+            "n_seeds": len(seeds),
+        }
+        for mk in per_seed[0]:
+            if mk == "seed":
+                continue
+            mu, sd = _mean_std([r[mk] for r in per_seed])
+            agg[f"{mk}_mean"] = round(mu, 4)
+            agg[f"{mk}_std"] = round(sd, 4)
+        rows.append(agg)
+
+    _write_csv(OUT_DIR / "ndws_spotting_summary.csv", rows)
+    print("\n=== NDWS Spotting Summary (mean ± std) ===", flush=True)
+    for r in rows:
+        print(
+            f"  {r['model']:22s} params={r['params']:6d} GF={r['gflops']:.2f} "
+            f"| PR={r['pr_auc_mean']:.4f}±{r['pr_auc_std']:.4f} "
+            f"F1={r['f1_mean']:.4f}±{r['f1_std']:.4f} IoU={r['iou_mean']:.4f}±{r['iou_std']:.4f} "
+            f"| <=8:{r['band_le8_pr_mean']:.3f} 8-16:{r['band_8_16_pr_mean']:.3f} "
+            f"16-32:{r['band_16_32_pr_mean']:.3f} >32:{r['band_gt32_pr_mean']:.3f} "
+            f"| viol={r['neg_fuel_pct_mean']:.2f}/{r['fuel_inc_pct_mean']:.2f}%",
             flush=True,
         )
     return rows
@@ -1786,6 +1966,8 @@ def run_wsts_surface_cal(
         crop_size=int(wcfg["train_crop_size"]),
         random_crop=False,
     )
+
+    from torch.utils.flop_counter import FlopCounterMode
 
     rows: List[dict] = []
     for k in (6, 4, 3):
@@ -2176,6 +2358,7 @@ def main() -> None:
             "syn_root_cause",
             "v1_8fire_compute",
             "ndws_surface",
+            "ndws_spotting",
             "wsts_surface_cal",
             "wsts_surface",
         ),
@@ -2183,6 +2366,8 @@ def main() -> None:
     parser.add_argument("--config", type=str, default="configs/default.yaml")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     parser.add_argument("--wsts-k", type=int, nargs="+", default=[6, 4])
+    parser.add_argument("--spotting-every", type=int, default=4)
+    parser.add_argument("--spotting-levels", type=int, default=4)
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()
@@ -2203,6 +2388,14 @@ def main() -> None:
     elif args.task == "ndws_surface":
         run_ndws_surface(
             seeds=args.seeds, device=device, skip_existing=args.skip_existing
+        )
+    elif args.task == "ndws_spotting":
+        run_ndws_spotting(
+            seeds=args.seeds,
+            device=device,
+            spotting_every=int(args.spotting_every),
+            spotting_levels=int(args.spotting_levels),
+            skip_existing=args.skip_existing,
         )
     elif args.task == "wsts_surface_cal":
         run_wsts_surface_cal(

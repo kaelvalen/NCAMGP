@@ -281,16 +281,13 @@ class FuelConservingNCA8Fire(nn.Module):
             (b, self.hidden_channels, h, w), dtype=fire.dtype, device=fire.device
         )
 
-    def step(
+    def perceive(
         self,
         static: torch.Tensor,
         fire: torch.Tensor,
         fuel: torch.Tensor,
-        hidden: Optional[torch.Tensor] = None,
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        if hidden is None:
-            hidden = self.init_hidden(fire)
-
+        hidden: torch.Tensor,
+    ) -> torch.Tensor:
         static_pad = F.pad(static, (1, 1, 1, 1), mode="replicate")
         fuel_pad = F.pad(fuel, (1, 1, 1, 1), mode="replicate")
         fire_pad = F.pad(fire, (1, 1, 1, 1), mode="constant", value=0.0)
@@ -311,9 +308,20 @@ class FuelConservingNCA8Fire(nn.Module):
             elev_feats = F.conv2d(
                 elev_pad, self.elev_kernels.to(dtype=elev_pad.dtype), padding=0
             )
-            feats = torch.cat([base_feats, fire_feats, elev_feats], dim=1)
-        else:
-            feats = torch.cat([base_feats, fire_feats], dim=1)
+            return torch.cat([base_feats, fire_feats, elev_feats], dim=1)
+        return torch.cat([base_feats, fire_feats], dim=1)
+
+    def step(
+        self,
+        static: torch.Tensor,
+        fire: torch.Tensor,
+        fuel: torch.Tensor,
+        hidden: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if hidden is None:
+            hidden = self.init_hidden(fire)
+
+        feats = self.perceive(static, fire, fuel, hidden)
 
         out = self.head(self.mlp(feats))
         r_t = torch.sigmoid(out[:, 0:1])
@@ -364,20 +372,22 @@ class FuelConservingNCA8Fire(nn.Module):
 
 
 class SpottingWrappedFCNCA(nn.Module):
-    """Mandatory attribution control: attaches `SpottingPyramid` to v1 `FuelConservingNCA`."""
+    """Attaches `SpottingPyramid` to a physics-constrained FC-NCA (`v1` or `v1 + 8-fire`)."""
 
     def __init__(
         self,
-        base: FuelConservingNCA,
+        base: Union[FuelConservingNCA, FuelConservingNCA8Fire],
         spotting_channels: int = 16,
         spotting_levels: int = 3,
+        spotting_every: int = 1,
     ) -> None:
         super().__init__()
-        if not base.use_physics_constraint:
+        if isinstance(base, FuelConservingNCA) and not base.use_physics_constraint:
             raise ValueError(
-                "SpottingWrappedFCNCA requires a physics-constrained v1 FuelConservingNCA"
+                "SpottingWrappedFCNCA requires a physics-constrained FC-NCA base"
             )
         self.base = base
+        self.default_spotting_every = max(1, int(spotting_every))
         self.spotting = SpottingPyramid(
             static_channels=base.static_channels,
             hidden_channels=spotting_channels,
@@ -440,7 +450,7 @@ class SpottingWrappedFCNCA(nn.Module):
         firebreak_at: Optional[Tuple[int, torch.Tensor]] = None,
         steps_per_forcing: int = 1,
         spotting_active: bool = True,
-        spotting_every: int = 1,
+        spotting_every: Optional[int] = None,
         return_spotting_mean: bool = False,
     ) -> Union[
         Tuple[torch.Tensor, torch.Tensor],
@@ -455,7 +465,14 @@ class SpottingWrappedFCNCA(nn.Module):
         is_time_varying = static.ndim == 5
         spf = max(1, int(steps_per_forcing))
         n_forcing = int(static.shape[1]) if is_time_varying else 1
-        se = max(1, int(spotting_every))
+        se = max(
+            1,
+            int(
+                self.default_spotting_every
+                if spotting_every is None
+                else spotting_every
+            ),
+        )
 
         for t in range(steps):
             if firebreak_at is not None and t == firebreak_at[0]:

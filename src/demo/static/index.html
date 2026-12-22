@@ -45,8 +45,8 @@
   /* Top bar */
   .bar { display: flex; align-items: center; gap: 20px; min-height: 50px; padding: 8px var(--inline); border-bottom: 1px solid var(--rule); }
   .bar h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.005em; white-space: nowrap; }
-  .seg { display: flex; gap: 2px; }
-  .seg button { border: 0; background: none; padding: 4px 11px 2px; border-radius: 3px; color: var(--muted); }
+  .seg { display: flex; gap: 2px; flex-shrink: 0; }
+  .seg button { border: 0; background: none; padding: 4px 11px 2px; border-radius: 3px; color: var(--muted); white-space: nowrap; }
   .seg button:hover { color: var(--ink); background: var(--wash); }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
   .status { margin: 0 0 0 auto; color: var(--muted); font-size: 14px; text-align: right; min-height: 1.45em; }
@@ -74,10 +74,12 @@
   .placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; color: var(--muted); }
   .caption { margin: 8px 0 0; max-width: var(--side); font-size: 14.5px; min-height: 2.9em; }
 
-  /* All models: four maps in the same square the single map uses, so nothing else moves. */
+  /* All models: 2x2 (4 models) or 3x2 (6 models) inside the same map square. */
   .grid { --panel: calc((var(--side) - 14px) / 2 - 24px); display: none; width: var(--side); height: var(--side); grid-template-columns: 1fr 1fr; gap: 14px; align-content: space-between; }
+  .grid.six { --panel: calc((var(--side) - 24px) / 3); grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-content: center; }
   .grid figure { margin: 0; cursor: pointer; justify-self: center; }
-  .grid figcaption { display: flex; justify-content: space-between; gap: 8px; width: var(--panel); height: 24px; font-weight: 600; }
+  .grid figcaption { display: flex; justify-content: space-between; gap: 6px; width: var(--panel); height: 22px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .grid.six figcaption { font-size: 12.5px; }
   .grid figcaption span { font-weight: 400; color: var(--muted); }
   .grid canvas { display: block; width: var(--panel); height: var(--panel); border: 1px solid #b0a89e; image-rendering: pixelated; }
   .grid figure:hover canvas { border-color: var(--ink); }
@@ -85,15 +87,15 @@
   .app.gridview .grid { display: grid; }
 
   /* Rail */
-  .rail { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: calc(var(--side) + var(--cap)); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
-  .rail h2, .timeline h2 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .rail { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(var(--side) + var(--cap)); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  .rail h2, .timeline h2 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
   .models { list-style: none; margin: 0; padding: 0; }
-  .models button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 5px 10px 3px; }
+  .models button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 3px 10px 2px; }
   .models button:hover { background: var(--wash); }
   .models button[aria-pressed="true"] { background: var(--wash); border-left-color: var(--fire); }
-  .models .name { font-size: 15.5px; font-weight: 600; }
-  .models .score { font-size: 15.5px; }
-  .models .sub { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .models .name { font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+  .models .score { font-size: 14.5px; line-height: 1.25; }
+  .models .sub { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.25; color: var(--muted); }
   .models .sub.bad { color: #1b6f8a; }
 
   .key { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px minmax(0, 1fr); gap: 2px 9px; margin: 0; font-size: 14px; align-items: center; }
@@ -105,6 +107,7 @@
   .sw-scar { background: var(--scar); }
   .sw-below { background: var(--below); width: 9px !important; height: 9px !important; margin-left: 3px; }
   .sw-break { background: var(--break); border: 1.5px solid var(--ink); }
+  .sw-thin { background: repeating-linear-gradient(135deg, #c7d5b8 0 2px, #ebf0e3 2px 5px); border: 1.2px dashed var(--ink); }
   .sw-edge { height: 0 !important; border-top: 2px solid var(--ink); }
   .sw-nodata { background: repeating-linear-gradient(135deg, #969ea5 0 2px, #d6dadd 2px 5px); }
 
@@ -196,6 +199,7 @@
         <div class="mapnote scale" id="scaleNote"><i id="scaleBar"></i><span id="scaleText"></span></div>
         <div class="tools" role="group" aria-label="Brush" title="Drag on the map to paint. Step back first to change history from that point on.">
           <button id="toolBreak" aria-pressed="false">Firebreak</button>
+          <button id="toolThin" aria-pressed="false" title="Thin fuel to 20% inside the brush">Thin 20%</button>
           <button id="toolIgnite" aria-pressed="true">Ignite</button>
           <label for="radius">Size</label>
           <input id="radius" type="range" min="1" max="5" value="2">
@@ -222,6 +226,7 @@
           <dt class="sw-edge"></dt><dd id="edgeKey">Fire edge every 4 steps</dd>
           <dt class="sw-below"></dt><dd>Fuel below zero</dd>
           <dt class="sw-break"></dt><dd>Firebreak</dd>
+          <dt class="sw-thin" data-syn></dt><dd data-syn>Thinned (20% fuel)</dd>
           <dt class="sw-nodata" data-real hidden></dt><dd data-real hidden>No satellite data</dd>
         </dl>
       </section>
@@ -240,6 +245,7 @@
           <label for="windSpeed">Wind strength</label><input id="windSpeed" type="range" min="0" max="100" value="65">
         </div>
         <label class="check" title="Only the simulator does this; the models never saw it in training."><input id="spotting" type="checkbox"> Embers jump ahead (simulator only)</label>
+        <div class="row" style="margin-top:8px"><button class="btn" id="thinPreset" title="Load a width-3 strip thinned to 20% fuel ahead of the windward fire front">Load thinning test</button></div>
       </section>
 
       <section data-panel="ndws" hidden>
@@ -280,7 +286,7 @@
       <button class="btn" id="fwd">Forward</button>
       <button class="btn" id="reset">Reset</button>
       <p class="clock num" id="clock">Step 0</p>
-      <p class="keys"><kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>R</kbd> resets, <kbd>F</kbd> <kbd>I</kbd> pick the brush, <kbd>G</kbd> shows all models.</p>
+      <p class="keys"><kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>R</kbd> resets, <kbd>F</kbd> <kbd>T</kbd> <kbd>I</kbd> pick the brush, <kbd>G</kbd> shows all models.</p>
     </div>
     <div>
       <h2>Fuel below zero <span id="ledgerNote"></span></h2>
@@ -293,8 +299,15 @@
 "use strict";
 
 // ---------- Modes ----------
-const NAMES = { gt: "Ground truth", fc_nca: "FC-NCA", unc_nca: "Unconstrained NCA", unet: "U-Net" };
-const ORDER = ["gt", "fc_nca", "unc_nca", "unet"];
+const NAMES = {
+  gt: "Ground truth",
+  fc_nca_8fire: "FC-NCA + 8-fire",
+  fc_nca: "FC-NCA v1",
+  unc_nca: "Unconstrained NCA",
+  unet_tt: "U-Net (No-Norm) + TT",
+  unet: "U-Net (GN)",
+};
+const ORDER = ["gt", "fc_nca_8fire", "fc_nca", "unc_nca", "unet_tt", "unet"];
 const CFG = {
   synthetic: {
     path: "/ws", stepKey: "step", maxKey: null, tick: 130, isoEvery: 4, kmPerCell: null,
@@ -400,7 +413,8 @@ function ingest(s, d) {
   }
   const e = {
     step, d, N, models,
-    elev: dec(f.elev), relief: smooth(dec(f.elev), N, Math.max(2, N >> 5)), valid: dec(f.valid), firebreak: dec(f.firebreak), ground: dec(f.ground),
+    elev: dec(f.elev), relief: smooth(dec(f.elev), N, Math.max(2, N >> 5)), valid: dec(f.valid),
+    firebreak: dec(f.firebreak), thinned: f.thinned ? dec(f.thinned) : null, ground: dec(f.ground),
     prevFire: f.prev_fire ? dec(f.prev_fire) : null,
   };
   delete d.fields; // decoded above; the base64 copy would only cost memory
@@ -429,6 +443,8 @@ function fill(s) {
 
 function firstFrame(s) {
   s.started = true;
+  const e = s.hist[s.live];
+  if (s.mode === "synthetic" && e && e.models.fc_nca_8fire && selected === "fc_nca") selected = "fc_nca_8fire";
   if (s.mode === mode) setStatus("");
   if (s.mode !== "synthetic") fill(s);
 }
@@ -507,7 +523,8 @@ function startPlay() {
 // ---------- Colours ----------
 const RGB = {
   fire: [212, 64, 31], over: [45, 100, 184], miss: [227, 154, 44], scar: [185, 172, 162],
-  brk: [247, 244, 236], hatchD: [150, 158, 165], hatchL: [214, 218, 221],
+  brk: [247, 244, 236], thinD: [199, 213, 184], thinL: [235, 240, 227],
+  hatchD: [150, 158, 165], hatchL: [214, 218, 221],
   paper: [238, 241, 233], veg: [158, 190, 140],
 };
 const INK = "#2b2622";
@@ -545,6 +562,7 @@ function drawMap(cv, s, e, key, cell, detail) {
     else if (!isTruth && m.on[i]) c = RGB.over;
     else if (!isTruth && gt.on[i]) c = RGB.miss;
     else if (e.firebreak[i]) c = RGB.brk;
+    else if (e.thinned && e.thinned[i]) c = (x + y) % 2 === 0 ? RGB.thinD : RGB.thinL;
     else if (scar && scar[i]) c = RGB.scar;
     else {
       const g = e.ground[i] / 255, shade = 0.9 + 0.1 * (e.elev[i] / 255);
@@ -598,6 +616,11 @@ function drawMap(cv, s, e, key, cell, detail) {
   edges(ctx, N, cell, (i) => m.ever[i] && e.valid[i]);
   ctx.lineWidth = Math.max(1, cell / 6);
   edges(ctx, N, cell, (i) => e.firebreak[i]);
+  if (e.thinned) {
+    ctx.setLineDash([Math.max(2, cell * 0.7), Math.max(2, cell * 0.5)]);
+    edges(ctx, N, cell, (i) => e.thinned[i]);
+    ctx.setLineDash([]);
+  }
 
   if (m.neg) {
     ctx.fillStyle = "#1f8fb0";
@@ -649,7 +672,7 @@ function render() {
     return;
   }
   $("mapPlaceholder").hidden = true;
-  if (!e.models[selected]) selected = "fc_nca";
+  if (!e.models[selected]) selected = e.models.fc_nca_8fire ? "fc_nca_8fire" : "fc_nca";
 
   if (view === "map") {
     const cell = Math.max(2, Math.floor(mapCv.parentElement.clientWidth * (window.devicePixelRatio || 1) / e.N));
@@ -716,6 +739,7 @@ function renderModels(s, e) {
 function renderGrid(s, e) {
   const grid = $("grid");
   const keys = ORDER.filter((k) => e.models[k]);
+  grid.classList.toggle("six", keys.length > 4);
   if (grid.children.length !== keys.length || grid.dataset.keys !== keys.join()) {
     grid.innerHTML = "";
     grid.dataset.keys = keys.join();
@@ -738,7 +762,13 @@ function renderGrid(s, e) {
 }
 
 // ---------- Fuel ledger, which is also the timeline ----------
-const LEDGER_LINES = { fc_nca: { color: "#d4401f", width: 3.5 }, unc_nca: { color: "#2b2622", width: 2 }, unet: { color: "#8a958c", width: 2 } };
+const LEDGER_LINES = {
+  fc_nca_8fire: { color: "#b83214", width: 3.5 },
+  fc_nca: { color: "#d4401f", width: 2.5 },
+  unc_nca: { color: "#2b2622", width: 2 },
+  unet_tt: { color: "#16425b", width: 2 },
+  unet: { color: "#8a958c", width: 2 },
+};
 let ledgerGeom = null;
 function renderLedger(s) {
   const dpr = window.devicePixelRatio || 1, cssW = ledgerCv.clientWidth, cssH = ledgerCv.clientHeight;
@@ -839,9 +869,11 @@ function drawBrush(ev) {
   const c = ev && s.N ? cellAt(ev) : null;
   if (!c) return;
   const { x, y } = c, cell = brushCv.width / s.N, r = parseInt($("radius").value, 10);
-  ctx.strokeStyle = brush === "ignite" ? "#d4401f" : INK;
+  ctx.strokeStyle = brush === "ignite" ? "#d4401f" : brush === "thin" ? "#4b6b38" : INK;
   ctx.lineWidth = 2;
+  if (brush === "thin") ctx.setLineDash([4, 3]);
   ctx.beginPath(); ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, r * cell, 0, 7); ctx.stroke();
+  ctx.setLineDash([]);
 }
 function paintAt(ev) {
   const s = st(), c = cellAt(ev);
@@ -858,7 +890,7 @@ function paintAt(ev) {
   if (s.mode !== "synthetic") paintedReal = true;
   op(s, async () => {
     if (s.view !== s.live) await send(s, { type: "rewind", to: s.view });
-    for (const p of points) await send(s, { type: "paint", mode: brush === "ignite" ? "ignite" : "firebreak", x: p.x, y: p.y, radius });
+    for (const p of points) await send(s, { type: "paint", mode: brush, x: p.x, y: p.y, radius });
   });
 }
 brushCv.addEventListener("pointerdown", (ev) => {
@@ -887,9 +919,11 @@ brushCv.addEventListener("pointercancel", endPaint);
 function setBrush(b) {
   brush = b;
   $("toolBreak").setAttribute("aria-pressed", String(b === "firebreak"));
+  $("toolThin").setAttribute("aria-pressed", String(b === "thin"));
   $("toolIgnite").setAttribute("aria-pressed", String(b === "ignite"));
 }
 $("toolBreak").onclick = () => setBrush("firebreak");
+$("toolThin").onclick = () => setBrush("thin");
 $("toolIgnite").onclick = () => setBrush("ignite");
 
 // ---------- Mode and view switching ----------
@@ -908,6 +942,8 @@ function setMode(m) {
   document.querySelectorAll("#modeTabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
   document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== m));
   document.querySelectorAll("[data-real]").forEach((p) => (p.hidden = m === "synthetic"));
+  document.querySelectorAll("[data-syn]").forEach((p) => (p.hidden = m !== "synthetic"));
+  $("toolThin").hidden = m !== "synthetic";
   setBrush(m === "synthetic" ? "ignite" : "firebreak");
   const s = st();
   if (!s.sock) {
@@ -936,6 +972,14 @@ $("reset").onclick = () => resetRun(st());
 $("seed").onchange = () => resetRun(S.synthetic);
 $("synGrid").onchange = () => resetRun(S.synthetic);
 $("spotting").onchange = () => op(S.synthetic, () => send(S.synthetic, { type: "spotting", enabled: $("spotting").checked }));
+$("thinPreset").onclick = () => {
+  stopPlay();
+  setStatus("Thinning test (20% fuel strip, step 8). Press Play.");
+  op(S.synthetic, async () => {
+    await send(S.synthetic, { type: "preset_thinning" });
+    setView("grid");
+  });
+};
 const sendWind = () => editAtView(S.synthetic, { type: "wind", angle: parseFloat($("windAngle").value), speed: parseFloat($("windSpeed").value) / 100 });
 $("windAngle").onchange = sendWind;
 $("windSpeed").onchange = sendWind;
@@ -958,6 +1002,7 @@ function syncControls(s) {
   const e = s.hist[s.live];
   if (!e) return;
   if (s.mode === "synthetic") {
+    if (document.activeElement !== $("seed")) $("seed").value = String(e.d.seed);
     if (document.activeElement !== $("windAngle")) $("windAngle").value = Math.round(e.d.wind_angle);
     if (document.activeElement !== $("windSpeed")) $("windSpeed").value = Math.round(e.d.wind_speed * 100);
     $("spotting").checked = e.d.spotting;
@@ -978,7 +1023,7 @@ window.addEventListener("keydown", (ev) => {
     " ": () => (playing ? stopPlay() : startPlay()),
     ArrowRight: () => nudge(s, 1),
     ArrowLeft: () => nudge(s, -1),
-    r: () => resetRun(s), f: () => setBrush("firebreak"), i: () => setBrush("ignite"),
+    r: () => resetRun(s), f: () => setBrush("firebreak"), t: () => { if (mode === "synthetic") setBrush("thin"); }, i: () => setBrush("ignite"),
     g: () => setView(view === "map" ? "grid" : "map"),
   };
   const fn = actions[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key];
