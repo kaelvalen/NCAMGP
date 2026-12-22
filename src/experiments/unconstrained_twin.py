@@ -9,17 +9,13 @@ twin_inputs  as twin, and the network also sees moisture and fuel, which the gua
 Trained like the monotone model and 8-fire in heat_val.csv (GPU, bf16, same data, epochs and seeds), so
 both can be compared with the twins directly.
 
-The loss is reported as a sequential decomposition, constraints removed in this order:
-  1. sign constraints          mono -> twin
-  2. inputs hidden from the net   twin -> twin_inputs
-  3. remainder                 twin_inputs -> 8-fire: coefficients set once, accumulated heat, hidden state
-The shares depend on the order. The cell "sign constraints kept, inputs visible" was not trained, so the
-interaction of 1 and 2 is unknown and step 2 is its effect only after the sign constraints are gone.
+The loss is reported as a sequential decomposition. Removal order: sign constraints first (mono -> twin), then
+structure and hidden inputs together (twin -> 8-fire). The shares depend on this order. The cell "sign constraints
+kept, inputs visible" was not trained, so the interaction is unknown.
 
-Added after the run: step 2 came out negative. twin_inputs reaches a lower training loss than twin but a lower
-IoU, on training episodes as well as validation ones, so this is not overfitting. A model that sees more
-cannot fit worse in principle; the training loss and the IoU disagree. Step 2 is therefore not a measure of what
-hiding the inputs costs, and the remainder is not a clean measure of the structure.
+twin_inputs is a side note. Its IoU fell below that of twin. twin_checks.py shows why this says little about
+hiding the inputs: its fire loss is lower and its PR-AUC about the same, but its best threshold is higher than the 0.15
+at which IoU is measured.
 
 Usage: uv run python -m src.experiments.unconstrained_twin
 """
@@ -85,19 +81,18 @@ VARIANTS = {"twin": UnconstrainedTwin, "twin_inputs": lambda: UnconstrainedTwin(
 
 
 def decompose(twins: pd.DataFrame) -> None:
-    """Validation IoU gained at each step, with a Welch 95% interval over training seeds."""
+    """Gain at each step in validation IoU and PR-AUC, with a Welch 95% interval over training seeds."""
     root = ex.Path("results/planning")
-    iou = pd.concat([pd.read_csv(root / "heat_val.csv"), twins]).groupby("model").iou
-    path = ["mono", "twin", "twin_inputs", "fc8"]
-    labels = ["sign constraints", "hidden inputs", "remainder"]
-    total = iou.mean()["fc8"] - iou.mean()["mono"]
+    scores = pd.concat([pd.read_csv(root / "heat_val.csv"), twins]).groupby("model")
+    steps = [("sign constraints", "mono", "twin"), ("structure and inputs", "twin", "fc8"), ("total", "mono", "fc8"),
+             ("side note: inputs shown to the network", "twin", "twin_inputs")]
     rows = []
-    for label, a, b in zip(labels + ["total"], path[:-1] + ["mono"], path[1:] + ["fc8"]):
-        x, y = iou.get_group(a), iou.get_group(b)
-        ci = stats.ttest_ind(y, x, equal_var=False).confidence_interval()
-        gain = y.mean() - x.mean()
-        rows.append(dict(step=label, start=a, end=b, iou_start=x.mean(), iou_end=y.mean(), gain=gain,
-                         ci_low=ci.low, ci_high=ci.high, share=gain / total))
+    for metric in ("iou", "pr_auc"):
+        for label, a, b in steps:
+            x, y = (scores[metric].get_group(m) for m in (a, b))
+            ci = stats.ttest_ind(y, x, equal_var=False).confidence_interval()
+            rows.append(dict(metric=metric, step=label, start=a, end=b, value_start=x.mean(), value_end=y.mean(),
+                             gain=y.mean() - x.mean(), ci_low=ci.low, ci_high=ci.high))
     table = pd.DataFrame(rows)
     table.to_csv(root / "heat_twin_decomposition.csv", index=False)
     print(table.round(4).to_string(index=False))

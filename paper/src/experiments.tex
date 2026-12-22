@@ -1,0 +1,14 @@
+\section{Experiments}
+
+% TODO after the main run: simulator accuracy, exploitation (gap and regret), envelope, WSTS.
+
+\subsection{Response to Treatments}
+\label{sec:response}
+
+% Validation numbers. Replace with <sim>_model_wrong_way_summary.csv (test scenarios, amendment 6).
+Before any optimization, we ask how often a treatment makes more cells burn outside the treated area. We draw random firebreak and thinning plans on 16 fires of the second simulator and also search for the most harmful plan. In the simulator, \wrongSim\% of the random plans increase the number of burned cells, and the search finds at most \wrongSimMax{} additional cells. FC-NCA + 8-fire has learned from this simulator, yet \wrongFc\% of the same plans increase burning in the model, by up to \wrongFcRandomMax{} cells, and the search finds up to \wrongFcMax{}. In the monotone model no plan can do so, by Proposition 1. Wrong-way responses in 8-fire are thus mostly errors of the model and not of the fire it imitates. Whether they matter for planning is the question of the next experiment.
+
+\subsection{Accuracy Lost in the Second Simulator}
+\label{sec:loss}
+
+The monotone model is less accurate here: validation IoU is \lossStart{}, against \lossEnd{} for 8-fire (5 seeds). To locate the loss, we trained a twin with the same structure but without sign constraints. It reaches \lossTwin{}. Removing the sign constraints first thus recovers \lossSign{}, and the remaining \lossRest{} belongs to the structure and the inputs together, that is, coefficients computed once, heat that accumulates, and a network that does not see fuel or moisture. The split depends on the order of removal. This analysis was exploratory and used validation data only.

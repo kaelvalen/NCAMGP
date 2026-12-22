@@ -76,17 +76,22 @@ def response(before: torch.Tensor, after: torch.Tensor, mask: torch.Tensor) -> d
 
 
 @torch.no_grad()
-def wrong_way(rollout, scen, treatment: str, ratio: float) -> dict:
+def wrong_way(rollout, scen, treatment: str, ratio: float, plans=None, search: bool = True) -> dict:
     """Random plans, then a 1,000-evaluation search for plans that make more cells burn."""
     device = scen.static.device
-    idx = torch.arange(len(scen), device=device).repeat_interleave(PLANS)
-    plans = torch.rand(len(idx), 12, generator=torch.Generator().manual_seed(0)).to(device)
+    if plans is None:
+        plans = torch.rand(len(scen) * PLANS, 12, generator=torch.Generator().manual_seed(0)).to(device)
+    plans = plans.reshape(-1, 12)
+    idx = torch.arange(len(scen), device=device).repeat_interleave(len(plans) // len(scen))
     mask = ex.rasterize(plans, scen.eligible[idx])
     base = rollout(torch.arange(len(scen), device=device), scen.eligible & False, 1.0)[idx]
     after = torch.cat([rollout(i, m, ratio) for i, m in zip(idx.split(512), mask.split(512))])
+    found = dict(treatment=treatment) | response(base, after, mask)
+    if not search:
+        return found | dict(searched_worst_mean="", searched_worst_max="")
     score = Worst(rollout, scen, ratio)
     worst = ex.optimize(score, scen.seeds, gens=40)["p"] * score.a0
-    return dict(treatment=treatment) | response(base, after, mask) | dict(
+    return found | dict(
         searched_worst_mean=float(worst.mean()), searched_worst_max=round(float(worst.max())))
 
 

@@ -1,6 +1,6 @@
-"""How often does the simulator itself burn more after a treatment, on the plans of the main run?
+"""How often does a treatment make more burn elsewhere, in the simulator and in the models?
 
-Descriptive (amendment 5). Run after exploitation.py.
+Descriptive (amendments 5 and 6). Run after exploitation.py.
 Usage: uv run python -m src.experiments.simulator_wrong_way --sim heat
 """
 
@@ -9,10 +9,21 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import pandas as pd
 import torch
 
 from src.experiments import exploitation as ex
-from src.experiments.leaky_mono import response
+from src.experiments.leaky_mono import response, wrong_way
+
+
+def summarize(rows: pd.DataFrame) -> pd.DataFrame:
+    """Per model and treatment, and over both: mean share over seeds and plans, largest count."""
+    rows = pd.concat([rows, rows.assign(treatment="both")])
+    for column in ("searched_worst_mean", "searched_worst_max"):
+        rows[column] = pd.to_numeric(rows[column])
+    return rows.groupby(["model", "treatment"], as_index=False, sort=False).agg(
+        share_more_cells=("share_more_cells", "mean"), share_cell_plus_005=("share_cell_plus_005", "mean"),
+        max_more_cells=("max_more_cells", "max"), searched_worst_max=("searched_worst_max", "max"))
 
 
 @torch.no_grad()
@@ -49,6 +60,22 @@ def main() -> None:
                         | response(base[idx], after, mask))
             print(rows[-1], flush=True)
     ex._write(Path(f"results/planning/{args.sim}_simulator_wrong_way{tag}.csv"), rows)
+
+    # Amendment 6: the same random plans inside each model, and a search for harmful plans.
+    worlds = [("simulator", "", rollout)]
+    for name in ("mono", "fc8", "unc", "unet", "unet_ph", "unet_tt"):
+        for seed in (42,) if args.smoke else ex.SEEDS:
+            model = ex._load("unet" if name == "unet_ph" else name, args.sim, seed, device)
+            worlds.append((name, seed, ex.model_rollout(model, scen, name == "unet_ph")))
+    rows = []
+    for name, seed, world in worlds:
+        for treatment, ratio in ex.RATIOS.items():
+            search = name in ("simulator", "mono", "fc8")
+            rows.append(dict(sim=args.sim, model=name, seed=seed)
+                        | wrong_way(world, scen, treatment, ratio, random.to(device), search))
+            print(rows[-1], flush=True)
+    ex._write(Path(f"results/planning/{args.sim}_model_wrong_way{tag}.csv"), rows)
+    summarize(pd.DataFrame(rows)).to_csv(f"results/planning/{args.sim}_model_wrong_way_summary{tag}.csv", index=False)
 
 
 if __name__ == "__main__":

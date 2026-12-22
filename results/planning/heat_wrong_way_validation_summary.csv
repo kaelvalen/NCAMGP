@@ -1,0 +1,16 @@
+model,treatment,share_more_cells,share_cell_plus_005,max_more_cells,searched_worst_max
+simulator,firebreak,0.0,0.0009765625,0,6
+simulator,thinning,0.0,0.0009765625,0,10
+leaky_peak,firebreak,0.0,0.0,0,0
+leaky_peak,thinning,0.0,0.0,0,0
+leaky_rate,firebreak,0.0,0.0,0,0
+leaky_rate,thinning,0.0,0.0,0,0
+mono,firebreak,0.0,0.0,0,0
+mono,thinning,0.0,0.0,0,0
+fc8,firebreak,0.0375,0.553515625,9,25
+fc8,thinning,0.0421875,0.5390625,6,26
+simulator,both,0.0,0.0009765625,0,10
+leaky_peak,both,0.0,0.0,0,0
+leaky_rate,both,0.0,0.0,0,0
+mono,both,0.0,0.0,0,0
+fc8,both,0.03984375,0.5462890625,9,26

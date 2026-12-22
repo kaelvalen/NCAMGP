@@ -4,3 +4,13 @@ chainCut,planning/weather_chain.csv,weather=worsening;cut=1,cell3,1,3
 leakFourFull,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=1.0,cell4,1,2
 leakFourThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell4,1,2
 leakFiveThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell5,1,2
+wrongFc,planning/heat_wrong_way_validation_summary.csv,model=fc8;treatment=both,share_more_cells,100,0
+wrongFcRandomMax,planning/heat_wrong_way_validation_summary.csv,model=fc8;treatment=both,max_more_cells,1,0
+wrongFcMax,planning/heat_wrong_way_validation_summary.csv,model=fc8;treatment=both,searched_worst_max,1,0
+wrongSim,planning/heat_wrong_way_validation_summary.csv,model=simulator;treatment=both,share_more_cells,100,0
+wrongSimMax,planning/heat_wrong_way_validation_summary.csv,model=simulator;treatment=both,searched_worst_max,1,0
+lossStart,planning/heat_twin_decomposition.csv,metric=iou;step=total,value_start,1,3
+lossTwin,planning/heat_twin_decomposition.csv,metric=iou;step=sign constraints,value_end,1,3
+lossEnd,planning/heat_twin_decomposition.csv,metric=iou;step=total,value_end,1,3
+lossSign,planning/heat_twin_decomposition.csv,metric=iou;step=sign constraints,gain,1,3
+lossRest,planning/heat_twin_decomposition.csv,metric=iou;step=structure and inputs,gain,1,3
