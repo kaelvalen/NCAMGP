@@ -7,6 +7,7 @@ Amendment 10 adds the ranking of the random plans: Kendall's tau-b between promi
 true rank (1 is best) of the plan the model likes most.
 Usage: uv run python -m src.experiments.response_error measure   (GPU, once)
        uv run python -m src.experiments.response_error rank      (GPU, once)
+       uv run python -m src.experiments.response_error fuel      (GPU, once; amendment 12)
        uv run python -m src.experiments.response_error relate
 """
 
@@ -23,12 +24,14 @@ from sklearn.metrics import average_precision_score
 
 from src.experiments import exploitation as ex
 from src.experiments.clean_accuracy import STEPS, load_split, scenario_iou, tune
+from src.experiments.envelope import simulator_consumed
 from src.models.reachability import PostHocReachabilityWrapper
+from src.sim.wildfire import WildfireState
 
 ROOT = Path("results/planning")
 SIMS = ("base", "heat")
 MODELS = ("mono", "fc8", "unc", "unet", "unet_ph", "unet_tt")
-PREDICTORS = ("response_error", "response_rank_error", "clean_error", "pr_auc_error", "wrong_way", "tau_error", "best_rank")
+PREDICTORS = ("response_error", "response_rank_error", "clean_error", "pr_auc_error", "wrong_way", "tau_error", "best_rank", "fuel_ratio", "plan_ratio")
 PERMUTATIONS = 20_000
 
 
@@ -102,6 +105,36 @@ def rank(device) -> None:
     pd.DataFrame(rows).to_csv(ROOT / "random_ranking_exploratory.csv", index=False)
 
 
+@torch.no_grad()
+def fuel(device) -> None:
+    """Burned area with 10% more and 10% less fuel everywhere, in the simulators and in every model."""
+    rows = []
+    for name in SIMS:
+        sim = ex.simulator(name)
+        scen = ex.build_scenarios(sim, ex.TEST_SEED, 32, device)
+        first = scen.history[0]
+        states = {f: WildfireState(first.static, first.fire, (first.fuel * f).clamp(max=1)) for f in (0.9, 1.1)}
+
+        def record(model_name: str, seed: int, consumed) -> None:
+            area = {f: (consumed(s) >= ex.BURNED).sum((1, 2, 3)) for f, s in states.items()}
+            rows.extend(dict(sim=name, model=model_name, seed=seed, scenario=s, less=int(area[0.9][i]), more=int(area[1.1][i]))
+                        for i, s in enumerate(scen.seeds))
+
+        record("simulator", 0, lambda s: simulator_consumed(sim, s)[:, -1])
+        for model_name in MODELS:
+            for seed in ex.SEEDS:
+                model = ex._load("unet" if model_name == "unet_ph" else model_name, name, seed, device)
+                model = PostHocReachabilityWrapper(model) if model_name == "unet_ph" else model
+                record(model_name, seed, lambda s: s.fuel - model.rollout(s.static, s.fire, s.fuel, steps=ex.T_END)[1][:, -1])
+    pd.DataFrame(rows).to_csv(ROOT / "fuel_sensitivity_exploratory.csv", index=False)
+
+
+def fuel_ratio() -> pd.Series:
+    table = pd.read_csv(ROOT / "fuel_sensitivity_exploratory.csv")
+    change = (table.more - table.less).groupby([table.sim, table.model]).mean()
+    return change / change.xs("simulator", level="model").reindex(change.index, level="sim")
+
+
 def correlation(table: pd.DataFrame, predictor: str, rng: np.random.Generator) -> dict:
     """Spearman over all pairs, and the mean of the two within-simulator values.
 
@@ -139,12 +172,14 @@ def pairs(treatment: str | None = None) -> pd.DataFrame:
     clean = pd.concat([load("clean_val"), pd.read_csv(ROOT / "posthoc_clean_val.csv")])
     key = ["sim", "model"]
     response, clean = response.groupby(key), clean.groupby(key)
+    effect = response.effect.mean()
     return pd.DataFrame(dict(
         regret=runs.groupby(key).regret.mean(), gap=runs.groupby(key).gap.mean(),
         response_error=response.error.mean(), response_bias=response.bias.mean(),
         response_rank_error=1 - response["rank"].mean(), clean_error=1 - clean.iou.mean(),
         pr_auc_error=1 - clean.pr_auc.mean(), wrong_way=wrong.groupby(key).share_more_cells.mean(),
         tau_error=1 - ranks.groupby(key).tau.mean(), best_rank=ranks.groupby(key).best_rank.mean(),
+        fuel_ratio=fuel_ratio(), plan_ratio=(effect + response.bias.mean()) / effect,
     )).drop(index=[(s, "simulator") for s in SIMS], errors="ignore").reset_index()
 
 
@@ -165,9 +200,9 @@ def relate() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("mode", choices=["measure", "rank", "relate"])
+    parser.add_argument("mode", choices=["measure", "rank", "fuel", "relate"])
     mode = parser.parse_args().mode
-    if mode in ("measure", "rank"):
-        dict(measure=measure, rank=rank)[mode](torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+    if mode != "relate":
+        dict(measure=measure, rank=rank, fuel=fuel)[mode](torch.device("cuda" if torch.cuda.is_available() else "cpu"))
     else:
         relate()

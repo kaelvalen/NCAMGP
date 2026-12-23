@@ -61,3 +61,13 @@ def test_spill_counts_only_what_leaves_the_corner_runs():
     out = spill(corners, draws)
     assert out["draws_out"] == 0.5 and out["cells_out"] == 1 / 8 and abs(out["worst"] - 0.1) < 1e-6
     assert len(set(CORNERS)) == 8
+
+
+def test_fuel_ratio_divides_by_the_simulator_of_the_same_name(tmp_path, monkeypatch):
+    from src.experiments import response_error as r
+
+    rows = [("base", "simulator", 100, 200), ("base", "m", 100, 150), ("heat", "simulator", 0, 10), ("heat", "m", 0, 20)]
+    pd.DataFrame(rows, columns=["sim", "model", "less", "more"]).to_csv(tmp_path / "fuel_sensitivity_exploratory.csv", index=False)
+    monkeypatch.setattr(r, "ROOT", tmp_path)
+    ratio = r.fuel_ratio()
+    assert ratio["base", "m"] == 0.5 and ratio["heat", "m"] == 2.0
