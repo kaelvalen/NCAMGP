@@ -187,3 +187,15 @@ wstsFc,fc_nca_v2/wsts_surface_summary.csv,model=v1_8fire_K6;grid_size=128,pr_auc
 wstsParFc,fc_nca_v2/wsts_surface_summary.csv,model=v1_8fire_K6;grid_size=128,params,1,0
 wstsTt,rebuttal_v4/unet_nonorm_traintime_mask.csv,benchmark=WSTS_128,pr_auc_mean,1,3
 wstsParTt,rebuttal_v4/unet_nonorm_traintime_mask.csv,benchmark=WSTS_128,param_count,1,0
+rhoFireResp,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=response_error,rho,1,2
+pFireResp,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=response_error,p,1,3
+rhoFireWrong,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=wrong_way,rho,1,2
+pFireWrong,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=wrong_way,p,1,3
+rhoFireClean,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=clean_error,rho,1,2
+pFireClean,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=clean_error,p,1,3
+rhoThinResp,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=response_error,rho,1,2
+pThinResp,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=response_error,p,1,3
+rhoThinWrong,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=wrong_way,rho,1,2
+pThinWrong,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=wrong_way,p,1,3
+rhoThinClean,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=clean_error,rho,1,2
+pThinClean,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=clean_error,p,1,3

@@ -103,8 +103,10 @@ A larger budget gives the optimizer more chances to find errors of the model. On
 \subsection{Which Errors Go with Poor Plans?}
 \label{sec:predict}
 
-In an exploratory analysis we relate regret to four properties over the 12 pairs of model and simulator (registered setting). The Spearman correlation with regret is \rhoResp{} ($p\pResp$) for the error of the predicted treatment effect on random plans, \rhoRank{} ($p\pRank$) for the error in ranking those plans, \rhoClean{} ($p\pClean$) for one minus validation IoU, and \rhoWrong{} ($p\pWrong$) for the share of wrong-way responses. The $p$-values come from permuting models within each simulator. Two of the models share weights, so the pairs are not independent.
-% TODO: interpretation after the numbers are read. Association only.
+In an exploratory analysis we relate regret to four properties over the 12 pairs of model and simulator (registered setting). The Spearman correlation with regret is \rhoResp{} ($p\pResp$) for the error of the predicted treatment effect on random plans, \rhoRank{} ($p\pRank$) for the error in ranking those plans, \rhoClean{} ($p\pClean$) for one minus validation IoU, and \rhoWrong{} ($p\pWrong$) for the share of wrong-way responses. The $p$-values come from permuting models within each simulator. None of the four is clearly related to regret when the two treatments are averaged.
+
+The treatments differ. For firebreaks, regret rises with the error of the predicted effect (\rhoFireResp{}, $p\pFireResp$) and with the share of wrong-way responses (\rhoFireWrong{}, $p\pFireWrong$), and less clearly with clean error (\rhoFireClean{}, $p\pFireClean$). For thinning we find no relation (\rhoThinResp{}, \rhoThinWrong{} and \rhoThinClean{}). The monotone model has a small error on random thinning plans and still a high regret, so random plans do not show where it fails. These are associations over few models that are not independent, since two share weights, and we did not correct for the number of tests.
+% TODO 24 Dec: check the wording against the tuned models before fixing the narrative.
 
 \subsection{Satellite Data}
 \label{sec:wsts}
