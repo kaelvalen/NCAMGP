@@ -71,3 +71,11 @@ def test_fuel_ratio_divides_by_the_simulator_of_the_same_name(tmp_path, monkeypa
     monkeypatch.setattr(r, "ROOT", tmp_path)
     ratio = r.fuel_ratio()
     assert ratio["base", "m"] == 0.5 and ratio["heat", "m"] == 2.0
+
+
+def test_a_model_never_scores_its_own_plans():
+    from src.experiments.response_error import others
+
+    owners = ["oracle", "mono", "unet", "unet_ph", "mono", "fc8"]
+    assert others("mono", owners) == [0, 2, 3, 5]
+    assert others("unet", owners) == others("unet_ph", owners) == [0, 1, 4, 5]  # same weights
