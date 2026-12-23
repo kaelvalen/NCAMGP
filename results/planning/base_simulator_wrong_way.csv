@@ -1,0 +1,17 @@
+sim,treatment,source,plans,share_more_cells,max_more_cells,share_more_fuel,share_cell_plus_005,max_cell_increase
+base,firebreak,random,2048,0.0,0,0.0,0.0,0.0009575486183166504
+base,firebreak,oracle,32,0.0,-457,0.0,0.0,8.612871170043945e-05
+base,firebreak,mono,160,0.0,-405,0.0,0.0,0.0006839931011199951
+base,firebreak,fc8,160,0.0,-242,0.0,0.0,0.00023186206817626953
+base,firebreak,unc,160,0.0,-290,0.0,0.0,0.00014159083366394043
+base,firebreak,unet,160,0.0,-403,0.0,0.0,0.00027310848236083984
+base,firebreak,unet_ph,160,0.0,-397,0.0,0.0,0.0002714693546295166
+base,firebreak,unet_tt,160,0.0,-320,0.0,0.0,0.0001252293586730957
+base,thinning,random,2048,0.0,0,0.0,0.0,0.0007395148277282715
+base,thinning,oracle,32,0.0,-403,0.0,0.0,0.00013631582260131836
+base,thinning,mono,160,0.0,-221,0.0,0.0,0.0002636909484863281
+base,thinning,fc8,160,0.0,-325,0.0,0.0,7.94529914855957e-05
+base,thinning,unc,160,0.0,-309,0.0,0.0,0.00019371509552001953
+base,thinning,unet,160,0.0,-205,0.0,0.0,9.387731552124023e-05
+base,thinning,unet_ph,160,0.0,-296,0.0,0.0,0.0001245439052581787
+base,thinning,unet_tt,160,0.0,-216,0.0,0.0,6.836652755737305e-05
