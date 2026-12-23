@@ -49,3 +49,4 @@ def test_missing_file_is_pending_and_true_rows_are_counted(tmp_path):
     spec = pd.Series(dict(name="n", file="h.csv", where="h=H1", column="count:supported", scale="1", digits="0"))
     assert macro(spec, tmp_path) == "\\newcommand{\\n}{2}"
     assert macro(spec.replace("h.csv", "later.csv"), tmp_path) == "\\newcommand{\\n}{\\pending}"
+    assert macro(spec.replace({"h.csv": "later:h.csv", "h=H1": "h=H9", "count:supported": "p"}), tmp_path) == "\\newcommand{\\n}{=\\pending}"

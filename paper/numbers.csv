@@ -204,19 +204,16 @@ spillWorst,planning/heat_corners_fc8_exploratory_summary.csv,world=fc8;corners=a
 spillCells,planning/heat_corners_fc8_exploratory_summary.csv,world=fc8;corners=all 8,cells_out_001,100,2
 spillArea,planning/heat_corners_fc8_exploratory_summary.csv,world=fc8;corners=all 8,area_out,100,1
 rhoBothTau,planning/response_correlations_exploratory.csv,treatment=both;predictor=tau_error,rho,1,2
-rhoBothBest,planning/response_correlations_exploratory.csv,treatment=both;predictor=best_rank,rho,1,2
 rhoBothResp,planning/response_correlations_exploratory.csv,treatment=both;predictor=response_error,rho,1,2
 rhoBothWrong,planning/response_correlations_exploratory.csv,treatment=both;predictor=wrong_way,rho,1,2
 rhoBothClean,planning/response_correlations_exploratory.csv,treatment=both;predictor=clean_error,rho,1,2
 rhoBothFuel,planning/response_correlations_exploratory.csv,treatment=both;predictor=fuel_ratio,rho,1,2
 rhoFireTau,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=tau_error,rho,1,2
-rhoFireBest,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=best_rank,rho,1,2
 rhoFireResp,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=response_error,rho,1,2
 rhoFireWrong,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=wrong_way,rho,1,2
 rhoFireClean,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=clean_error,rho,1,2
 rhoFireFuel,planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=fuel_ratio,rho,1,2
 rhoThinTau,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=tau_error,rho,1,2
-rhoThinBest,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=best_rank,rho,1,2
 rhoThinResp,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=response_error,rho,1,2
 rhoThinWrong,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=wrong_way,rho,1,2
 rhoThinClean,planning/response_correlations_exploratory.csv,treatment=thinning;predictor=clean_error,rho,1,2
@@ -231,3 +228,18 @@ tauHMono,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;mod
 frHUnc,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unc,fuel_ratio,1,2
 tauHUnc,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unc,tau,1,2
 frHTt,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unet_tt,fuel_ratio,1,2
+rhoBothStrong,later:planning/response_correlations_exploratory.csv,treatment=both;predictor=strong_tau_error,rho,1,2
+rhoFireStrong,later:planning/response_correlations_exploratory.csv,treatment=firebreak;predictor=strong_tau_error,rho,1,2
+rhoThinStrong,later:planning/response_correlations_exploratory.csv,treatment=thinning;predictor=strong_tau_error,rho,1,2
+stauBMono,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=base;model=mono,strong_tau,1,2
+regThinBUnc,planning/base_summary.csv,treatment=thinning;model=unc,regret_mean,1,3
+stauBUnc,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=base;model=unc,strong_tau,1,2
+regThinBTt,planning/base_summary.csv,treatment=thinning;model=unet_tt,regret_mean,1,3
+tauBTt,planning/response_pairs_exploratory.csv,treatment=thinning;sim=base;model=unet_tt,tau,1,2
+stauBTt,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=base;model=unet_tt,strong_tau,1,2
+stauHMono,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=mono,strong_tau,1,2
+regThinHUnc,planning/heat_summary.csv,treatment=thinning;model=unc,regret_mean,1,3
+stauHUnc,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unc,strong_tau,1,2
+regThinHTt,planning/heat_summary.csv,treatment=thinning;model=unet_tt,regret_mean,1,3
+tauHTt,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unet_tt,tau,1,2
+stauHTt,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unet_tt,strong_tau,1,2

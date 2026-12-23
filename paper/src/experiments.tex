@@ -103,33 +103,47 @@ A larger budget gives the optimizer more chances to find errors of the model. On
 \subsection{Which Errors Go with Poor Plans?}
 \label{sec:predict}
 
-We looked for a property of the models that goes with regret, over the 12 pairs of model and simulator (exploratory, registered setting, Table~\ref{tab:predict}). An optimizer needs the right order of plans more than their exact effect, so besides accuracy we measured Kendall's $\tau$ between promised and realized reduction over the 64 random plans of each scenario, and the true rank of the plan that the model likes most. We also measured sensitivity: the change in burned area when all fuel is raised or lowered by 10\%, divided by the same change in the simulator. We computed 27 correlations. None passes a Bonferroni correction, so we describe the pattern and claim no relation.
+We looked for a property of the models that goes with regret, over the 12 pairs of model and simulator (registered setting, Table~\ref{tab:explore}a). An optimizer needs the right order of plans more than their exact effect. Besides accuracy and response error we therefore measured Kendall's $\tau$ between promised and realized reduction, over the random plans and over strong plans, which are the final plans of the other models and of the search in the simulator. Sensitivity is the change in burned area when all fuel is raised or lowered by 10\%, divided by the same change in the simulator. The strong plans were the last explanation we tested, by a criterion fixed before the result. We computed 30 correlations with regret, and Table~\ref{tab:explore}a shows the main ones.
+% TODO after response_error strong: "None passes a Bonferroni correction, so we describe the pattern and claim no relation." (true for the first 27)
+
+For firebreaks, models with larger response errors and a worse order of plans tend to have more regret. For thinning, simple explanations fail (Table~\ref{tab:explore}b). The monotone model orders random plans well and has high regret, and the unconstrained NCA orders them worst and has low regret. The monotone model reacts less to fuel than the simulators, so a guaranteed response is not a sensitive one. But the unconstrained NCA reacts even less, and the U-Net trained with the mask reacts about as much as the simulators and still plans thinning poorly.
 
 \begin{table}[t]
-\caption{Exploratory: Spearman correlation with regret over 12 pairs of model and simulator. No value passes a correction for the 27 correlations computed.}
-\label{tab:predict}
+\caption{Exploratory analyses. (a) Spearman correlations over 12 pairs of model and simulator. Pairs of values are for the base and the second simulator.}
+\label{tab:explore}
 \centering
 \footnotesize
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}lccc@{}}
 \hline
-Property of the model & Both & Firebreak & Thinning \\
+(a) Correlation with regret & Both & Firebreak & Thinning \\
 \hline
-Order of plans ($1-\tau$) & \rhoBothTau & \rhoFireTau & \rhoThinTau \\
-True rank of favorite plan & \rhoBothBest & \rhoFireBest & \rhoThinBest \\
-Error of predicted effect & \rhoBothResp & \rhoFireResp & \rhoThinResp \\
-Wrong-way share & \rhoBothWrong & \rhoFireWrong & \rhoThinWrong \\
 $1-$ validation IoU & \rhoBothClean & \rhoFireClean & \rhoThinClean \\
+Response error & \rhoBothResp & \rhoFireResp & \rhoThinResp \\
+Wrong-way share & \rhoBothWrong & \rhoFireWrong & \rhoThinWrong \\
+$1-\tau$, random plans & \rhoBothTau & \rhoFireTau & \rhoThinTau \\
+$1-\tau$, strong plans & \rhoBothStrong & \rhoFireStrong & \rhoThinStrong \\
 Sensitivity to fuel & \rhoBothFuel & \rhoFireFuel & \rhoThinFuel \\
+\hline
+(b) Thinning & Monotone & Unconstr. & Masked \\
+\hline
+Regret & \regThinBMono{} / \regThinHMono & \regThinBUnc{} / \regThinHUnc & \regThinBTt{} / \regThinHTt \\
+$\tau$, random plans & \tauBMono / \tauHMono & \tauBUnc / \tauHUnc & \tauBTt / \tauHTt \\
+$\tau$, strong plans & \stauBMono / \stauHMono & \stauBUnc / \stauHUnc & \stauBTt / \stauHTt \\
+Sensitivity to fuel & \frBMono{} / \frHMono & \frBUnc{} / \frHUnc & \frBTt{} / \frHTt \\
+\hline
+(c) Inputs uncertain by 10\% & \multicolumn{3}{c}{Burned cells at the two extremes} \\
+\hline
+Simulator & \multicolumn{3}{c}{\simLowB{}--\simHighB{} / \simLowH{}--\simHighH{}} \\
+Monotone FC-NCA & \multicolumn{3}{c}{\envLowB{}--\envHighB{} / \envLowH{}--\envHighH{}} \\
 \hline
 \end{tabular}
 \end{table}
 
-For firebreaks, models with larger response errors and a worse order of plans tend to have more regret. For thinning no property we measured does, and two models show why simple explanations fail. The monotone model orders random thinning plans well ($\tau$ of \tauBMono{} in the base and \tauHMono{} in the second simulator) and has high regret. The unconstrained NCA orders them worst (\tauBUnc{} and \tauHUnc{}) and has about half that regret or less. Low sensitivity does not explain this either. The monotone model reacts less to fuel than the simulators (ratio \frBMono{} and \frHMono{}), so a guaranteed response is not a sensitive one. But the unconstrained NCA reacts even less (\frBUnc{} and \frHUnc{}), and the U-Net trained with the mask reacts about as much as the simulators (\frBTt{} and \frHTt{}) and still plans thinning poorly. Random plans are mostly weak plans, so they may not show how a model orders the strong plans among which an optimizer chooses.
-
 \subsection{The Envelope}
 \label{sec:envelope}
 
-Two rollouts of the monotone model bound the burned fuel of every cell when fuel, moisture and initial fire are uncertain, here by 10\% in every cell. As the theory requires, all sampled rollouts of the model stay inside (32 scenarios, 32 samples each, 5 seeds). The bounds need not contain the simulator. They cover \envB\% of the active cells and steps in the base simulator and \envH\% in the second. The simulator's burned area lies between the two bounds in \envAreaB\% and \envAreaH\% of the samples. The bounds are far apart, but the simulators are at least as sensitive. Run at the same two extremes (exploratory), the second simulator burns \simLowH{} to \simHighH{} cells on average, against \envLowH{} to \envHighH{} in the model, and the base simulator \simLowB{} to \simHighB{}, against \envLowB{} to \envHighB{}. The monotone model thus understates how much less burns under favorable conditions, and its envelope is not a bound on the simulated fire.
+Two rollouts of the monotone model bound the burned fuel of every cell when fuel, moisture and initial fire are uncertain, here by 10\% in every cell. As the theory requires, all sampled rollouts of the model stay inside (32 scenarios, 32 samples each, 5 seeds). The bounds need not contain the simulator. They cover \envB\% of the active cells and steps in the base simulator and \envH\% in the second. The simulator's burned area lies between the two bounds in \envAreaB\% and \envAreaH\% of the samples. The bounds are far apart, but the simulators themselves vary at least as much between the same two extremes (Table~\ref{tab:explore}c). The monotone model understates how much less burns under favorable conditions, and its envelope is not a bound on the simulated fire.
 
 Without the guarantee, corner runs are not bounds. We ran 8-fire at all eight corners of the same box and on the same samples (exploratory). The difference has to be read at two levels. For single cells, \spillDraws\% of the samples leave the range of the corner runs by more than \const{0.01} fuel somewhere, by up to \spillWorst{}, but this concerns only \spillCells\% of the active cells and steps. For the total burned area, \spillArea\% of the samples fall outside. The guarantee therefore matters for statements about a given cell.
 % TODO after Ek 9 (numbers pending): keep "The guarantee therefore matters for ... given cell" and add "and not for the total area" only if \spillArea is about 0.

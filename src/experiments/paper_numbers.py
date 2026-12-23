@@ -3,6 +3,7 @@
 paper/numbers.csv holds one macro per line: name,file,where,column,scale,digits
 where `where` is `col=value;col=value` and must select exactly one row. The column `count:x` instead counts the
 selected rows in which x is True. A file that does not exist yet gives \\pending, printed as ?? in the paper.
+A missing row or column is an error, unless the file is written `later:file` because a later run adds it.
 p-values (columns p and p_*) carry their relation, "=0.012" or "<0.001"; integers get a thousands separator.
 
 Usage: uv run python -m src.experiments.paper_numbers [paper.tex ...]
@@ -22,21 +23,24 @@ ROOT = Path(__file__).resolve().parents[2]
 DECIMAL = re.compile(r"(?<![\w.])\d*\.\d+")
 IGNORED = re.compile(
     r"\\const\{[^}]*\}|\\(?:includegraphics|setlength|cmidrule|vspace|hspace|renewcommand)"
-    r"(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})*|\\begin\{thebibliography\}.*",
+    r"(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})*|\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}|\\begin\{thebibliography\}.*",
     re.S,
 )
 
 
 def macro(spec: pd.Series, root: Path) -> str:
     is_p = re.match(r"p$|p_|wilcoxon_p$", spec.column)
-    if not (root / spec.file).exists():
+    later, file = spec.file.startswith("later:"), spec.file.removeprefix("later:")
+    if not (root / file).exists():
         return f"\\newcommand{{\\{spec['name']}}}{{{'=' if is_p else ''}\\pending}}"
-    table = pd.read_csv(root / spec.file, dtype=str)
+    table = pd.read_csv(root / file, dtype=str)
     for clause in spec["where"].split(";"):
         column, value = clause.split("=")
         table = table[table[column] == value]
     if spec.column.startswith("count:"):
         return f"\\newcommand{{\\{spec['name']}}}{{{(table[spec.column[6:]] == 'True').sum()}}}"
+    if later and (table.empty or spec.column not in table):
+        return f"\\newcommand{{\\{spec['name']}}}{{{'=' if is_p else ''}\\pending}}"
     if len(table) != 1:
         raise ValueError(f"{spec['name']}: `{spec['where']}` selects {len(table)} rows")
     value = float(table.iloc[0][spec.column]) * float(spec.scale)

@@ -3,13 +3,17 @@
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,cite}
 \usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
 \input{../numbers}
+\newcommand{\strongorder}{?} % y or n after response_error strong (amendment 13)
 \begin{document}
 \title{Does a Guaranteed Response Help?\\ Planning Fuel Treatments with Learned Wildfire Models}
 \maketitle
 \input{intro}
 \input{method}
 \input{experiments}
+\input{discussion}
 \input{limitations}
 % TODO 24 Dec: Conclusion.
 \bibliographystyle{IEEEtran}

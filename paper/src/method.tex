@@ -31,7 +31,25 @@ We want less fuel to never cause more burning. Letting $r_t$ increase with curre
 E_{t+1} &= E_t + \kappa(s)\, g(q) \sum_{j} W_{ij} f_t(j), \label{eq:heat}\\
 d_t &= s\,\bigl[H(E_{t+1}) - H(E_t)\bigr],\quad H(E) = 1 - e^{-h(E)}. \label{eq:burn}
 \end{align}
-Here $q$ is moisture. The network and the automaton have separate roles. The network runs once, before the rollout. It maps local elevation differences and wind to nine weights $W_{ij}\ge 0$, the decay $\delta\in(0,1)$ and the threshold of $h$ in every cell. The cellular automaton \eqref{eq:heat}, \eqref{eq:burn} then runs all steps with these coefficients and no further network calls. If the weather changes, the network runs again at each change, for example once per day. The functions $h$ and $\kappa$ are nondecreasing, $g$ is nonincreasing, and none of the network's inputs is fuel, fire or moisture. The model has 5,647 parameters.
+Here $q$ is moisture. The network and the automaton have separate roles (Fig.~\ref{fig:arch}). The network runs once, before the rollout. It maps local elevation differences and wind to nine weights $W_{ij}\ge 0$, the decay $\delta\in(0,1)$ and the threshold of $h$ in every cell. The cellular automaton \eqref{eq:heat}, \eqref{eq:burn} then runs all steps with these coefficients and no further network calls. If the weather changes, the network runs again at each change, for example once per day. The functions $h$ and $\kappa$ are nondecreasing, $g$ is nonincreasing, and none of the network's inputs is fuel, fire or moisture. The model has 5,647 parameters.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Latex[length=1.6mm]}, box/.style={draw, align=center, inner sep=3pt, minimum height=9mm}]
+\node[align=center] (env) at (0,0) {elevation,\\wind};
+\node[box] (net) at (2.15,0) {network\\once per weather};
+\node[box, thick] (ca) at (5.9,0) {cellular automaton\\heat $E$ $\to$ burned $d$\\every step};
+\node[align=center] (fuel) at (4.95,-1.35) {fuel $s$, moisture $q$\\(treatments act here)};
+\node[align=center] (out) at (7.3,-1.35) {fire $f$,\\fuel $u$};
+\draw[->] (env) -- (net);
+\draw[->] (net) -- node[above] {$W\!\ge\!0$} node[below] {$\delta$, $h$} (ca);
+\draw[->] (fuel.north) -- (fuel.north |- ca.south);
+\draw[->] ([xshift=-1.2mm]out.north |- ca.south) -- ([xshift=-1.2mm]out.north);
+\draw[->] ([xshift=1.2mm]out.north) -- ([xshift=1.2mm]out.north |- ca.south);
+\end{tikzpicture}
+\caption{Monotone FC-NCA. Fuel and moisture never enter the network. They reach the automaton only through functions with a fixed sign.}
+\label{fig:arch}
+\end{figure}
 
 Zhenirovskyy et al.~\cite{zhenirovskyy} also use a network to produce the parameters of a cellular automaton, once per day, so this division of work is not our contribution. The difference is architectural. Their network takes fuel type and canopy maps as input, and no sign constraint ties its outputs to fuel, so the architecture gives no guarantee on the response to a fuel treatment. In ours, the network does not see fuel. Fuel enters only through $s$ and the nondecreasing function $\kappa$. This is what the following guarantee rests on.
 
