@@ -142,17 +142,22 @@ def correlation(table: pd.DataFrame, predictor: str, rng: np.random.Generator) -
     x, y = table[predictor].to_numpy(), table.regret.to_numpy()
     groups = [np.flatnonzero(table.sim == s) for s in SIMS]
 
-    def both(y: np.ndarray) -> tuple[float, float]:
-        inside = [np.corrcoef(stats.rankdata(x[g]), stats.rankdata(y[g]))[0, 1] for g in groups]
-        return np.corrcoef(stats.rankdata(x), stats.rankdata(y))[0, 1], float(np.mean(inside))
+    def both(orders: np.ndarray) -> np.ndarray:
+        """(K, n) reorderings of regret -> (K, 2): Spearman over all pairs, and the mean within simulators."""
+        def spearman(g) -> np.ndarray:
+            a, b = stats.rankdata(x[g]), stats.rankdata(y[orders[:, g]], axis=1)
+            a, b = a - a.mean(), b - b.mean(1, keepdims=True)
+            return b @ a / np.sqrt((a @ a) * (b**2).sum(1))
 
-    observed, null = both(y), []
-    for _ in range(PERMUTATIONS):
-        shuffled = y.copy()
+        return np.stack([spearman(np.arange(len(x))), np.mean([spearman(g) for g in groups], axis=0)], axis=1)
+
+    orders = np.tile(np.arange(len(x)), (PERMUTATIONS + 1, 1))  # the first row is the observed order
+    for row in orders[1:]:
         for g in groups:
-            shuffled[g] = y[rng.permutation(g)]
-        null.append(both(shuffled))
-    p = [(np.sum(np.abs([n[k] for n in null]) >= abs(observed[k]) - 1e-9) + 1) / (PERMUTATIONS + 1) for k in (0, 1)]
+            row[g] = rng.permutation(g)
+    rhos = both(orders)
+    observed, null = rhos[0], rhos[1:]
+    p = [(np.sum(np.abs(null[:, k]) >= abs(observed[k]) - 1e-9) + 1) / (PERMUTATIONS + 1) for k in (0, 1)]
     left_out = [stats.spearmanr(*table[table.model != m][[predictor, "regret"]].to_numpy().T)[0]
                 for m in table.model.unique()]
     return dict(predictor=predictor, n=len(table), rho=observed[0], p=p[0], rho_within=observed[1], p_within=p[1],
@@ -178,7 +183,7 @@ def pairs(treatment: str | None = None) -> pd.DataFrame:
         response_error=response.error.mean(), response_bias=response.bias.mean(),
         response_rank_error=1 - response["rank"].mean(), clean_error=1 - clean.iou.mean(),
         pr_auc_error=1 - clean.pr_auc.mean(), wrong_way=wrong.groupby(key).share_more_cells.mean(),
-        tau_error=1 - ranks.groupby(key).tau.mean(), best_rank=ranks.groupby(key).best_rank.mean(),
+        tau=ranks.groupby(key).tau.mean(), tau_error=1 - ranks.groupby(key).tau.mean(), best_rank=ranks.groupby(key).best_rank.mean(),
         fuel_ratio=fuel_ratio(), plan_ratio=(effect + response.bias.mean()) / effect,
     )).drop(index=[(s, "simulator") for s in SIMS], errors="ignore").reset_index()
 

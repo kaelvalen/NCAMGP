@@ -57,7 +57,7 @@ H1 is rejected. It holds in \hOneB{} of 4 comparisons in the base simulator and 
 
 The monotone model does poorly on one treatment. For thinning its regret is \regThinBMono{} and \regThinHMono{} in the two simulators, against \regThinBFc{} and \regThinHFc{} for 8-fire. For firebreaks it is \regFireBMono{} and \regFireHMono{}, against \regFireBFc{} and \regFireHFc{}. It expects thinning to save less than it does: the mean gap for thinning is \gapThinBMono{} and \gapThinHMono{}.
 
-\textit{Masked U-Net (H5), registered and untuned checkpoints only.} The mask blocks fire where fuel is gone but does nothing at 30\% fuel. We expected the U-Net trained with it to plan thinning worse than the monotone model. The difference in regret is \hFiveBReg{} in the base simulator ($p\hFiveBP$) and \hFiveHReg{} in the second, where it has the opposite sign, so the hypothesis fails. For firebreaks we could not show that the two are equivalent within \const{0.02} ($p\hFiveBfP$ and $p\hFiveHfP$). The masked U-Nets were not planned again with tuned checkpoints, so these results say nothing about tuned ones.
+The U-Net trained with the mask, whose mask does nothing at 30\% fuel, did not plan thinning worse than the monotone model in either simulator (H5).\footnote{H5 was tested with the registered, untuned checkpoints only. Difference in regret for thinning: \hFiveBReg{} in the base simulator ($p\hFiveBP$) and \hFiveHReg{} in the second, where the sign is opposite to the hypothesis. For firebreaks, equivalence within \const{0.02} was not shown ($p\hFiveBfP$ and $p\hFiveHfP$).}
 
 The conclusions on H1 and H2 do not depend on the cut-off for a burned cell. With \const{0.05}, \const{0.2}, \const{0.3} or total consumed fuel instead of \const{0.1}, neither holds in either simulator, although some differences in gap change sign.
 
@@ -103,12 +103,54 @@ A larger budget gives the optimizer more chances to find errors of the model. On
 \subsection{Which Errors Go with Poor Plans?}
 \label{sec:predict}
 
-In an exploratory analysis we relate regret to four properties over the 12 pairs of model and simulator (registered setting). The Spearman correlation with regret is \rhoResp{} ($p\pResp$) for the error of the predicted treatment effect on random plans, \rhoRank{} ($p\pRank$) for the error in ranking those plans, \rhoClean{} ($p\pClean$) for one minus validation IoU, and \rhoWrong{} ($p\pWrong$) for the share of wrong-way responses. The $p$-values come from permuting models within each simulator. None of the four is clearly related to regret when the two treatments are averaged.
+We looked for a property of the models that goes with regret, over the 12 pairs of model and simulator (exploratory, registered setting, Table~\ref{tab:predict}). An optimizer needs the right order of plans more than their exact effect, so besides accuracy we measured Kendall's $\tau$ between promised and realized reduction over the 64 random plans of each scenario, and the true rank of the plan that the model likes most. We also measured sensitivity: the change in burned area when all fuel is raised or lowered by 10\%, divided by the same change in the simulator. We computed 27 correlations. None passes a Bonferroni correction, so we describe the pattern and claim no relation.
 
-The treatments differ. For firebreaks, regret rises with the error of the predicted effect (\rhoFireResp{}, $p\pFireResp$) and with the share of wrong-way responses (\rhoFireWrong{}, $p\pFireWrong$), and less clearly with clean error (\rhoFireClean{}, $p\pFireClean$). For thinning we find no relation (\rhoThinResp{}, \rhoThinWrong{} and \rhoThinClean{}). The monotone model has a small error on random thinning plans and still a high regret, so random plans do not show where it fails. These are associations over few models that are not independent, since two share weights, and we did not correct for the number of tests.
-% TODO 24 Dec: check the wording against the tuned models before fixing the narrative.
+\begin{table}[t]
+\caption{Exploratory: Spearman correlation with regret over 12 pairs of model and simulator. No value passes a correction for the 27 correlations computed.}
+\label{tab:predict}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\hline
+Property of the model & Both & Firebreak & Thinning \\
+\hline
+Order of plans ($1-\tau$) & \rhoBothTau & \rhoFireTau & \rhoThinTau \\
+True rank of favorite plan & \rhoBothBest & \rhoFireBest & \rhoThinBest \\
+Error of predicted effect & \rhoBothResp & \rhoFireResp & \rhoThinResp \\
+Wrong-way share & \rhoBothWrong & \rhoFireWrong & \rhoThinWrong \\
+$1-$ validation IoU & \rhoBothClean & \rhoFireClean & \rhoThinClean \\
+Sensitivity to fuel & \rhoBothFuel & \rhoFireFuel & \rhoThinFuel \\
+\hline
+\end{tabular}
+\end{table}
+
+For firebreaks, models with larger response errors and a worse order of plans tend to have more regret. For thinning no property we measured does, and two models show why simple explanations fail. The monotone model orders random thinning plans well ($\tau$ of \tauBMono{} in the base and \tauHMono{} in the second simulator) and has high regret. The unconstrained NCA orders them worst (\tauBUnc{} and \tauHUnc{}) and has about half that regret or less. Low sensitivity does not explain this either. The monotone model reacts less to fuel than the simulators (ratio \frBMono{} and \frHMono{}), so a guaranteed response is not a sensitive one. But the unconstrained NCA reacts even less (\frBUnc{} and \frHUnc{}), and the U-Net trained with the mask reacts about as much as the simulators (\frBTt{} and \frHTt{}) and still plans thinning poorly. Random plans are mostly weak plans, so they may not show how a model orders the strong plans among which an optimizer chooses.
+
+\subsection{The Envelope}
+\label{sec:envelope}
+
+Two rollouts of the monotone model bound the burned fuel of every cell when fuel, moisture and initial fire are uncertain, here by 10\% in every cell. As the theory requires, all sampled rollouts of the model stay inside (32 scenarios, 32 samples each, 5 seeds). The bounds need not contain the simulator. They cover \envB\% of the active cells and steps in the base simulator and \envH\% in the second. The simulator's burned area lies between the two bounds in \envAreaB\% and \envAreaH\% of the samples. The bounds are far apart, but the simulators are at least as sensitive. Run at the same two extremes (exploratory), the second simulator burns \simLowH{} to \simHighH{} cells on average, against \envLowH{} to \envHighH{} in the model, and the base simulator \simLowB{} to \simHighB{}, against \envLowB{} to \envHighB{}. The monotone model thus understates how much less burns under favorable conditions, and its envelope is not a bound on the simulated fire.
+
+Without the guarantee, corner runs are not bounds. We ran 8-fire at all eight corners of the same box and on the same samples (exploratory). The difference has to be read at two levels. For single cells, \spillDraws\% of the samples leave the range of the corner runs by more than \const{0.01} fuel somewhere, by up to \spillWorst{}, but this concerns only \spillCells\% of the active cells and steps. For the total burned area, \spillArea\% of the samples fall outside. The guarantee therefore matters for statements about a given cell.
+% TODO after Ek 9 (numbers pending): keep "The guarantee therefore matters for ... given cell" and add "and not for the total area" only if \spillArea is about 0.
 
 \subsection{Satellite Data}
 \label{sec:wsts}
 
-WildfireSpreadTS~\cite{wsts} has fires at 375\,m resolution with daily weather. We use a fixed subset of 125 fires split by year, with 25 test fires, 5-day rollouts and 5 seeds. On 128$\times$128 cells, FC-NCA + 8-fire reaches a PR-AUC of \wstsFc{} and the U-Net trained with the mask \wstsTt{}. The mean difference per fire is \wstsDiff{} (95\% interval \wstsLo{} to \wstsHi{}, Wilcoxon $p\wstsP$), so we find no significant difference. 8-fire has \wstsParFc{} parameters against \wstsParTt{}, but needs six sequential steps per day. These runs used the settings of an earlier version of this work. Daily weather breaks the assumption behind Proposition 1, so we claim no monotone response here.
+On WildfireSpreadTS~\cite{wsts} (375\,m, daily weather, 25 test fires, 5-day rollouts), 8-fire and the U-Nets reach similar PR-AUC (Table~\ref{tab:wsts}). The mean difference per fire between 8-fire and the U-Net trained with the mask is \wstsDiff{} (95\% interval \wstsLo{} to \wstsHi{}, Wilcoxon $p\wstsP$), so we find no significant difference. These models come from an earlier version of this work and were trained with its protocol, 30 epochs and one learning rate for all; they were neither tuned nor retrained for this study. Daily weather breaks the assumption behind Proposition 1, so we claim no monotone response here.
+
+\begin{table}[t]
+\caption{WildfireSpreadTS, 128$\times$128 cells, 5 seeds, earlier training protocol. Re-burn: false alarms on burned pixels.}
+\label{tab:wsts}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\hline
+Model & Parameters & PR-AUC & F1 & Re-burn (\%) \\
+\hline
+FC-NCA + 8-fire & \wstsParFc & \wstsFc & \wstsFFc & \wstsRFc \\
+U-Net & \wstsParNo & \wstsNo & \wstsFNo & \wstsRNo \\
+U-Net, trained mask & \wstsParTt & \wstsTt & \wstsFTt & \wstsRTt \\
+\hline
+\end{tabular}
+\end{table}
