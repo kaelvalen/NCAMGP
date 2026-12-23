@@ -41,6 +41,8 @@ def macro(spec: pd.Series, root: Path) -> str:
         raise ValueError(f"{spec['name']}: `{spec['where']}` selects {len(table)} rows")
     value = float(table.iloc[0][spec.column]) * float(spec.scale)
     text = f"{value:,.{int(spec.digits)}f}"
+    if not text.strip("-0.,"):  # no "-0.00"
+        text = text.lstrip("-")
     if is_p:
         text = "<0.001" if value < 0.001 else "=" + text
     elif text.startswith("-"):

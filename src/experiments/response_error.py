@@ -3,7 +3,10 @@
 Response error is |promised - realized| per plan, on the 64 random plans per scenario of the main run, as a
 fraction of the untreated burn. It is set against regret over 12 model and simulator pairs, next to clean
 accuracy (validation) and the share of wrong-way responses. Planned after the main results were read.
+Amendment 10 adds the ranking of the random plans: Kendall's tau-b between promised and realized reduction, and the
+true rank (1 is best) of the plan the model likes most.
 Usage: uv run python -m src.experiments.response_error measure   (GPU, once)
+       uv run python -m src.experiments.response_error rank      (GPU, once)
        uv run python -m src.experiments.response_error relate
 """
 
@@ -25,7 +28,7 @@ from src.models.reachability import PostHocReachabilityWrapper
 ROOT = Path("results/planning")
 SIMS = ("base", "heat")
 MODELS = ("mono", "fc8", "unc", "unet", "unet_ph", "unet_tt")
-PREDICTORS = ("response_error", "response_rank_error", "clean_error", "pr_auc_error", "wrong_way")
+PREDICTORS = ("response_error", "response_rank_error", "clean_error", "pr_auc_error", "wrong_way", "tau_error", "best_rank")
 PERMUTATIONS = 20_000
 
 
@@ -66,6 +69,39 @@ def measure(device) -> None:
     pd.DataFrame(clean).to_csv(ROOT / "posthoc_clean_val.csv", index=False)
 
 
+def ranking(objective: torch.Tensor, promised: torch.Tensor, real: torch.Tensor) -> dict:
+    """One scenario. objective is what the planner maximizes: reduction in cells, ties broken by fuel."""
+    if real.std() == 0:  # no plan matters here, so there is nothing to rank
+        return dict(tau=float("nan"), best_rank=float("nan"))
+    tau = stats.kendalltau(promised, real)[0] if promised.std() > 0 else 0.0
+    return dict(tau=tau, best_rank=stats.rankdata(-real.numpy())[int(objective.argmax())])
+
+
+@torch.no_grad()
+def rank(device) -> None:
+    rows, saved = [], {}
+    for name in SIMS:
+        sim = ex.simulator(name)
+        scen = ex.build_scenarios(sim, ex.TEST_SEED, 32, device)
+        plans = torch.stack([torch.rand(ex.N_RANDOM, 12, generator=torch.Generator().manual_seed(s))[:64]
+                             for s in scen.seeds]).to(device)
+        truth = {t: ex.Evaluator(ex.simulator_rollout(sim, scen), scen, r)(plans)[1].cpu()
+                 for t, r in ex.RATIOS.items()}
+        saved |= {f"{name}/simulator/{t}": v for t, v in truth.items()}
+        for model_name in MODELS:
+            for seed in ex.SEEDS:
+                model = ex._load("unet" if model_name == "unet_ph" else model_name, name, seed, device)
+                rollout = ex.model_rollout(model, scen, model_name == "unet_ph")
+                for treatment, ratio in ex.RATIOS.items():
+                    objective, promised = (v.cpu() for v in ex.Evaluator(rollout, scen, ratio)(plans))
+                    saved[f"{name}/{model_name}/{seed}/{treatment}"] = promised
+                    rows += [dict(sim=name, model=model_name, seed=seed, treatment=treatment, scenario=s)
+                             | ranking(objective[i], promised[i], truth[treatment][i]) for i, s in enumerate(scen.seeds)]
+            print(name, model_name, flush=True)
+    torch.save(saved, ex.OUT / "random_plan_effects.pt")
+    pd.DataFrame(rows).to_csv(ROOT / "random_ranking_exploratory.csv", index=False)
+
+
 def correlation(table: pd.DataFrame, predictor: str, rng: np.random.Generator) -> dict:
     """Spearman over all pairs, and the mean of the two within-simulator values.
 
@@ -97,8 +133,9 @@ def pairs(treatment: str | None = None) -> pd.DataFrame:
         return pd.concat([pd.read_csv(ROOT / f"{s}_{suffix}.csv").assign(sim=s) for s in SIMS])
 
     runs, wrong, response = load("exploitation"), load("model_wrong_way"), pd.read_csv(ROOT / "response_error_exploratory.csv")
+    ranks = pd.read_csv(ROOT / "random_ranking_exploratory.csv")
     if treatment:
-        runs, wrong, response = (t[t.treatment == treatment] for t in (runs, wrong, response))
+        runs, wrong, response, ranks = (t[t.treatment == treatment] for t in (runs, wrong, response, ranks))
     clean = pd.concat([load("clean_val"), pd.read_csv(ROOT / "posthoc_clean_val.csv")])
     key = ["sim", "model"]
     response, clean = response.groupby(key), clean.groupby(key)
@@ -107,6 +144,7 @@ def pairs(treatment: str | None = None) -> pd.DataFrame:
         response_error=response.error.mean(), response_bias=response.bias.mean(),
         response_rank_error=1 - response["rank"].mean(), clean_error=1 - clean.iou.mean(),
         pr_auc_error=1 - clean.pr_auc.mean(), wrong_way=wrong.groupby(key).share_more_cells.mean(),
+        tau_error=1 - ranks.groupby(key).tau.mean(), best_rank=ranks.groupby(key).best_rank.mean(),
     )).drop(index=[(s, "simulator") for s in SIMS], errors="ignore").reset_index()
 
 
@@ -119,14 +157,17 @@ def relate() -> None:
         rows += [dict(treatment=label) | correlation(table, p, np.random.default_rng(0)) for p in PREDICTORS]
     pd.concat(tables).to_csv(ROOT / "response_pairs_exploratory.csv", index=False)
     result = pd.DataFrame(rows)
+    for p in ("p", "p_within"):
+        result[f"{p}_bonferroni"] = (result[p] * len(result)).clip(upper=1)
     result.to_csv(ROOT / "response_correlations_exploratory.csv", index=False)
     print(pd.concat(tables).round(4).to_string(index=False), "\n\n", result.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("mode", choices=["measure", "relate"])
-    if parser.parse_args().mode == "measure":
-        measure(torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+    parser.add_argument("mode", choices=["measure", "rank", "relate"])
+    mode = parser.parse_args().mode
+    if mode in ("measure", "rank"):
+        dict(measure=measure, rank=rank)[mode](torch.device("cuda" if torch.cuda.is_available() else "cpu"))
     else:
         relate()

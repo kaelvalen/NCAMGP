@@ -39,3 +39,13 @@ def test_best_setting_uses_pr_auc_and_drops_diverged_or_unfinished_settings():
                  for s in range(seeds)]
     best = best_settings(pd.DataFrame(rows))
     assert (best.lr["m"], best.epochs["m"]) == (3e-3, 180)
+
+
+def test_ranking_reads_the_plan_the_model_likes_most():
+    from src.experiments.response_error import ranking
+
+    real = torch.tensor([0.0, 0.1, 0.2, 0.3])
+    assert ranking(real, real, real) == dict(tau=1.0, best_rank=1.0)
+    assert ranking(-real, -real, real) == dict(tau=-1.0, best_rank=4.0)
+    assert ranking(real, torch.zeros(4), real) == dict(tau=0.0, best_rank=1.0)  # fuel breaks the tie
+    assert ranking(real, real, torch.zeros(4))["tau"] != 0  # nan: no plan matters
