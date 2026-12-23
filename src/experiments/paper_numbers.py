@@ -44,7 +44,8 @@ def macro(spec: pd.Series, root: Path) -> str:
     if not text.strip("-0.,"):  # no "-0.00"
         text = text.lstrip("-")
     if is_p:
-        text = "<0.001" if value < 0.001 else "=" + text
+        smallest = 10 ** -int(spec.digits)
+        text = f"<{smallest:g}" if value < smallest else "=" + text
     elif text.startswith("-"):
         text = f"\\ensuremath{{{text}}}"
     return f"\\newcommand{{\\{spec['name']}}}{{{text}}}"

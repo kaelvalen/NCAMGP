@@ -49,3 +49,15 @@ def test_ranking_reads_the_plan_the_model_likes_most():
     assert ranking(-real, -real, real) == dict(tau=-1.0, best_rank=4.0)
     assert ranking(real, torch.zeros(4), real) == dict(tau=0.0, best_rank=1.0)  # fuel breaks the tie
     assert ranking(real, real, torch.zeros(4))["tau"] != 0  # nan: no plan matters
+
+
+def test_spill_counts_only_what_leaves_the_corner_runs():
+    from src.experiments.envelope_corners import CORNERS, spill
+
+    corners = torch.stack([torch.full((1, 1, 2, 2), v) for v in (0.6, 0.2)]).double()
+    draws = torch.stack([torch.full((1, 1, 2, 2), v) for v in (0.4, 0.4)]).double()
+    assert spill(corners, draws)["draws_out"] == 0
+    draws[1, 0, 0, 0, 0] = 0.7
+    out = spill(corners, draws)
+    assert out["draws_out"] == 0.5 and out["cells_out"] == 1 / 8 and abs(out["worst"] - 0.1) < 1e-6
+    assert len(set(CORNERS)) == 8
