@@ -56,10 +56,13 @@ def main() -> None:
                             _train_synthetic_generic(build, name, cell_config(cfg, lr, epochs), train, val,
                                                      folder, device, seed, skip_existing=done.exists())
                         except RuntimeError as error:  # a high rate may diverge: keep the best epoch before it
-                            if "Non-finite loss" not in str(error) or not path.exists():
+                            if "Non-finite loss" not in str(error):
                                 raise
                             print(error, flush=True)
                         done.touch()
+                    if not path.exists():  # diverged before the first checkpoint
+                        rows.append(dict(model=name, lr=lr, epochs=epochs, seed=seed))
+                        continue
                     pred, ckpt = predict(build, path, data)
                     threshold = tune(pred, truth)
                     rows.append(dict(
@@ -68,7 +71,9 @@ def main() -> None:
                         iou_fixed=float(scenario_iou(pred, truth, BURNING).mean()),
                         pr_auc=average_precision_score((truth >= BURNING).flatten().cpu(), pred.flatten().cpu())))
                     pd.DataFrame(rows).to_csv(f"results/planning/{args.sim}_sweep_exploratory.csv", index=False)
-    cells = pd.DataFrame(rows).groupby(["model", "lr", "epochs"], sort=False)[["iou", "pr_auc", "iou_fixed"]].mean().reset_index()
+    # A setting with a diverged seed has no mean, so it cannot be chosen as a model's best.
+    cells = pd.DataFrame(rows).groupby(["model", "lr", "epochs"], sort=False)[["iou", "pr_auc", "iou_fixed"]].agg(
+        lambda v: v.mean(skipna=False)).reset_index()
     print(cells.round(4).to_string(index=False))
     registered = cells[(cells.lr == REGISTERED[0]) & (cells.epochs == REGISTERED[1])].set_index("model")
     best = cells.loc[cells.groupby("model", sort=False).iou.idxmax()].set_index("model")
