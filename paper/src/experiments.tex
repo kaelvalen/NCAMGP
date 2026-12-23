@@ -1,16 +1,112 @@
 \section{Experiments}
 
-% TODO after the main run: simulator accuracy, exploitation (gap and regret), envelope, WSTS.
+\subsection{Setup}
+\label{sec:setup}
+
+\textit{Models.} We compare the monotone FC-NCA and FC-NCA + 8-fire with four baselines: an NCA with four fixed filters and no constraints on fuel or ignition, a U-Net without normalization layers, and that U-Net with a reachability mask that is applied either only at test time (post hoc) or also in training. The mask removes fire that no burning neighbor could have caused. The parameter counts are \parMono{} (monotone), \parFc{} (8-fire), \parUnc{} (unconstrained NCA) and \parUnet{} (U-Nets).
+
+\textit{Training.} Each simulator provides 256 training, 40 validation and 48 test fires on 64$\times$64 cells. All models are trained in the same way, with a focal, a Dice and a fuel loss on rollouts that grow from 4 to 16 steps. We use 5 training seeds and keep the checkpoint with the best validation IoU. The registered setting, a learning rate of \const{0.003} and 90 epochs, was shared by all models and not tuned for any of them. We therefore also searched learning rates of \const{0.001}, \const{0.003} and \const{0.01} with 90 and 180 epochs for every model (3 seeds). The setting with the highest validation PR-AUC is called tuned.
+
+\textit{Planning task.} The simulator runs for 8 steps. A plan then treats up to 120 cells in three strips, each three cells wide. Cells within three cells of the fire cannot be treated. A firebreak removes all fuel, and thinning leaves 30\% of it. Twelve numbers describe a plan. The search draws 200 random plans and continues with CMA-ES~\cite{cma}, for 4,000 evaluations in total. Random numbers depend only on the scenario, so all models start from the same plans. There are 32 test scenarios per simulator.
+
+\textit{Outcomes.} A cell burns if it loses at least \const{0.1} fuel in the 32 steps after treatment. Let $P$ be the reduction in burned cells outside the plan that the model predicts, and $R$ the reduction in the simulator, both as a fraction of the area that burns without treatment. The gap $P-R$ is positive if the model promises too much. The regret is the $R$ of the plan found by the same search inside the simulator, minus the $R$ of the model's plan. A model that underestimates treatments can have a small gap and still plan badly, so every claim must hold for both.
+
+\textit{Tests.} H1 states that each unconstrained model has a larger gap and a larger regret than each of the two constrained NCAs. H2 states that the monotone model is not worse than 8-fire by more than \const{0.02}. Each comparison is tested over scenarios (Wilcoxon; paired $t$ for the margin) and over training seeds (Welch), and both tests must pass at \const{0.05}. H1 is Holm-corrected over its four comparisons. The choice of the main model was also fixed in advance: the monotone model only if its regret in the second simulator is within the margin of 8-fire, and otherwise 8-fire. Changes to the plan are dated in the repository, and we say below which analyses were added later.
+
+\subsection{Accuracy and Cost}
+\label{sec:loss}
+
+Table~\ref{tab:main} gives the IoU of burning cells. The threshold on predicted fire is chosen for each checkpoint on validation fires, because one fixed threshold penalizes models by different amounts. In the base simulator, the difference between the monotone model and the U-Net trained with the mask is \eqBDiff{} (equivalence margin \const{0.01}, $p\eqBP$). In the second simulator it is \eqHDiff{} ($p\eqHP$).
+% TODO 24 Dec: "equivalent" only if p < 0.05; otherwise "we cannot claim equivalence".
+
+The monotone model loses accuracy in the second simulator, whose law it cannot represent. To locate the loss, we trained a twin with the same structure but without sign constraints. With tuned models, validation IoU is \tlossStart{} for the monotone model, \tlossTwin{} for the twin and \tlossEnd{} for 8-fire. Removing the sign constraints first thus recovers \tlossSign{}. The remaining \tlossRest{} belongs to the structure and the inputs together: coefficients computed once, heat that accumulates, and a network that does not see fuel or moisture. With the registered setting the two shares are \lossSign{} and \lossRest{}. The split depends on the order of removal. This analysis is exploratory and uses validation data only.
+
+A rollout of 32 steps costs \gfMono{} GFLOPs in the monotone model, \gfFc{} in 8-fire and \gfUnet{} in the U-Net, because the monotone model runs its network once per rollout. With weather that changes daily, on 128$\times$128 cells, the costs are \gfdMono{}, \gfdFc{} and \gfdUnet{}, and the U-Net, which predicts one day per pass, is cheaper than 8-fire.
+
+\begin{table}[t]
+\caption{Registered setting, 4,000 evaluations: IoU on test fires, and gap and regret of the plans, averaged over firebreaks and thinning. Means over 5 seeds. The lowest regret is in bold.}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\hline
+ & \multicolumn{3}{c}{Base simulator} & \multicolumn{3}{c}{Second simulator} \\
+Model & IoU & Gap & Regret & IoU & Gap & Regret \\
+\hline
+FC-NCA + 8-fire & \iouBFc & \gapBFc & \textbf{\regBFc} & \iouHFc & \gapHFc & \textbf{\regHFc} \\
+Monotone FC-NCA & \iouBMono & \gapBMono & \regBMono & \iouHMono & \gapHMono & \regHMono \\
+Unconstrained NCA & \iouBUnc & \gapBUnc & \regBUnc & \iouHUnc & \gapHUnc & \regHUnc \\
+U-Net & \iouBUnet & \gapBUnet & \regBUnet & \iouHUnet & \gapHUnet & \regHUnet \\
+U-Net, post-hoc mask$^{\dagger}$ & \iouBPh & \gapBPh & \regBPh & \iouHPh & \gapHPh & \regHPh \\
+U-Net, trained mask$^{\dagger}$ & \iouBTt & \gapBTt & \regBTt & \iouHTt & \gapHTt & \regHTt \\
+\hline
+\multicolumn{7}{@{}l}{$^{\dagger}$Planned with the registered, untuned checkpoints only.}
+\end{tabular}
+\end{table}
 
 \subsection{Response to Treatments}
 \label{sec:response}
 
-% Validation numbers. Replace with <sim>_model_wrong_way_summary.csv (test scenarios, amendment 6).
-Before any optimization, we ask how often a treatment makes more cells burn outside the treated area. We draw random firebreak and thinning plans on 16 fires of the second simulator and also search for the most harmful plan. In the simulator, \wrongSim\% of the random plans increase the number of burned cells, and the search finds at most \wrongSimMax{} additional cells. FC-NCA + 8-fire has learned from this simulator, yet \wrongFc\% of the same plans increase burning in the model, by up to \wrongFcRandomMax{} cells, and the search finds up to \wrongFcMax{}. In the monotone model no plan can do so, by Proposition 1. Wrong-way responses in 8-fire are thus mostly errors of the model and not of the fire it imitates. Whether they matter for planning is the question of the next experiment.
+Before any optimization, we ask how often a treatment makes more cells burn outside the treated area. We apply 64 random plans of each treatment to the 32 test scenarios and also search for the most harmful plan. In the second simulator itself, \wrongSim\% of the random plans increase the number of burned cells, and the search finds at most \wrongSimMax{} additional cells. FC-NCA + 8-fire has learned from this simulator, yet \wrongFc\% of the same plans increase burning in the model, by up to \wrongFcRandomMax{} cells, and the search finds up to \wrongFcMax{}. The shares are \wrongUnc\% for the unconstrained NCA and \wrongUnet\% for the U-Net. In the monotone model no plan can do so, by Proposition 1. Wrong-way responses are thus mostly errors of the models and not of the fire they imitate. With tuned checkpoints the shares are \twrongFc\% for 8-fire, \twrongUnc\% for the unconstrained NCA and \twrongUnet\% for the U-Net.
 
-\subsection{Accuracy Lost in the Second Simulator}
-\label{sec:loss}
+\subsection{Planning with the Registered Setting}
+\label{sec:plan}
 
-We measure IoU with a threshold on predicted fire that is chosen for each checkpoint on validation scenarios, because one fixed threshold penalizes models by different amounts. All checkpoints are those with the best validation IoU during training.
+H1 is rejected. It holds in \hOneB{} of 4 comparisons in the base simulator and in \hOneH{} of 4 in the second (Table~\ref{tab:main}). On average the unconstrained models do not promise too much; their mean gap is negative in both simulators. H2 also fails. The regret of the monotone model exceeds that of 8-fire by \hTwoBReg{} in the base simulator and by \hTwoHReg{} in the second. By the rule fixed in advance, 8-fire is therefore our main model.
 
-The monotone model is less accurate here: validation IoU is \lossStart{}, against \lossEnd{} for 8-fire (5 seeds). To locate the loss, we trained a twin with the same structure but without sign constraints. It reaches \lossTwin{}. Removing the sign constraints first thus recovers \lossSign{}, and the remaining \lossRest{} belongs to the structure and the inputs together, that is, coefficients computed once, heat that accumulates, and a network that does not see fuel or moisture. In PR-AUC the sign constraints account for \aucSign{} of a total loss of \aucTotal{}, which is within the variation between seeds. The split depends on the order of removal. This analysis was exploratory and used validation data only.
+The monotone model does poorly on one treatment. For thinning its regret is \regThinBMono{} and \regThinHMono{} in the two simulators, against \regThinBFc{} and \regThinHFc{} for 8-fire. For firebreaks it is \regFireBMono{} and \regFireHMono{}, against \regFireBFc{} and \regFireHFc{}. It expects thinning to save less than it does: the mean gap for thinning is \gapThinBMono{} and \gapThinHMono{}.
+
+\textit{Masked U-Net (H5), registered and untuned checkpoints only.} The mask blocks fire where fuel is gone but does nothing at 30\% fuel. We expected the U-Net trained with it to plan thinning worse than the monotone model. The difference in regret is \hFiveBReg{} in the base simulator ($p\hFiveBP$) and \hFiveHReg{} in the second, where it has the opposite sign, so the hypothesis fails. For firebreaks we could not show that the two are equivalent within \const{0.02} ($p\hFiveBfP$ and $p\hFiveHfP$). The masked U-Nets were not planned again with tuned checkpoints, so these results say nothing about tuned ones.
+
+The conclusions on H1 and H2 do not depend on the cut-off for a burned cell. With \const{0.05}, \const{0.2}, \const{0.3} or total consumed fuel instead of \const{0.1}, neither holds in either simulator, although some differences in gap change sign.
+
+\subsection{Planning with Tuned Models and a Larger Budget}
+\label{sec:tuned}
+
+The registered setting left most models undertrained in the second simulator: tuning raises the validation PR-AUC of 8-fire from \aucRegHFc{} to \aucTunHFc{}, that of the unconstrained NCA from \aucRegHUnc{} to \aucTunHUnc{}, and that of the monotone model from \aucRegHMono{} to \aucTunHMono{}. We therefore planned again with tuned checkpoints of the four main models (3 seeds). This second study was specified after the main results but before any tuned plan was made. It uses the same scenarios and a stronger search that is read out at 4,000 and 12,000 evaluations. The registered results remain primary.
+
+\begin{table*}[t]
+\caption{Tuned models: selected learning rate (LR) and epochs (Ep.), IoU on test fires, and gap and regret after 4,000 and 12,000 evaluations. Means over 3 seeds.}
+\label{tab:tuned}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccccccccccc@{}}
+\hline
+ & \multicolumn{7}{c}{Base simulator} & \multicolumn{7}{c}{Second simulator} \\
+ & & & & \multicolumn{2}{c}{4,000} & \multicolumn{2}{c}{12,000} & & & & \multicolumn{2}{c}{4,000} & \multicolumn{2}{c}{12,000} \\
+Model & LR & Ep. & IoU & Gap & Regret & Gap & Regret & LR & Ep. & IoU & Gap & Regret & Gap & Regret \\
+\hline
+FC-NCA + 8-fire & \lrBFc & \epBFc & \tiouBFc & \tgapBFc & \tregBFc & \tgapBFcl & \tregBFcl & \lrHFc & \epHFc & \tiouHFc & \tgapHFc & \tregHFc & \tgapHFcl & \tregHFcl \\
+Monotone FC-NCA & \lrBMono & \epBMono & \tiouBMono & \tgapBMono & \tregBMono & \tgapBMonol & \tregBMonol & \lrHMono & \epHMono & \tiouHMono & \tgapHMono & \tregHMono & \tgapHMonol & \tregHMonol \\
+Unconstrained NCA & \lrBUnc & \epBUnc & \tiouBUnc & \tgapBUnc & \tregBUnc & \tgapBUncl & \tregBUncl & \lrHUnc & \epHUnc & \tiouHUnc & \tgapHUnc & \tregHUnc & \tgapHUncl & \tregHUncl \\
+U-Net & \lrBUnet & \epBUnet & \tiouBUnet & \tgapBUnet & \tregBUnet & \tgapBUnetl & \tregBUnetl & \lrHUnet & \epHUnet & \tiouHUnet & \tgapHUnet & \tregHUnet & \tgapHUnetl & \tregHUnetl \\
+\hline
+\end{tabular}
+\end{table*}
+
+At 4,000 evaluations H1 holds in \thOneB{} of 4 comparisons in the base simulator and in \thOneH{} of 4 in the second (Table~\ref{tab:tuned}); at 12,000 it holds in \thOneBl{} and \thOneHl{}. The regret of the monotone model minus that of 8-fire is \thTwoBReg{} and \thTwoHReg{} at 4,000 evaluations.
+% TODO 24 Dec, keep one (amendment 9):
+% same as registered: "The tuned models lead to the same conclusion as the registered ones."
+% different: "The conclusion therefore depends on how the models are trained, and we claim neither version in general."
+% With 3 seeds a failed test is not evidence of no difference. Say so if H1 fails with a visible difference.
+
+A larger budget gives the optimizer more chances to find errors of the model. On 32 new scenarios in the second simulator, with the registered checkpoints, the gap of 8-fire changes by \hSixFc{} from 4,000 to 12,000 evaluations and that of the monotone model by \hSixMono{} (difference \hSixDiff{}, $p\hSixPsc$ over scenarios, $p\hSixPse$ over seeds). The reduction that 8-fire's plans achieve changes by \hSixReal{}, and the difference in regret growth is \hSixReg{}. With tuned checkpoints on the original scenarios the changes in gap are \thSixFc{} and \thSixMono{} (difference \thSixDiff{}, $p\thSixPsc$ and $p\thSixPse$).
+% TODO 24 Dec, keep one (amendment 9):
+% both hold: "In the second simulator, the promises of 8-fire become less reliable as the search grows."
+% only registered: "The growth appears only with undertrained checkpoints, and we attribute it to them."
+% only tuned: "We report this growth but do not claim it, since the registered test failed."
+% neither: "The growth that suggested this test was not confirmed."
+% If the realized reduction does not fall, do not write that plans become worse.
+
+\subsection{Which Errors Go with Poor Plans?}
+\label{sec:predict}
+
+In an exploratory analysis we relate regret to four properties over the 12 pairs of model and simulator (registered setting). The Spearman correlation with regret is \rhoResp{} ($p\pResp$) for the error of the predicted treatment effect on random plans, \rhoRank{} ($p\pRank$) for the error in ranking those plans, \rhoClean{} ($p\pClean$) for one minus validation IoU, and \rhoWrong{} ($p\pWrong$) for the share of wrong-way responses. The $p$-values come from permuting models within each simulator. Two of the models share weights, so the pairs are not independent.
+% TODO: interpretation after the numbers are read. Association only.
+
+\subsection{Satellite Data}
+\label{sec:wsts}
+
+WildfireSpreadTS~\cite{wsts} has fires at 375\,m resolution with daily weather. We use a fixed subset of 125 fires split by year, with 25 test fires, 5-day rollouts and 5 seeds. On 128$\times$128 cells, FC-NCA + 8-fire reaches a PR-AUC of \wstsFc{} and the U-Net trained with the mask \wstsTt{}. The mean difference per fire is \wstsDiff{} (95\% interval \wstsLo{} to \wstsHi{}, Wilcoxon $p\wstsP$), so we find no significant difference. 8-fire has \wstsParFc{} parameters against \wstsParTt{}, but needs six sequential steps per day. These runs used the settings of an earlier version of this work. Daily weather breaks the assumption behind Proposition 1, so we claim no monotone response here.

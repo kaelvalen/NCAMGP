@@ -31,6 +31,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sim", choices=["base", "heat"], required=True)
     parser.add_argument("--smoke", action="store_true", help="read the pipeline-check plans")
+    parser.add_argument("--tuned", action="store_true", help="only the models, with the checkpoints of amendment 9")
     args = parser.parse_args()
     tag, first, count = ("_smoke", ex.SMOKE_SEED, 1) if args.smoke else ("", ex.TEST_SEED, 32)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -43,9 +44,9 @@ def main() -> None:
     # Same generator as ex.optimize, so these are the 64 random plans of the main run.
     random = torch.stack([torch.rand(ex.N_RANDOM, 12, generator=torch.Generator().manual_seed(s))[:64]
                           for s in scen.seeds])
-    saved = torch.load(ex.OUT / args.sim / f"plans{tag}.pt", weights_only=True)
+    saved = {} if args.tuned else torch.load(ex.OUT / args.sim / f"plans{tag}.pt", weights_only=True)
     rows = []
-    for treatment, ratio in ex.RATIOS.items():
+    for treatment, ratio in {} if args.tuned else ex.RATIOS.items():
         sources: dict[str, list] = {"random": [random]}
         for key, plans in saved.items():  # "oracle/<treatment>" or "<model>/<seed>/<treatment>"
             if key.endswith("/" + treatment):
@@ -59,13 +60,18 @@ def main() -> None:
             rows.append(dict(sim=args.sim, treatment=treatment, source=source)
                         | response(base[idx], after, mask))
             print(rows[-1], flush=True)
-    ex._write(Path(f"results/planning/{args.sim}_simulator_wrong_way{tag}.csv"), rows)
+    if rows:
+        ex._write(Path(f"results/planning/{args.sim}_simulator_wrong_way{tag}.csv"), rows)
 
     # Amendment 6: the same random plans inside each model, and a search for harmful plans.
     worlds = [("simulator", "", rollout)]
-    for name in ("mono", "fc8", "unc", "unet", "unet_ph", "unet_tt"):
-        for seed in (42,) if args.smoke else ex.SEEDS:
-            model = ex._load("unet" if name == "unet_ph" else name, args.sim, seed, device)
+    if args.tuned:
+        tag = "_tuned"
+        best = ex.best_settings(pd.read_csv(f"results/planning/{args.sim}_sweep_exploratory.csv"))
+    for name in ("mono", "fc8", "unc", "unet") + (() if args.tuned else ("unet_ph", "unet_tt")):
+        for seed in (42,) if args.smoke else ex.SWEEP_SEEDS if args.tuned else ex.SEEDS:
+            path = ex.checkpoint(args.sim, name, best.lr[name], int(best.epochs[name]), seed) if args.tuned else None
+            model = ex._load("unet" if name == "unet_ph" else name, args.sim, seed, device, path)
             worlds.append((name, seed, ex.model_rollout(model, scen, name == "unet_ph")))
     rows = []
     for name, seed, world in worlds:

@@ -42,3 +42,10 @@ def test_macros_come_from_one_cell_and_typed_decimals_are_caught(tmp_path):
         macro(spec, tmp_path)
     tex = "\\begin{document} \\iouA, 97.9\\% \\const{0.30} \\includegraphics[width=0.8\\textwidth]{x}"
     assert typed_decimals(tex) == ["97.9"]
+
+
+def test_missing_file_is_pending_and_true_rows_are_counted(tmp_path):
+    (tmp_path / "h.csv").write_text("h,supported\nH1,True\nH1,False\nH1,True\nH2,True\n")
+    spec = pd.Series(dict(name="n", file="h.csv", where="h=H1", column="count:supported", scale="1", digits="0"))
+    assert macro(spec, tmp_path) == "\\newcommand{\\n}{2}"
+    assert macro(spec.replace("h.csv", "later.csv"), tmp_path) == "\\newcommand{\\n}{\\pending}"

@@ -21,7 +21,7 @@ Each cell $i$ holds fire $f\in[0,1]$ and remaining fuel $u\in[0,1]$. Elevation, 
 d_t &= m_t\, r_t\, u_t, & u_{t+1} &= u_t - d_t, \label{eq:fuel}\\
 f_{t+1} &= (1-\delta)\, f_t + d_t, \label{eq:fire}
 \end{align}
-where $r_t,\delta\in(0,1)$ are network outputs and $m_t$ is 1 only if fire is present in the 3$\times$3 neighborhood. Fuel therefore cannot become negative or grow back, and fire cannot start away from fire. Our baseline version, FC-NCA + 8-fire, predicts $r_t$ from fixed gradient filters and eight learned 3$\times$3 kernels on the fire channel. It was first built as a control and was kept under a rule fixed in advance. These constraints do not fix how the model responds to a treatment: removing fuel may still increase the predicted burned area elsewhere.
+where $r_t,\delta\in(0,1)$ are network outputs and $m_t$ is 1 only if fire is present in the 3$\times$3 neighborhood. Fuel therefore cannot become negative or grow back, and fire cannot start away from fire. The version used here, FC-NCA + 8-fire, predicts $r_t$ from fixed gradient filters and eight learned 3$\times$3 kernels on the fire channel. It was first built as a control and was kept under a rule fixed in advance. These constraints do not fix how the model responds to a treatment: removing fuel may still increase the predicted burned area elsewhere.
 
 \subsection{Monotone FC-NCA}
 \label{sec:mono}

@@ -1,0 +1,15 @@
+\section{Introduction}
+
+Fire managers clear or thin fuel before a fire arrives, and they must choose where. A learned fire model can score many candidate plans, so it is natural to put one inside an optimizer. This changes what the model has to get right. A forecast is judged on fires like those in the training data. An optimizer looks for the plan with the best predicted outcome, and that may be a plan for which the model is wrong.
+
+One kind of error looks especially harmful. In our tests, learned models sometimes predict that removing fuel makes more cells burn outside the treated area, in \wrongFc\% to \wrongUnet\% of random plans for three of them, although the simulator they were trained on almost never does so. Constraints on fuel and local ignition do not prevent this. A model could be built so that less fuel never leads to more burning. The question is whether that guarantee also leads to better plans.
+
+We test this with a planner that places firebreaks and thinned strips inside six learned models and then measures each plan in the simulator. We compare what the model promised with what the plan achieved, and with the plan found by the same search in the simulator itself. The hypotheses, tests and margins were registered before any planner run. We expected models without constraints to promise too much and to plan worse. The registered tests did not support this.
+
+This paper makes three contributions:
+\begin{itemize}
+\item A monotone neural cellular automaton in which less fuel never leads to more burned fuel in any cell, with a proof, and two examples that show how changing weather or leaking heat breaks the property.
+\item A registered planning experiment in two simulators with different burn laws, which separates the promise of a plan from its result. In these two simulators and with 4,000 evaluations per search, the guarantee did not improve the plans.
+\item A repetition with tuned models and a larger search budget, and an exploratory analysis of which model errors go together with poor plans.
+\end{itemize}
+% TODO 24 Dec: one closing sentence with the answer from Sections IV-E and IV-F. Do not fix the narrative before that.
