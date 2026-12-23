@@ -4,6 +4,15 @@
 The guarantee does what the theorem says. No plan backfires inside the monotone model, and its corner runs bound its own output in every cell. In these two simulators and at 4,000 evaluations this did not make its plans better.
 % TODO 24 Dec: one sentence on whether the tuned models agree (amendment 9).
 
+% \budgetclaim is set in draft.tex. The gap of the monotone model is constant, not its promise, which grows with the result.
+\if y\budgetclaim
+The guarantee was related to the promise and not to the plan. In the second simulator, a stronger search makes 8-fire promise more than its plans deliver, while the gap of the monotone model stays constant and negative. The plans of both improve. A promise matters by itself, because it is compared with the cost of a treatment. If it is too high, a treatment may be paid for that is not worth its cost; if it is too low, a useful one may be rejected. An error that does not depend on the search is easier to correct, but we did not test a correction.
+\else\if n\budgetclaim
+With the registered checkpoints, a stronger search widened the gap of 8-fire and not that of the monotone model. Tuned checkpoints did not confirm this, so we do not count it as a benefit of the guarantee.
+\else
+\pending{} (promise and budget, two versions written)
+\fi\fi
+
 \if y\strongorder
 What went with good plans for thinning was the order of plans, but only in the region where the planner works. On random plans, which are mostly weak, the order did not go with regret. On strong plans, chosen by other models or by the search in the simulator, it did (\rhoThinStrong{} for $1-\tau$ and regret). Clean accuracy, response error and sensitivity showed no such pattern. This is an association over 12 pairs of model and simulator. It suggests testing a surrogate on plans that an optimizer would choose, and not only on held-out fires or random treatments.
 \else\if n\strongorder

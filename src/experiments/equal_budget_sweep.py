@@ -102,6 +102,7 @@ def main() -> None:
     for column in ("pr_auc", "iou"):
         ranks[f"rank_{column}_registered"] = ranks[f"{column}_registered"].rank(ascending=False)
         ranks[f"rank_{column}"] = ranks[column].rank(ascending=False)
+    ranks["iou_behind_best"] = ranks.iou.max() - ranks.iou
     ranks.to_csv(str(out).replace("_exploratory", "_ranking_exploratory"))
     print(ranks.round(4).to_string())
 

@@ -4,8 +4,6 @@ chainCut,planning/weather_chain.csv,weather=worsening;cut=1,cell3,1,3
 leakFourFull,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=1.0,cell4,1,2
 leakFourThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell4,1,2
 leakFiveThin,planning/leaky_chain.csv,leak=0.35;decay=0.32;first_cell_fuel=0.3,cell5,1,2
-lossSign,planning/heat_twin_decomposition.csv,metric=iou;step=sign constraints,gain,1,3
-lossRest,planning/heat_twin_decomposition.csv,metric=iou;step=structure and inputs,gain,1,3
 iouBFc,planning/base_clean_test_summary.csv,model=fc8,iou_mean,1,3
 gapBFc,planning/base_summary.csv,treatment=both;model=fc8,gap_mean,1,3
 regBFc,planning/base_summary.csv,treatment=both;model=fc8,regret_mean,1,3
@@ -139,13 +137,6 @@ thSixDiff,planning/heat_tuned_budget_hypothesis.csv,treatment=both;outcome=gap,d
 thSixPsc,planning/heat_tuned_budget_hypothesis.csv,treatment=both;outcome=gap,p_scenarios,1,3
 thSixPse,planning/heat_tuned_budget_hypothesis.csv,treatment=both;outcome=gap,p_seeds,1,3
 hSixReal,planning/heat_budget_hypothesis.csv,treatment=both;outcome=realized,growth_fc8,1,3
-hSixReg,planning/heat_budget_hypothesis.csv,treatment=both;outcome=regret,diff,1,3
-aucRegHFc,planning/heat_sweep_ranking_exploratory.csv,model=fc8,pr_auc_registered,1,3
-aucTunHFc,planning/heat_sweep_ranking_exploratory.csv,model=fc8,pr_auc,1,3
-aucRegHUnc,planning/heat_sweep_ranking_exploratory.csv,model=unc,pr_auc_registered,1,3
-aucTunHUnc,planning/heat_sweep_ranking_exploratory.csv,model=unc,pr_auc,1,3
-aucRegHMono,planning/heat_sweep_ranking_exploratory.csv,model=mono,pr_auc_registered,1,3
-aucTunHMono,planning/heat_sweep_ranking_exploratory.csv,model=mono,pr_auc,1,3
 wrongFc,planning/heat_model_wrong_way_summary.csv,model=fc8;treatment=both,share_more_cells,100,1
 wrongFcRandomMax,planning/heat_model_wrong_way_summary.csv,model=fc8;treatment=both,max_more_cells,1,0
 wrongFcMax,planning/heat_model_wrong_way_summary.csv,model=fc8;treatment=both,searched_worst_max,1,0
@@ -156,9 +147,6 @@ wrongUnet,planning/heat_model_wrong_way_summary.csv,model=unet;treatment=both,sh
 twrongFc,planning/heat_model_wrong_way_summary_tuned.csv,model=fc8;treatment=both,share_more_cells,100,1
 twrongUnc,planning/heat_model_wrong_way_summary_tuned.csv,model=unc;treatment=both,share_more_cells,100,1
 twrongUnet,planning/heat_model_wrong_way_summary_tuned.csv,model=unet;treatment=both,share_more_cells,100,1
-tlossStart,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=total,value_start,1,3
-tlossTwin,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=sign constraints,value_end,1,3
-tlossEnd,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=total,value_end,1,3
 tlossSign,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=sign constraints,gain,1,3
 tlossRest,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=structure and inputs,gain,1,3
 parMono,planning/compute.csv,weather=constant;model=mono,params,1,0
@@ -243,3 +231,22 @@ stauHUnc,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=he
 regThinHTt,planning/heat_summary.csv,treatment=thinning;model=unet_tt,regret_mean,1,3
 tauHTt,planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unet_tt,tau,1,2
 stauHTt,later:planning/response_pairs_exploratory.csv,treatment=thinning;sim=heat;model=unet_tt,strong_tau,1,2
+viouRegBFc,planning/base_sweep_ranking_exploratory.csv,model=fc8,iou_registered,1,3
+viouTunBFc,planning/base_sweep_ranking_exploratory.csv,model=fc8,iou,1,3
+viouRegBMono,planning/base_sweep_ranking_exploratory.csv,model=mono,iou_registered,1,3
+viouTunBMono,planning/base_sweep_ranking_exploratory.csv,model=mono,iou,1,3
+viouRegHFc,planning/heat_sweep_ranking_exploratory.csv,model=fc8,iou_registered,1,3
+viouTunHFc,planning/heat_sweep_ranking_exploratory.csv,model=fc8,iou,1,3
+viouRegHMono,planning/heat_sweep_ranking_exploratory.csv,model=mono,iou_registered,1,3
+viouTunHMono,planning/heat_sweep_ranking_exploratory.csv,model=mono,iou,1,3
+viouRegHUnc,planning/heat_sweep_ranking_exploratory.csv,model=unc,iou_registered,1,3
+viouTunHUnc,planning/heat_sweep_ranking_exploratory.csv,model=unc,iou,1,3
+tlossSignLo,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=sign constraints,ci_low,1,3
+tlossSignHi,planning/heat_twin_decomposition_tuned.csv,metric=iou;step=sign constraints,ci_high,1,3
+costH,planning/heat_sweep_ranking_exploratory.csv,model=mono,iou_behind_best,1,2
+hSixEndFc,planning/heat_budget_hypothesis.csv,treatment=both;outcome=gap,end_fc8,1,3
+hSixEndMono,planning/heat_budget_hypothesis.csv,treatment=both;outcome=gap,end_mono,1,3
+hSixRealMono,planning/heat_budget_hypothesis.csv,treatment=both;outcome=realized,growth_mono,1,3
+hSixEndRealFc,planning/heat_budget_hypothesis.csv,treatment=both;outcome=realized,end_fc8,1,3
+hSixEndRealMono,planning/heat_budget_hypothesis.csv,treatment=both;outcome=realized,end_mono,1,3
+costB,planning/base_sweep_ranking_exploratory.csv,model=mono,iou_behind_best,1,2
