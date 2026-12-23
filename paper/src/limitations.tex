@@ -3,8 +3,7 @@
 
 \textit{Simulated ground truth.} Plans are scored in two in-house simulators, not on real fires. The base simulator shares its burn rule with FC-NCA. Thinning is modeled as less fuel in a cell; crown fire, regrowth, cost and access are not modeled. The results hold for strips of at most 120 cells on 64$\times$64 grids with one ignition and constant weather.
 
-\textit{Training.} The registered setting was not tuned, and in the second simulator it left most models undertrained. The later search covers only three learning rates and two training lengths. In the second simulator, the selected settings of the monotone model, 8-fire and the unconstrained NCA lie at the corner of this grid, with the highest learning rate and the longest training. More training could improve them further, so our tuned models are better but not optimal, and their ranking may still change. We did not extend the grid.
-% TODO after the sweep: add the U-Net and the base simulator to the sentence on the corner.
+\textit{Training.} The registered setting was not tuned, and in the second simulator it left most models undertrained. The later search covers only three learning rates and two training lengths. In both simulators every selected setting has the longest training, and those of the monotone model, 8-fire and the unconstrained NCA also have the highest learning rate. The U-Nets failed to train at that rate. More training could improve them further, so our tuned models are better but not optimal, and their ranking may still change. The exception is the monotone model in the second simulator, whose best checkpoints come from the first half of training. We did not extend the grid.
 
 \textit{Masked U-Nets.} Both masked U-Nets, and with them all results on H5, were planned with the registered, untuned checkpoints only.
 
