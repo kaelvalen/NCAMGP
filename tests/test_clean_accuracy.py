@@ -1,9 +1,10 @@
+import pandas as pd
 import torch
 
 from src.experiments import exploitation as ex
 from src.experiments.burned_threshold import reduction
 from src.experiments.clean_accuracy import scenario_iou, tune
-from src.experiments.equal_budget_sweep import cell_config
+from src.experiments.equal_budget_sweep import best_settings, cell_config
 from src.experiments.train_planning_models import load_config
 
 
@@ -28,3 +29,13 @@ def test_registered_cutoff_reproduces_the_planner_score():
     rollout, plans = ex.simulator_rollout(sim, scen), torch.rand(2, 12, generator=torch.Generator().manual_seed(1))
     expected = ex.Evaluator(rollout, scen, 0.3)(plans[:, None])[1][:, 0]
     assert torch.allclose(reduction(rollout, scen, plans, 0.3)[ex.BURNED], expected)
+
+
+def test_best_setting_uses_pr_auc_and_drops_diverged_or_unfinished_settings():
+    rows = []
+    for (lr, epochs), auc, iou, diverged, seeds in (((3e-3, 90), 0.70, 0.9, False, 3), ((3e-3, 180), 0.80, 0.5, False, 3),
+                                                    ((1e-2, 90), 0.95, 0.9, True, 3), ((1e-2, 180), 0.99, 0.9, False, 2)):
+        rows += [dict(model="m", lr=lr, epochs=epochs, seed=s, pr_auc=auc, iou=iou, diverged=diverged and s == 0)
+                 for s in range(seeds)]
+    best = best_settings(pd.DataFrame(rows))
+    assert (best.lr["m"], best.epochs["m"]) == (3e-3, 180)

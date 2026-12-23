@@ -40,7 +40,7 @@ def measure(device) -> None:
                              for s in scen.seeds]).to(device)
         truth = {t: ex.Evaluator(ex.simulator_rollout(sim, scen), scen, r)(plans)[1].cpu()
                  for t, r in ex.RATIOS.items()}
-        val = load_split(ex.load_config(), name, "val", device)
+        val = [x.to(device) for x in load_split(ex.load_config(), name, "val", device)]
         for model_name in MODELS:
             for seed in ex.SEEDS:
                 model = ex._load("unet" if model_name == "unet_ph" else model_name, name, seed, device)

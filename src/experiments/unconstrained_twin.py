@@ -16,10 +16,12 @@ kept, inputs visible" was not trained, so the interaction is unknown.
 twin_inputs is a side note. At a fixed threshold of 0.15 its IoU falls far below that of twin. twin_checks.py shows
 why: its fire loss is lower and its PR-AUC about the same, but its best threshold is higher.
 
-Usage: uv run python -m src.experiments.unconstrained_twin
+Usage: uv run python -m src.experiments.unconstrained_twin [--tuned]
 """
 
 from __future__ import annotations
+
+import sys
 
 import pandas as pd
 import torch
@@ -29,6 +31,7 @@ from sklearn.metrics import average_precision_score
 
 from src.experiments import exploitation as ex
 from src.experiments.clean_accuracy import BURNING, STEPS, load_split, predict, scenario_iou, tune
+from src.experiments.equal_budget_sweep import best_settings
 from src.experiments.leaky_mono import EXPLORE
 from src.experiments.rebuttal_round4 import _train_synthetic_generic
 from src.experiments.train_planning_models import SEEDS, load_config, make_split
@@ -96,11 +99,9 @@ def score_twins() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def decompose(twins: pd.DataFrame) -> None:
+def decompose(scores: pd.DataFrame, out: str) -> None:
     """Gain at each step on validation, with a Welch 95% interval over training seeds."""
-    root = ex.Path("results/planning")
-    others = pd.read_csv(root / "heat_clean_val.csv").groupby(["model", "seed"], as_index=False).mean()
-    scores = pd.concat([others, twins]).groupby("model")
+    scores = scores.groupby("model")
     steps = [("sign constraints", "mono", "twin"), ("structure and inputs", "twin", "fc8"), ("total", "mono", "fc8"),
              ("side note: inputs shown to the network", "twin", "twin_inputs")]
     rows = []
@@ -111,8 +112,18 @@ def decompose(twins: pd.DataFrame) -> None:
             rows.append(dict(metric=metric, step=label, start=a, end=b, value_start=x.mean(), value_end=y.mean(),
                              gain=y.mean() - x.mean(), ci_low=ci.low, ci_high=ci.high))
     table = pd.DataFrame(rows)
-    table.to_csv(root / "heat_twin_decomposition.csv", index=False)
+    table.to_csv(ex.Path("results/planning") / out, index=False)
     print(table.round(4).to_string(index=False))
+
+
+def decompose_tuned() -> None:
+    """Amendment 9: every model at its best setting of the sweep, 3 seeds."""
+    root = ex.Path("results/planning")
+    sweep = pd.concat([pd.read_csv(root / f"heat_sweep{t}_exploratory.csv") for t in ("", "_twins")])
+    best = best_settings(sweep)
+    print(best.round(4).to_string())
+    chosen = sweep.set_index(["model", "lr", "epochs"]).loc[[(m, r.lr, r.epochs) for m, r in best.iterrows()]]
+    decompose(chosen.reset_index(), "heat_twin_decomposition_tuned.csv")
 
 
 def main() -> None:
@@ -129,8 +140,9 @@ def main() -> None:
             rows.append(dict(model=name, seed=seed, params=ckpt["param_count"], best_epoch=ckpt["epoch"],
                              **ckpt["val_metrics"]))
     ex._write(ex.Path("results/planning/heat_twin_exploratory.csv"), rows)
-    decompose(score_twins())
+    others = pd.read_csv("results/planning/heat_clean_val.csv").groupby(["model", "seed"], as_index=False).mean()
+    decompose(pd.concat([others, score_twins()]), "heat_twin_decomposition.csv")
 
 
 if __name__ == "__main__":
-    main()
+    decompose_tuned() if "--tuned" in sys.argv else main()
