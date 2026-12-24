@@ -1,15 +1,17 @@
-% Working file. The Conclusion follows the results of amendment 9. ?? marks numbers from runs that have not finished.
 \documentclass[conference]{IEEEtran}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,cite}
 \usepackage[hidelinks]{hyperref}
-\usepackage{tikz}
+\usepackage{booktabs,graphicx,tikz}
 \usetikzlibrary{arrows.meta}
 \input{../numbers}
-\newcommand{\strongorder}{n} % the criterion of amendment 13 was not met
-\newcommand{\budgetclaim}{?} % y if H6 also holds with tuned checkpoints in the second simulator, else n (amendment 9)
+\newcommand{\budgetclaim}{n} % H6 failed with tuned checkpoints (amendment 9); read by presentation/olustur.py
 \begin{document}
-\title{Does a Guaranteed Response Help?\\ Planning Fuel Treatments with Learned Wildfire Models}
+\title{Does a Guaranteed Response Help? Planning\\ Fuel Treatments with Learned Wildfire Models}
+\author{\IEEEauthorblockN{Mehmet Arda Hakbilen}
+\IEEEauthorblockA{Department of Software Engineering, Ankara University\\
+Ankara, Turkey\\
+23291164@ogrenci.ankara.edu.tr}}
 \maketitle
 \input{abstract}
 \input{intro}
@@ -17,9 +19,10 @@
 \input{experiments}
 \input{discussion}
 \input{limitations}
-% TODO 24 Dec: Conclusion.
+\input{conclusion}
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}
+\bibitem{rothermel} R.~C. Rothermel, ``A mathematical model for predicting fire spread in wildland fuels,'' USDA Forest Service, Res. Pap. INT-115, 1972.
 \bibitem{matei} I.~Matei, M.~Zhenirovskyy, T.~Kurihana, R.~Vuppala, and H.~Y. Wong, ``Aerial wildfire suppression planning with a hybrid CNN-cellular automata fire model,'' arXiv:2606.13633, 2026.
 \bibitem{zhenirovskyy} M.~Zhenirovskyy, I.~Matei, R.~Vuppala, T.~Kurihana, and H.~Y. Wong, ``Neural-parameterized cellular automata for wildfire spread,'' arXiv:2606.11676, 2026.
 \bibitem{abdelwahed} H.~R. Abdelwahed \emph{et al.}, ``Accelerating wildfire hazard mapping across Canada with an AI surrogate modelling framework,'' arXiv:2610.30170, 2026.
@@ -34,6 +37,7 @@
 \bibitem{floyd} W.~Floyd, L.~Kay, and M.~Shapiro, ``Some elementary properties of SIR networks or, can I get sick because you got vaccinated?'' \emph{Bull. Math. Biol.}, vol.~70, no.~3, pp. 713--727, 2008.
 \bibitem{nca} A.~Mordvintsev, E.~Randazzo, E.~Niklasson, and M.~Levin, ``Growing neural cellular automata,'' \emph{Distill}, vol.~5, no.~2, e23, 2020.
 \bibitem{beucler} T.~Beucler, M.~Pritchard, S.~Rasp, J.~Ott, P.~Baldi, and P.~Gentine, ``Enforcing analytic constraints in neural networks emulating physical systems,'' \emph{Phys. Rev. Lett.}, vol.~126, no.~9, 098302, 2021.
+\bibitem{unet} O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \emph{Proc. MICCAI}, 2015, pp. 234--241.
 \bibitem{cma} N.~Hansen and A.~Ostermeier, ``Completely derandomized self-adaptation in evolution strategies,'' \emph{Evol. Comput.}, vol.~9, no.~2, pp. 159--195, 2001.
 \bibitem{wsts} S.~Gerard, Y.~Zhao, and J.~Sullivan, ``WildfireSpreadTS: A dataset of multi-modal time series for wildfire spread prediction,'' in \emph{Proc. NeurIPS Datasets and Benchmarks}, vol.~36, 2023, pp. 74515--74529.
 \bibitem{ndws} F.~Huot, R.~L. Hu, N.~Goyal, T.~Sankar, M.~Ihme, and Y.-F. Chen, ``Next day wildfire spread: A machine learning dataset to predict wildfire spreading from remote-sensing data,'' \emph{IEEE Trans. Geosci. Remote Sens.}, vol.~60, pp. 1--13, 2022.

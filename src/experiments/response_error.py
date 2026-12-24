@@ -433,7 +433,24 @@ def pairs(treatment: str | None = None) -> pd.DataFrame:
     )
 
 
+def error_summary() -> None:
+    """Mean response error per model, registered and tuned, for the paper."""
+    parts = {
+        "registered": "response_error_exploratory.csv",
+        "tuned": "response_error_tuned_exploratory.csv",
+    }
+    table = pd.concat(
+        [pd.read_csv(ROOT / f).assign(setting=k) for k, f in parts.items()]
+    )
+    table.groupby(["setting", "sim", "model"], sort=False)[
+        ["error", "bias", "rank"]
+    ].mean().reset_index().to_csv(
+        ROOT / "response_error_summary_exploratory.csv", index=False
+    )
+
+
 def relate() -> None:
+    error_summary()
     tables, rows = [], []
     for treatment in (None, *ex.RATIOS):
         table = pairs(treatment)
