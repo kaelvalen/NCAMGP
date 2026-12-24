@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC-NCA ile yakıt müdahalesi planlama</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f1f3ee;
+    --sheet: #f6f7f3;
+    --card: #fafbf8;
+    --ink: #2b2622;
+    --muted: #665e56;
+    --rule: #c8cdc2;
+    --wash: #e4e8df;
+    --fire: #d4401f;
+    --fire-deep: #b33214;
+    --blue: #2d64b8;
+    --teal: #1f8fb0;
+    --font: "Overpass", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #1f1c19;
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Viewport wrapper scaling fixed 1280x720 slides cleanly to any screen/projector */
+  .viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: grid;
+    place-items: center;
+  }
+
+  .deck {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    transform-origin: center center;
+    background: var(--paper);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 46px 60px 64px;
+    background: var(--paper);
+    display: none;
+    flex-direction: column;
+  }
+  .slide.active { display: flex; }
+
+
+  h1 { margin: 0; font-size: 58px; line-height: 1.08; font-weight: 800; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 24px; font-size: 36px; line-height: 1.18; font-weight: 800; letter-spacing: -0.015em; max-width: 46ch; text-wrap: balance; }
+  p { margin: 0; font-size: 21px; line-height: 1.45; }
+  .small { font-size: 17px; color: var(--muted); }
+  .grow { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .grow > svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: var(--font); }
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .maps { display: grid; grid-template-columns: repeat(2, auto); gap: 22px; justify-content: start; }
+  .maps figure { margin: 0; }
+  .maps img { display: block; width: var(--map, 330px); height: var(--map, 330px); border: 1px solid var(--rule); }
+  .maps figcaption { font-size: 18px; margin-top: 8px; }
+  .maps b { font-size: 26px; }
+  table { border-collapse: collapse; width: 100%; font-size: 21px; font-variant-numeric: tabular-nums; }
+  td, th { text-align: left; padding: 13px 18px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; font-weight: 400; line-height: 1.38; }
+  th { font-weight: 700; width: 215px; }
+  .fire { color: var(--fire); font-weight: 700; }
+  .blue { color: var(--blue); font-weight: 700; }
+  video { position: absolute; inset: 0 0 44px; width: 100%; height: calc(100% - 44px); object-fit: contain; background: var(--paper); z-index: 1; }
+  @media print { video { display: none; } }
+  .three { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px; }
+  .three li { font-size: 28px; line-height: 1.35; max-width: 48ch; }
+
+  /* Bottom cartographic progress strip inside slide */
+  .deck-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    padding: 0 60px;
+    border-top: 1px solid var(--rule);
+    background: var(--sheet);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .progress-track {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: transparent;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--fire);
+    width: 14.28%;
+    transition: width 200ms ease;
+  }
+  .foot-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .foot-controls button {
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
+    padding: 2px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .foot-controls button:hover { border-color: var(--ink); }
+  .timer { font-weight: 700; color: var(--ink); min-width: 50px; text-align: right; }
+  .timer.over { color: var(--fire); }
+
+  /* Speaker notes overlay (toggle with N) */
+  .notes-drawer {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    width: min(980px, 94vw);
+    background: rgba(31, 28, 25, 0.95);
+    color: #f3f2ee;
+    border: 1px solid #59524a;
+    border-radius: 6px;
+    padding: 16px 22px;
+    font-size: 15.5px;
+    line-height: 1.5;
+    display: none;
+    z-index: 50;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-head {
+    display: flex;
+    justify-content: space-between;
+    color: #f09579;
+    font-weight: 700;
+    font-size: 13.5px;
+    margin-bottom: 6px;
+  }
+
+  /* Clean 16:9 PDF print output (Ctrl+P -> Save as PDF) */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: var(--paper); overflow: visible; height: auto; }
+    .viewport { display: block; width: auto; height: auto; }
+    .deck { transform: none !important; box-shadow: none; width: 1280px; height: auto; overflow: visible; }
+    .slide {
+      position: relative;
+      display: flex !important;
+      width: 1280px;
+      height: 720px;
+      page-break-after: always;
+      break-after: page;
+    }
+    .deck-foot, .notes-drawer { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="viewport">
+  <main class="deck" id="deck">
+
+    <section class="slide active" data-sec="20" data-notes="Merhaba. Yangın gelmeden önce nerenin yakıtını azaltacağımızı seçmemiz gerekiyor. FC-NCA, yani yakıt kısıtlı nöral hücresel otomat, binlerce planı puanlayabilir. Sorum şu: müdahaleye doğru yönde tepki vermesi garanti olursa daha iyi plan yaptırır mı? Kısa cevap: denediğim koşullarda hayır.">
+      <div class="split" style="grid-template-columns: 1.35fr 1fr;">
+        <div>
+          <h1>FC-NCA ile yakıt müdahalesi planlama</h1>
+          <p style="margin-top: 26px; font-size: 25px; max-width: 30ch;">Garantili tepki işe yarıyor mu?</p>
+        </div>
+        <div class="maps" style="--map: 430px; grid-template-columns: auto;"><figure>{{fc8_realized_harita}}</figure></div>
+      </div>
+      <p class="small">Mehmet Arda Hakbilen, Ankara Üniversitesi Yazılım Mühendisliği, YMH453, 29 Aralık 2026</p>
+    </section>
+
+    <section class="slide" data-sec="30" data-notes="Planlayıcı, modelin en iyi gördüğü planı seçer. Solda modelin vaadi, sağda aynı planın simülatördeki sonucu var. Model yüzde on sekiz azalma vaat etti, gerçekte yüzde yirmi dokuz oldu. Aradaki farka gap diyorum. Regret ise daha iyi bir plandan ne kadar geride kaldığımız. Test verisindeki doğruluk ikisini de göstermiyor.">
+      <h2>Bir planın vaadi ile sonucu aynı şey değil</h2>
+      <div class="split" style="grid-template-columns: auto 1fr;">
+        <div class="maps" style="--map: 370px;">
+          <figure>{{mono_promised_harita}}<figcaption>Modelin vaadi<br><b>{{mono_promised_yuzde}}</b> daha az yanan alan</figcaption></figure>
+          <figure>{{mono_realized_harita}}<figcaption>Simülatördeki sonuç<br><b>{{mono_realized_yuzde}}</b> daha az yanan alan</figcaption></figure>
+        </div>
+        <div style="display: grid; gap: 24px;">
+          <p><b>Gap</b><br>vaat eksi sonuç</p>
+          <p><b>Regret</b><br>simülatörde aranan planın sonucu eksi bizim planın sonucu</p>
+          <p class="small">Koyu şeritler inceltilen hücreler, kırmızı yanan alan, açık renk kurtulan alan. Medyan örnek, senaryo {{senaryo}}.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="35" data-notes="Bazı modeller yakıtı azaltınca yangının büyüdüğünü tahmin ediyor. Simülatörde bu neredeyse hiç olmuyor. Bunu yapamayan bir model kurdum: ağ, yakıtı ve nemi hiç görmüyor. Yakıt yalnızca hücresel otomata, yönü sabit fonksiyonlarla giriyor. Böylece daha az yakıtın hiçbir hücrede daha çok yanma getirmediğini kanıtlayabiliyorum. Şart şu: hava sabit olmalı ve ısı sızmamalı. Bu, modelin tepkisi hakkında bir garanti, doğruluğu hakkında değil.">
+      <h2>Kurduğum modelde daha az yakıt hiçbir hücrede daha çok yanma getirmez</h2>
+      <div class="grow" style="gap: 40px;">
+        <svg viewBox="0 0 1160 210" role="img" aria-label="Monoton modelin yapısı">
+          <defs><marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b2622"/></marker></defs>
+          <g font-size="21" fill="#2b2622" text-anchor="middle">
+            <text x="95" y="58">arazi, rüzgar</text>
+            <rect x="260" y="14" width="250" height="76" fill="none" stroke="#2b2622" stroke-width="1.5"/><text x="385" y="47">sinir ağı</text><text x="385" y="74" font-size="17">havada bir kez</text>
+            <rect x="710" y="14" width="290" height="76" fill="none" stroke="#2d64b8" stroke-width="4"/><text x="855" y="47" font-weight="700">hücresel otomat</text><text x="855" y="74" font-size="17">her adımda</text>
+            <text x="610" y="42" font-size="17">negatif olmayan</text><text x="610" y="74" font-size="17">ağırlıklar</text>
+            <text x="855" y="178" fill="#2d64b8" font-weight="700">yakıt, nem</text><text x="855" y="203" font-size="17">müdahale yalnızca buradan girer</text>
+          </g>
+          <g stroke="#2b2622" stroke-width="2" marker-end="url(#ok)"><path d="M168 52H256"/><path d="M514 52H706"/><path d="M855 154V96" stroke="#2d64b8" stroke-width="3"/></g>
+        </svg>
+        <table>
+          <tr><th style="width: 420px;">Müdahale yanan alanı büyütüyor</th><td>simülatör<br>%{{wrongSim}}</td><td class="fire">8-fire<br>%{{wrongFc}}</td><td>kısıtsız NCA<br>%{{wrongUnc}}</td><td>U-Net<br>%{{wrongUnet}}</td><td class="blue">monoton<br>%0, kanıtlı</td></tr>
+        </table>
+        <p class="small">İkinci simülatör, rastgele planların oranı, ön-kayıtlı modeller. Kanıtın şartı: sabit hava ve sızmayan ısı.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="20" data-notes="İki simülatör kullandım. İkincisinin yanma yasası modelimin temsil edebileceği ailenin dışında. Altı model aynı arama algoritmasıyla plan yaptı. Hipotezleri, testleri ve eşikleri planlayıcıyı çalıştırmadan önce yazdım. Beklentim, kısıtsız modellerin fazla vaat etmesi ve daha kötü plan yapmasıydı.">
+      <h2>Hipotezler planlayıcı çalışmadan önce kayda geçti</h2>
+      <div class="grow">
+        <table>
+          <tr><th>Simülatörler</th><td>Ana simülatör, modelin ailesinden bir yanma yasası. İkincisi, ısısı sızan ve bu ailenin dışında kalan bir yasa.</td></tr>
+          <tr><th>Modeller</th><td><span class="blue">monoton FC-NCA</span>, <span class="fire">FC-NCA + 8-fire</span>, kısıtsız NCA ve üç U-Net</td></tr>
+          <tr><th>Planlama</th><td>en fazla 120 hücre, yangın şeridi ya da inceltme; 32 test senaryosu, 5 eğitim seed'i, arama başına 4.000 değerlendirme</td></tr>
+          <tr><th>H1</th><td>Kısıtsız modellerin gap'i de regret'i de kısıtlı NCA'lardan büyüktür.</td></tr>
+          <tr><th>H2</th><td>Monoton model 8-fire'dan en çok 0,02 geridedir.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="35" data-notes="[Video kendiliğinden başlar, konuşma videonun üstüne.] Aynı yangın, aynı arama, iki model. Önce 8-fire: vaadi yüzde kırk yedi, simülatörde yüzde kırk altı. Sonra garantili model: vaadi yüzde on sekiz, sonuç yüzde yirmi dokuz. Garanti yerinde, modelin içinde hiçbir plan ters tepmiyor. Ama model inceltmenin etkisini küçük görüyor ve daha zayıf bir plan seçiyor. Bu senaryoyu seçmedim: iki model arasındaki farkta otuz iki senaryonun ortancası.">
+      <h2>Aynı yangın, aynı arama, iki model</h2>
+      {{demo}}
+      <div class="split" style="grid-template-columns: 1fr 1fr; gap: 40px;">
+        <div><p class="fire" style="margin-bottom: 10px;">8-fire, tepki garantisi yok</p><div class="maps" style="--map: 262px;">
+          <figure>{{fc8_promised_harita}}<figcaption>vaat <b>{{fc8_promised_yuzde}}</b></figcaption></figure><figure>{{fc8_realized_harita}}<figcaption>sonuç <b>{{fc8_realized_yuzde}}</b></figcaption></figure></div></div>
+        <div><p class="blue" style="margin-bottom: 10px;">Monoton, tepki garantili</p><div class="maps" style="--map: 262px;">
+          <figure>{{mono_promised_harita}}<figcaption>vaat <b>{{mono_promised_yuzde}}</b></figcaption></figure><figure>{{mono_realized_harita}}<figcaption>sonuç <b>{{mono_realized_yuzde}}</b></figcaption></figure></div></div>
+      </div>
+      <p class="small">İkinci simülatör, inceltme, senaryo {{senaryo}}, eğitim seed'i 42. Regret farkında 32 senaryonun medyanı.</p>
+    </section>
+
+    <section class="slide" data-sec="30" data-notes="Ön-kayıtlı hipotez çürüdü. Dört karşılaştırmanın hiçbirinde, iki simülatörün hiçbirinde tutmadı. En iyi planları, garantisi olmayan FC-NCA artı 8-fire yaptı. Monoton model inceltmenin etkisini küçük görüyor ve orada kaybediyor. Modeller az eğitilmiş olabilir diye hepsini ayarlayıp tekrarladım, sonuç değişmedi. Önceden yazdığım kurala göre ana model 8-fire oldu.">
+      <h2>Hipotez çürüdü: garanti planları iyileştirmedi</h2>
+      <div class="grow">
+        {{regret}}
+        <p>Regret, düşük olan iyi. Ayarlı modellerle tekrarda da sonuç aynı: <span class="fire">8-fire {{tregBFc}} ve {{tregHFc}}</span>, <span class="blue">monoton {{tregBMono}} ve {{tregHMono}}</span>.</p>
+        <p class="small">Grafik ön-kayıtlı modeller, iki müdahalenin ortalaması; çizgiler 5 seed arasındaki standart sapma. H1 hiçbir karşılaştırmada tutmadı. Sonuç bu iki simülatör ve 4.000 değerlendirme için geçerli.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="25" data-notes="Garanti neden yetmedi? Teorem iki durumu karşılaştırır ve birinde her hücrede daha az yakıt olmalıdır. Soldaki gibi: aynı planın üstüne bir şerit daha eklerseniz yanma artamaz. Planlayıcının sorusu ise sağdaki: aynı bütçeyi buraya mı harcayayım, oraya mı? Teorem bu iki planı sıralamıyor. Etkinin ne kadar büyük olduğunu da söylemiyor.">
+      <h2>Teorem, planlayıcının sorduğu soruyu cevaplamıyor</h2>
+      <div class="grow">
+        {{siralama}}
+        <p>Garanti tepkinin yönünü söyler. Büyüklüğünü söylemez: monoton model inceltmenin etkisini küçük görüyor ve teorem buna engel değil.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="20" data-notes="[[y|Garanti planı değil, vaadi etkiliyor olabilir. İkinci simülatörde aramayı üç katına çıkarınca 8-fire'ın vaadi, sonucundan hızlı büyüyor. Monoton modelin gap'i sabit kalıyor, ama düşük tarafta. Ayarlı modellerde de böyle. İki modelin planları da kötüleşmiyor. Vaat önemli, çünkü müdahalenin maliyetiyle karşılaştırılan sayı o. Fazlası gereksiz harcamaya, azı yararlı bir müdahaleden vazgeçmeye götürür.||n|Monoton modelin lehine tek sonuç şuydu: aramayı üç katına çıkarınca 8-fire'ın gap'i büyüdü, onunki sabit kaldı. Ayarlı modellerde bu doğrulanmadı. Bu yüzden garantinin faydası olarak saymıyorum.||?|EK 9 BEKLENİYOR, iki metin hazır. Aramayı üç katına çıkarınca ön-kayıtlı modellerde 8-fire'ın gap'i büyüyor. Monoton modelinki sabit, ama düşük tarafta. İki modelin planları da iyileşiyor. Vaat önemli, çünkü maliyetle karşılaştırılan sayı o.]]">
+      <h2>[[y|Arama güçlendikçe garantisiz modelin vaadi sonucundan uzaklaşıyor||n|Garantinin tek avantajı ayarlı modellerde doğrulanmadı||?|Arama güçlendikçe vaat ne kadar güvenilir kalıyor?]]</h2>
+      <div class="grow">
+        {{butce}}
+        <p>İkinci simülatörde, arama üç katına çıkınca 8-fire'ın gap'i yalnızca ayarsız modellerde belirgin büyüdü.</p>
+        <p class="small">Sıfırın üstü fazla vaat, altı eksik vaat. Ön-kayıtlı test: fark {{hSixDiff}}, senaryolarda p {{hSixPsc}}, seed'lerde p = {{hSixPse}}. Ayarlı: p = {{thSixPsc}} ve {{thSixPse}}. Ana simülatörde ayarlı 8-fire {{thSixBFc}} büyüdü, seed'lerde p = {{thSixBPse}}.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="20" data-notes="Garantiyi taşıyan model daha az doğru: ayarlamadan sonra ana simülatörde 0,03, ikincide 0,21 IoU geride. Ama ikincideki kaybın çoğu işaret kısıtından gelmiyor. Kısıtı kaldırınca yalnızca 0,025 geri geliyor. Gerisi, kanıtı mümkün kılmak için seçtiğim yapıdan.">
+      <h2>Garantili model daha az doğru, ama kaybın çoğu işaret kısıtından değil</h2>
+      <div class="grow">
+        <p>Ayarlı modellerde 8-fire'ın gerisinde: ana simülatörde <b>{{costB}}</b>, ikinci simülatörde <b>{{costH}}</b> IoU.</p>
+        {{kayip}}
+        <p class="small">İkinci simülatör, doğrulama verisi, 3 seed, keşif analizi. Pay, kaldırma sırasına bağlı; önce işaret kısıtı kaldırıldı.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="20" data-notes="Peki hangi modelin iyi planlayacağını önceden anlayabilir miydik? Doğruluk, tepki hatası, sıralama ve duyarlılığa baktım. Yangın şeridinde bazı eğilimler var, inceltmede çoğu kayboluyor. Otuz korelasyonun hiçbiri düzeltmeden geçmedi. On iki çiftle zayıf bir ilişkiyi dışlayamam.">
+      <h2>Çevrimdışı ölçütlerin hiçbiri planlama kalitesini öngörmedi</h2>
+      <div class="grow">
+        {{cevrimdisi}}
+        <p class="small">Regret ile Spearman korelasyonu, 12 model ve simülatör çifti, keşif. 30 korelasyonun hiçbiri Bonferroni düzeltmesinden geçmedi; yangın şeridindeki eğilimler betimsel.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="20" data-notes="Son ders benim hatamdan. Bütün modelleri aynı öğrenme oranı ve aynı sürede eğitmiştim, bu adil görünüyordu. Her modele eşit ayar bütçesi verince sıralama değişti. Monoton model ana simülatörde birinciyken dördüncü oldu. İlk tabloyla kalsaydım, garantinin doğruluğa bedava geldiğini yazacaktım.">
+      <h2>Aynı eğitim ayarı, eşit eğitim demek değilmiş</h2>
+      <div class="grow">
+        {{protokol}}
+        <p class="small">Doğrulama IoU, 3 seed. Ortak ayar: öğrenme oranı 0,003 ve 90 epoch. Ayar bütçesi: her modele aynı 6 seçenek.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-sec="15" data-notes="Özetle: garanti sözünü tuttu ama daha iyi plan getirmedi. En iyi planları garantisiz FC-NCA yaptı. Planlamada kullanılacak model, planlama döngüsünün içinde sınanmalı. Teşekkür ederim.">
+      <h2>Garanti, modelin tepkisi hakkında bir söz; planın iyiliği hakkında değil</h2>
+      <div class="grow">
+        <ul class="three">
+          <li>Monoton FC-NCA garantisini tuttu, ama bu iki simülatörde daha iyi plan getirmedi.</li>
+          <li>[[y|Güçlü aramada ikinci simülatörde gap'i sabit kaldı, ama vaadi hep düşüktü.||n|En düşük regret, garantisi olmayan FC-NCA + 8-fire'da: ayarsız da ayarlı da.||?|?? Vaat hakkındaki cümle Ek 9'dan sonra.]]</li>
+          <li>Öğrenilmiş yangın modelleri planlama döngüsünün içinde değerlendirilmeli.</li>
+        </ul>
+      </div>
+      <p class="small">Kod, ön-kayıt ve bütün sonuçlar: github.com/kaelvalen/ncamgp</p>
+    </section>
+
+    <section class="slide" data-sec="0" data-notes="Yedek slayt, soru gelirse.">
+      <h2>Yedek: kanıtın özü ve bozulduğu iki örnek</h2>
+      <div class="split" style="align-items: start;">
+        <div style="display: grid; gap: 18px;">
+          <p>Isı birikir ve yanma birikmiş ısıya bağlıdır. Bu yüzden toplam yanma, ateşin ne zaman geldiğine değil toplamına bağlı kalır:</p>
+          <p style="font-family: 'STIX Two Math', 'Cambria Math', Georgia, serif; font-size: 24px; line-height: 1.7;">E<sub>T</sub> = E<sub>a</sub> + κ(s) g(q) W C<sub>T−1</sub><br>B<sub>T</sub> = s [H(E<sub>T</sub>) − H(E<sub>a</sub>)]<br>C<sub>T</sub> = (1 − δ) C<sub>T−1</sub> + f<sub>a</sub> + B<sub>T</sub></p>
+          <p>Sağ taraflar C, f ve s'de azalmaz. C<sub>a</sub> = f<sub>a</sub> ile başlayıp tümevarım.</p>
+        </div>
+        <table>
+          <tr><th>Kötüleşen hava</th><td>Üç hücre, yayılım ağırlığı yolun ortasında 0,5'ten 2'ye çıkıyor. İlk hücreyi temizlemek üçüncüde yanmayı {{chainFull}}'den {{chainCut}}'e çıkarıyor: ateş gecikip kötü havaya kalıyor.</td></tr>
+          <tr><th>Sızan ısı</th><td>Beş hücre, ısı adım başına %35 sızıyor. İlkini %30 yakıta inceltmek dördüncüde yanmayı {{leakFourFull}}'den {{leakFourThin}}'a çıkarıyor, hiç yanmayan beşinci {{leakFiveThin}} yanıyor: ayrı gelen ısı darbeleri üst üste biniyor.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- Alt kontrol şeridi -->
+    <footer class="deck-foot">
+      <div class="progress-track"><div class="progress-fill" id="prog"></div></div>
+      <div>
+        <strong id="slideNum" class="num">1 / 12</strong>
+        &nbsp;&nbsp;|&nbsp;&nbsp;
+        <span id="slideSlot" class="num"></span>
+      </div>
+      <div class="foot-controls">
+        <span class="timer num" id="timer">05:00</span>
+        <button id="btnTimer" title="5 dakikalık sayacı başlat/duraklat (T)">Sayaç (T)</button>
+        <button id="btnNotes" title="Konuşma notlarını aç/kapat (N)">Notlar (N)</button>
+        <button id="btnPrev" title="Önceki slayt">Geri</button>
+        <button id="btnNext" title="Sonraki slayt">İleri</button>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<aside class="notes-drawer" id="notesDrawer" aria-live="polite">
+  <div class="notes-head">
+    <span>Konuşma Notu (N ile gizle)</span>
+    <span id="notesSlot" class="num"></span>
+  </div>
+  <div id="notesText"></div>
+</aside>
+
+<script>
+"use strict";
+const deck = document.getElementById("deck");
+const slides = Array.from(document.querySelectorAll(".slide"));
+let idx = 0;
+
+function fit() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fit);
+fit();
+
+function show(n) {
+  idx = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((el, i) => el.classList.toggle("active", i === idx));
+  document.getElementById("slideNum").textContent = `${idx + 1} / ${slides.length}`;
+  const sec = (el) => Number(el.dataset.sec);
+  const from = slides.slice(0, idx).reduce((a, el) => a + sec(el), 0), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const slot = sec(slides[idx]) ? `${mmss(from)} ile ${mmss(from + sec(slides[idx]))} arası` : "yedek slayt";
+  document.getElementById("slideSlot").textContent = slot;
+  document.getElementById("notesSlot").textContent = slot;
+  document.getElementById("notesText").textContent = slides[idx].dataset.notes || "";
+  document.querySelectorAll("video").forEach((v) => slides[idx].contains(v) ? v.play().catch(() => {}) : v.pause());
+  document.getElementById("prog").style.width = `${((idx + 1) / slides.length) * 100}%`;
+}
+
+document.getElementById("btnPrev").onclick = () => show(idx - 1);
+document.getElementById("btnNext").onclick = () => show(idx + 1);
+document.getElementById("btnNotes").onclick = () => document.getElementById("notesDrawer").classList.toggle("open");
+
+// 5-minute rehearsal countdown timer
+let remaining = 300;
+let running = false;
+let handle = null;
+const timerEl = document.getElementById("timer");
+function renderTimer() {
+  const neg = remaining < 0;
+  const abs = Math.abs(remaining);
+  const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+  const ss = String(abs % 60).padStart(2, "0");
+  timerEl.textContent = `${neg ? "-" : ""}${mm}:${ss}`;
+  timerEl.classList.toggle("over", neg || remaining <= 30);
+}
+function toggleTimer() {
+  if (running) { clearInterval(handle); running = false; return; }
+  running = true;
+  handle = setInterval(() => { remaining -= 1; renderTimer(); }, 1000);
+}
+document.getElementById("btnTimer").onclick = toggleTimer;
+timerEl.ondblclick = () => { clearInterval(handle); running = false; remaining = 300; renderTimer(); };
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(idx + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(idx - 1); }
+  else if (e.key.toLowerCase() === "n") { document.getElementById("notesDrawer").classList.toggle("open"); }
+  else if (e.key.toLowerCase() === "t") { toggleTimer(); }
+  else if (e.key.toLowerCase() === "f") {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  }
+});
+
+show(0);
+renderTimer();
+</script>
+</body>
+</html>
