@@ -27,7 +27,9 @@ def test_page_arithmetic_matches_the_model_over_wind_angle_and_speed():
     cases = [(a, v, z, q) for a in ANGLES for v in SPEEDS for z, q in GROUND]
 
     script = (STATIC_DIR / "model.html").read_text().split("<script>")[1]
-    arithmetic = script[script.index("const softplus") : script.index("function paint(")]
+    arithmetic = script[
+        script.index("const softplus") : script.index("function paint(")
+    ]
     weights = {k: v.squeeze().tolist() for k, v in model.state_dict().items()}
     program = f"""{arithmetic}
     W = {json.dumps(weights)}; beta = {model.BETA};
@@ -35,7 +37,9 @@ def test_page_arithmetic_matches_the_model_over_wind_angle_and_speed():
       const r = forward(...c);
       return [...r.weights, r.decay, r.theta, ...{json.dumps(EXPOSURES)}.map(hazard(r.theta))];
     }})));"""
-    done = subprocess.run(["node", "-"], input=program, capture_output=True, text=True, check=True)
+    done = subprocess.run(
+        ["node", "-"], input=program, capture_output=True, text=True, check=True
+    )
     page = torch.tensor(json.loads(done.stdout), dtype=torch.float64)
 
     angle, speed, rise, moisture = torch.tensor(cases, dtype=torch.float64).T

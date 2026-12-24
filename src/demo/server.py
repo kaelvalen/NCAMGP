@@ -1133,7 +1133,9 @@ def create_app(
         """Every trained number of the monotone FC-NCA, for the architecture page."""
         path = ROOT_DIR / "outputs/planning/base/mono/seed_42/best.pt"
         if not path.exists():
-            raise HTTPException(404, f"No trained monotone model at {path.relative_to(ROOT_DIR)}")
+            raise HTTPException(
+                404, f"No trained monotone model at {path.relative_to(ROOT_DIR)}"
+            )
         state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
         return {
             "beta": MonotoneFCNCA.BETA,

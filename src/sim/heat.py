@@ -45,14 +45,20 @@ class HeatSimulator(WildfireSimulator):
 
     def start(self, state: WildfireState) -> HeatState:
         return HeatState(
-            state.static, state.fire, state.fuel, torch.zeros_like(state.fire), state.fuel
+            state.static,
+            state.fire,
+            state.fuel,
+            torch.zeros_like(state.fire),
+            state.fuel,
         )
 
     def treat(self, state: HeatState, mask: torch.Tensor, ratio: float) -> HeatState:
         """Scale fuel on `mask`; full removal also puts out fire there."""
         scale = torch.where(mask, ratio, 1.0)
         fire = state.fire * (scale > 0)
-        return HeatState(state.static, fire, state.fuel * scale, state.heat, state.load * scale)
+        return HeatState(
+            state.static, fire, state.fuel * scale, state.heat, state.load * scale
+        )
 
     def step(self, state: WildfireState, **_: object) -> HeatState:
         if not isinstance(state, HeatState):
@@ -70,7 +76,9 @@ class HeatSimulator(WildfireSimulator):
             slope = torch.exp(cfg.slope_coeff * (z - z_pad[:, :, rows, cols]) / dist)
             incoming = incoming + wind * slope * fire_pad[:, :, rows, cols] / dist
         heat = (1.0 - cfg.leak) * state.heat + cfg.transfer / self._dist_norm * incoming
-        burning = (state.fire > 0) | (heat >= cfg.ignition_base + cfg.ignition_moisture * moisture)
+        burning = (state.fire > 0) | (
+            heat >= cfg.ignition_base + cfg.ignition_moisture * moisture
+        )
         burned = burning * state.fuel.clamp_max(cfg.mass_rate)
         fire = (burned > 0) * state.load**cfg.emission_power
         return HeatState(state.static, fire, state.fuel - burned, heat, state.load)

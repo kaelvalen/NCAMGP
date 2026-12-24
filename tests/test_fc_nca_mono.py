@@ -78,7 +78,9 @@ def test_physical_constraints_and_gradients():
     first, _ = model.rollout(static, lone, u, steps=1)
     assert first[:, 0, :, :5].abs().max() == 0  # no ignition away from fire
     (fires.mean() + fuels.mean()).backward()
-    assert all(p.grad is not None and p.grad.isfinite().all() for p in model.parameters())
+    assert all(
+        p.grad is not None and p.grad.isfinite().all() for p in model.parameters()
+    )
     assert model.moisture_raw.grad.abs().sum() > 0
 
 

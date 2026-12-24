@@ -31,7 +31,9 @@ MODELS = {
     "unc": lambda: FuelConservingNCA(4, 6, (128, 64), use_physics_constraint=False),
     "unet": lambda: WildfireUNet(base_channels=24, norm_type="none"),
     "unet_tt": lambda: TrainTimeReachabilityWrapper(
-        WildfireUNet(base_channels=24, norm_type="none"), tau=1.0e-2, monotonic_fuel=True
+        WildfireUNet(base_channels=24, norm_type="none"),
+        tau=1.0e-2,
+        monotonic_fuel=True,
     ),
 }
 
@@ -40,7 +42,9 @@ def load_config() -> dict:
     return yaml.safe_load(Path("configs/default.yaml").read_text())
 
 
-def make_split(cfg: dict, sim: str, split: str, device: torch.device, p_t0: float = 0.0):
+def make_split(
+    cfg: dict, sim: str, split: str, device: torch.device, p_t0: float = 0.0
+):
     kwargs = dict(
         num_episodes=cfg["data"][f"n_{split}"],
         grid_size=cfg["simulator"]["train_grid_size"],
@@ -51,7 +55,9 @@ def make_split(cfg: dict, sim: str, split: str, device: torch.device, p_t0: floa
     )
     if sim == "base":
         return SyntheticWildfireDataset(
-            sim_config=SimulatorConfig.from_dict(cfg["simulator"]), precompute=True, **kwargs
+            sim_config=SimulatorConfig.from_dict(cfg["simulator"]),
+            precompute=True,
+            **kwargs,
         )
     from src.sim.heat import HeatDataset
 
@@ -72,18 +78,32 @@ def main() -> None:
         for seed in args.seeds:
             start = time.perf_counter()
             _train_synthetic_generic(
-                MODELS[name], name, cfg, train, val,
-                OUT / args.sim / name / f"seed_{seed}", device, seed,
+                MODELS[name],
+                name,
+                cfg,
+                train,
+                val,
+                OUT / args.sim / name / f"seed_{seed}",
+                device,
+                seed,
             )
-            print(f"{args.sim} {name} {seed}: {time.perf_counter() - start:.0f}s", flush=True)
+            print(
+                f"{args.sim} {name} {seed}: {time.perf_counter() - start:.0f}s",
+                flush=True,
+            )
 
     rows = []
     for name in MODELS:
         for path in sorted((OUT / args.sim / name).glob("seed_*/best.pt")):
             ckpt = torch.load(path, map_location="cpu", weights_only=False)
             rows.append(
-                {"model": name, "seed": ckpt["seed"], "params": ckpt["param_count"],
-                 "best_epoch": ckpt["epoch"], **ckpt["val_metrics"]}
+                {
+                    "model": name,
+                    "seed": ckpt["seed"],
+                    "params": ckpt["param_count"],
+                    "best_epoch": ckpt["epoch"],
+                    **ckpt["val_metrics"],
+                }
             )
     out = Path(f"results/planning/{args.sim}_val.csv")
     out.parent.mkdir(parents=True, exist_ok=True)

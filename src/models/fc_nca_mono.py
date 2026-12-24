@@ -73,8 +73,7 @@ class MonotoneFCNCA(nn.Module):
     def _hazard(self, exposure: torch.Tensor, theta: torch.Tensor) -> torch.Tensor:
         """Smooth nondecreasing threshold with h(0) = 0."""
         return (
-            F.softplus(self.BETA * (exposure - theta))
-            - F.softplus(-self.BETA * theta)
+            F.softplus(self.BETA * (exposure - theta)) - F.softplus(-self.BETA * theta)
         ) / self.BETA
 
     def _advance(

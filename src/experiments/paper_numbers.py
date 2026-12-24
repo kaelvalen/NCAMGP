@@ -64,7 +64,11 @@ def typed_decimals(tex: str) -> list[str]:
 def main() -> int:
     specs = pd.read_csv(ROOT / "paper/numbers.csv", dtype=str)
     lines = [macro(row, ROOT / "results") for _, row in specs.iterrows()]
-    (ROOT / "paper/numbers.tex").write_text("\\newcommand{\\const}[1]{#1}\n\\newcommand{\\pending}{\\textbf{??}}\n" + "\n".join(lines) + "\n")
+    (ROOT / "paper/numbers.tex").write_text(
+        "\\newcommand{\\const}[1]{#1}\n\\newcommand{\\pending}{\\textbf{??}}\n"
+        + "\n".join(lines)
+        + "\n"
+    )
     print("pending:", sum("pending" in line for line in lines), "of", len(lines))
     bad = {path: typed_decimals(Path(path).read_text()) for path in sys.argv[1:]}
     for path, numbers in bad.items():
