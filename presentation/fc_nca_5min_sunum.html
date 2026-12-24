@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC-NCA: 5 Dakikalık Savunma Sunumu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f1f3ee;
+    --sheet: #f6f7f3;
+    --card: #fafbf8;
+    --ink: #2b2622;
+    --muted: #665e56;
+    --rule: #c8cdc2;
+    --wash: #e4e8df;
+    --fire: #d4401f;
+    --fire-deep: #b33214;
+    --blue: #2d64b8;
+    --teal: #1f8fb0;
+    --font: "Overpass", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #1f1c19;
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Viewport wrapper scaling fixed 1280x720 slides cleanly to any screen/projector */
+  .viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: grid;
+    place-items: center;
+  }
+
+  .deck {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    transform-origin: center center;
+    background: var(--paper);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 46px 60px 64px;
+    background: var(--paper);
+    display: none;
+    flex-direction: column;
+  }
+  .slide.active { display: flex; }
+
+  /* Subtle topographic grid lines on cover only */
+  .topo-bg {
+    position: absolute;
+    right: -40px;
+    bottom: -40px;
+    width: 680px;
+    height: 680px;
+    opacity: 0.16;
+    pointer-events: none;
+  }
+
+  /* Typography */
+  .kicker {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--fire);
+    margin: 0 0 8px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 46px;
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+  }
+  h2 {
+    margin: 0 0 18px;
+    font-size: 32px;
+    line-height: 1.18;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+  h3 {
+    margin: 0 0 8px;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.48;
+  }
+  .lead {
+    margin-top: 22px;
+    font-size: 22px;
+    line-height: 1.42;
+    color: var(--ink);
+    max-width: 46ch;
+    border-left: 4px solid var(--fire);
+    padding-left: 18px;
+  }
+  .meta-line {
+    margin-top: auto;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .meta-line strong { color: var(--ink); font-weight: 700; }
+
+  /* Layouts */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 34px;
+    flex: 1;
+    min-height: 0;
+    align-items: start;
+  }
+  .two-col.wide-right { grid-template-columns: 0.86fr 1.14fr; }
+  .two-col.wide-left { grid-template-columns: 1.15fr 0.85fr; }
+
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 18px 20px;
+  }
+  .panel.accent { border-left: 4px solid var(--fire); }
+  .panel.blue { border-left: 4px solid var(--blue); }
+  .panel.teal { border-left: 4px solid var(--teal); }
+
+  .clean-list {
+    margin: 0;
+    padding: 0 0 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 17.5px;
+    line-height: 1.44;
+  }
+  .clean-list strong { color: var(--ink); }
+
+  /* Equations */
+  .eq-box {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--fire);
+    padding: 16px 22px;
+    border-radius: 4px;
+    font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+    font-size: 21px;
+    line-height: 1.75;
+  }
+  .eq-note {
+    font-family: var(--font);
+    font-size: 15px;
+    color: var(--muted);
+    margin-top: 8px;
+    line-height: 1.4;
+  }
+
+  /* Figures */
+  .fig-frame {
+    background: #ffffff;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fig-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 455px;
+    object-fit: contain;
+  }
+  .fig-cap {
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  /* Data tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    background: var(--card);
+    border: 1px solid var(--rule);
+  }
+  th, td {
+    padding: 8px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--rule);
+  }
+  th:first-child, td:first-child { text-align: left; }
+  thead th {
+    background: var(--wash);
+    font-weight: 700;
+    color: var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+  }
+  tr.hl { background: #fbeae5; font-weight: 700; }
+  tr.hl td:first-child { color: var(--fire-deep); }
+  .zero { color: #1b6b3a; font-weight: 700; }
+  .bad { color: var(--teal); font-weight: 700; }
+
+  /* 4-pillar summary grid */
+  .pillars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 4px;
+  }
+  .pillar {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--ink);
+    border-radius: 4px;
+    padding: 16px 20px;
+  }
+  .pillar.primary { border-top-color: var(--fire); }
+  .pillar h3 { font-size: 18px; margin-bottom: 6px; }
+  .pillar p { font-size: 16px; color: var(--muted); line-height: 1.42; }
+  .pillar strong { color: var(--ink); }
+
+  /* Bottom cartographic progress strip inside slide */
+  .deck-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    padding: 0 60px;
+    border-top: 1px solid var(--rule);
+    background: var(--sheet);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .progress-track {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: transparent;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--fire);
+    width: 14.28%;
+    transition: width 200ms ease;
+  }
+  .foot-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .foot-controls button {
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
+    padding: 2px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .foot-controls button:hover { border-color: var(--ink); }
+  .timer { font-weight: 700; color: var(--ink); min-width: 50px; text-align: right; }
+  .timer.over { color: var(--fire); }
+
+  /* Speaker notes overlay (toggle with N) */
+  .notes-drawer {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    width: min(980px, 94vw);
+    background: rgba(31, 28, 25, 0.95);
+    color: #f3f2ee;
+    border: 1px solid #59524a;
+    border-radius: 6px;
+    padding: 16px 22px;
+    font-size: 15.5px;
+    line-height: 1.5;
+    display: none;
+    z-index: 50;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-head {
+    display: flex;
+    justify-content: space-between;
+    color: #f09579;
+    font-weight: 700;
+    font-size: 13.5px;
+    margin-bottom: 6px;
+  }
+
+  /* Clean 16:9 PDF print output (Ctrl+P -> Save as PDF) */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: var(--paper); overflow: visible; height: auto; }
+    .viewport { display: block; width: auto; height: auto; }
+    .deck { transform: none !important; box-shadow: none; width: 1280px; height: auto; overflow: visible; }
+    .slide {
+      position: relative;
+      display: flex !important;
+      width: 1280px;
+      height: 720px;
+      page-break-after: always;
+      break-after: page;
+    }
+    .deck-foot, .notes-drawer { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="viewport">
+  <main class="deck" id="deck">
+
+    <!-- SLAYT 1: KAPAK (0:00 - 0:25) -->
+    <section class="slide active" data-slot="0:00 - 0:25 (25 sn)" data-notes="Merhaba hocalarım. Bugün orman yangını yayılım tahmininde fiziksel kısıtları doğrudan modelin güncelleme kuralına gömen FC-NCA mimarimi sunacağım. Temel sorumuz şu: Sinir ağları yangının nereye gideceğini tahmin edebiliyor, ama önüne bir yakıt şeridi kestiğimizde ya da yakıtı %20'ye incelttiğimizde gerçekten fiziksel olarak güvenilir cevap verebiliyor mu?">
+      <svg class="topo-bg" viewBox="0 0 600 600" fill="none" stroke="#2b2622" stroke-width="1.4" aria-hidden="true">
+        <path d="M520 580 C430 510, 390 420, 440 310 C490 200, 560 150, 590 60"/>
+        <path d="M460 590 C350 500, 310 390, 370 270 C430 150, 520 110, 580 10"/>
+        <path d="M390 595 C270 490, 230 360, 300 230 C370 100, 470 70, 550 -20"/>
+        <path d="M310 595 C190 480, 155 340, 230 195 C305 55, 420 35, 510 -40"/>
+        <path d="M220 595 C110 470, 85 320, 160 165 C235 15, 360 5, 460 -60"/>
+        <path d="M130 595 C35 460, 20 300, 95 140 C170 -20, 300 -25, 410 -80"/>
+        <circle cx="495" cy="410" r="56" stroke="#d4401f" stroke-width="2"/>
+        <circle cx="495" cy="410" r="96" stroke="#d4401f" stroke-width="1.3" stroke-dasharray="6 5"/>
+      </svg>
+
+      <p class="kicker">Ankara Üniversitesi, Yazılım Mühendisliği Bölümü</p>
+      <h1 style="margin-top: 28px;">Yakıt Kısıtlı Nöral Hücresel Otomatlar (FC-NCA) ile Orman Yangını Yayılım Tahmini</h1>
+
+      <p class="lead">
+        Sinir ağları yangının kısa vadede nereye yayılacağını tahmin edebiliyor; ancak bir yakıt şeridi kesildiğinde veya %20'ye inceltildiğinde fiziksel olarak güvenilir cevap verebiliyor mu?
+      </p>
+
+      <div class="meta-line">
+        <div><strong>Mehmet Arda Hakbilen</strong> &nbsp;|&nbsp; 23291164@ogrenci.ankara.edu.tr</div>
+        <div class="num">github.com/kaelvalen/NCAMGP</div>
+      </div>
+    </section>
+
+    <!-- SLAYT 2: PROBLEM (0:25 - 1:05) -->
+    <section class="slide" data-slot="0:25 - 1:05 (40 sn)" data-notes="Mevcut derin öğrenme modelleri, özellikle 2D U-Net, bu problemde iki temel yerden kırılıyor. Birincisi fiziksel tutarlılık: 266 bin parametreli U-Net veya kısıtsız bir NCA, yakıtı sıfırın altına indirebiliyor, yanmış alanda yakıtı geri büyütebiliyor ve sıfır yakıtlı bir yangın şeridinden karşıya sızabiliyor. Yumuşak ceza terimi (soft penalty) eklemek de bunu çözmüyor, eğitim dağılımı dışında %17.7 yakıt artışı sürüyor. İkincisi mekansal ölçeklenme: 64x64 haritada eğitilen GroupNorm U-Net, daha önce görmediği 256x256 haritada 17 puan IoU kaybediyor. Biz kontrollü deneylerle bu çöküşün mimariden değil, GroupNorm istatistiklerinden kaynaklandığını izole ettik.">
+      <p class="kicker">1. Problem Tanımı</p>
+      <h2>Standart sinir ağları fizik kurallarını ve harita ölçeğini ihlal ediyor</h2>
+
+      <div class="two-col wide-right">
+        <div class="stack">
+          <div class="panel teal">
+            <h3>Fiziksel tutarsızlık (OOD kırılması)</h3>
+            <p>Kısıtsız 2D U-Net (267k) ve kısıtsız NCA (15k), yanma sırasında yakıtı negatife indiriyor (%9.4 ve %5.4), yanmış hücrede yakıtı geri üretiyor (%21.3 ve %28.1) ve kesilmiş şeritten sızıyor.</p>
+          </div>
+          <div class="panel blue">
+            <h3>Yumuşak ceza (PINN) garanti vermiyor</h3>
+            <p>Kayıp fonksiyonuna fizik cezası eklemek ihlali sıfırlamıyor (%17.7 yakıt artışı; genişlik-1 şeritte %2 tutma).</p>
+          </div>
+          <div class="panel accent">
+            <h3>Ölçeklenme çöküşünün gerçek nedeni</h3>
+            <p>64×64'te eğitilen GroupNorm U-Net, 256×256'da <strong>0.763 → 0.637</strong> IoU'ya düşüyor. Norm katmanını kaldırmak çöküşü düzeltiyor (<strong>0.828</strong>).</p>
+          </div>
+        </div>
+
+        <div class="fig-frame">
+          <img src="../paper/figures/fig1_clamp_ablation.png" alt="Simülatör ölçeklenme, yakıt ihlali ve yangın şeridi sonuçları">
+          <div class="fig-cap">Sentetik simülatör (3 seed): (a) 256×256 zero-shot ölçeklenme, (b) monoton olmayan rejimler, (c, f) yakıt artışı ve negatif yakıt, (d, e) firebreak tutma ve şerit içi yakıt yeniden büyümesi.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAYT 3: ÖZGÜN YÖNTEM (1:05 - 1:55) -->
+    <section class="slide" data-slot="1:05 - 1:55 (50 sn)" data-notes="Özgün çözümümüz FC-NCA, fiziksel kısıtları kayıp fonksiyonuna değil, doğrudan 16 bin parametrelik yerel güncelleme kuralına gömüyor. Sol taraftaki üç denklem ağırlıklar ne olursa olsun dört özelliği matematiksel olarak garanti eder: yakıt negatife inmez, asla artmaz, yakıt sıfırsa yanma sıfırdır ve 3x3 komşulukta ateş yoksa kendiliğinden tutuşma olmaz. Burada kritik bir bulgumuz oldu: klasik NCA'nın 4 sabit filtresi en fazla 4 ranka sahip olduğu için 8 yönlü rüzgar ve eğim akışını ayıramayıp kısmi seyreltmede sızdı. Yalnızca ateş kanalına 8 öğrenilebilir 3x3 çekirdek (+1.1k param) ekleyerek bu sınırı aştık. Ayrıca iki modüler eklenti tasarladık: uzun sıçramalar için yakıt korunumlu SpottingPyramid ve yanma sonrası toparlanma fiziği için +131 parametrelik yara-kapılı hibrit.">
+      <p class="kicker">2. Özgün Mimari: FC-NCA + 8-fire</p>
+      <h2>Ceza terimi yerine güncelleme kuralının içine gömülü fizik garantisi</h2>
+
+      <div class="two-col wide-left">
+        <div class="stack">
+          <div class="eq-box">
+            <div>m<sub>t</sub>(i, j) = I( max<sub>N<sub>3×3</sub></sub> f<sub>t</sub> &gt; &tau; )</div>
+            <div>&Delta;u<sub>t</sub> = m<sub>t</sub> &middot; r<sub>t</sub> &middot; u<sub>t</sub>, &nbsp;&nbsp;&nbsp; u<sub>t+1</sub> = u<sub>t</sub> &minus; &Delta;u<sub>t</sub></div>
+            <div>f<sub>t+1</sub> = clamp( (1 &minus; &delta;<sub>t</sub>) f<sub>t</sub> + &Delta;u<sub>t</sub>, 0, 1 )</div>
+            <div class="eq-note">
+              r<sub>t</sub> = &sigma;(z<sub>0</sub>), &delta;<sub>t</sub> = &sigma;(z<sub>1</sub>), &tau; = 10<sup>&minus;2</sup>. Her ağırlık için <strong>u<sub>t+1</sub> &ge; 0</strong>, <strong>u<sub>t+1</sub> &le; u<sub>t</sub></strong>, <strong>u<sub>t</sub> = 0 &rArr; &Delta;u<sub>t</sub> = 0</strong> ve %100 sıfır-yakıt durdurma garantisi.
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Neden "+ 8-fire" (+1,096 parametre, toplam 16.1k)?</h3>
+            <p>Klasik 4 sabit filtre (Identity, Sobel-x/y, Laplacian) rank &le; 4 olduğu için 8 Moore komşusunu ayıramıyor. Yalnızca ateş kanalına 8 öğrenilebilir 3×3 çekirdek eklemek 64×64 / 256×256 IoU'yu <strong>0.855 → 0.879</strong> ve <strong>0.847 → 0.873</strong> seviyesine taşıyor.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="panel accent">
+            <h3>Modüler Eklenti 1: Yakıt-Kısıtlı SpottingPyramid (+21.8k)</h3>
+            <p>Bias-free ve norm-free 4 seviyeli piramit; 3×3 dışındaki uzun sıçramaları <strong>r<sub>eff</sub> = m<sub>t</sub>r<sub>t</sub> + (1 &minus; m<sub>t</sub>r<sub>t</sub>)s<sub>t</sub></strong> ile yakıta bağlar. Ateşsiz haritada kesin 0, yakıtsız hücrede kesin 0 yanma korunur.</p>
+          </div>
+          <div class="panel">
+            <h3>Modüler Eklenti 2: Yara-Kapılı Hibrit (+131 param)</h3>
+            <p>Gerçek fizik yanma sonrası yakıt toparlanması içerdiğinde (Regime A/B), katı monotonluk 0.150 IoU kaybediyor. Sadece yanmış hücrede sınırlı toparlanmaya izin veren başlık, sıfır ihlalle <strong>0.669 / 0.818</strong> en iyi IoU'yu geri kazanıyor.</p>
+          </div>
+          <div class="panel" style="background: var(--wash);">
+            <p style="font-size: 16px;"><strong>Maliyet profili (256×256, 32 adım):</strong> FC-NCA + 8-fire = <strong>16.1k param, 68.7 GFLOPs</strong> vs 2D U-Net = <strong>266k param, 266.6 GFLOPs</strong> (16.5× az parametre, 3.9× az FLOPs).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAYT 4: KISMİ SEYRELTME & MASKELEME İKİLEMİ (1:55 - 2:45) -->
+    <section class="slide" data-slot="1:55 - 2:45 (50 sn)" data-notes="Peki haklı bir soru soralım: GroupNorm'u kaldırıp 266k'lık U-Net'in dışına ikili ulaşılabilirlik maskesi koysak FC-NCA'ya gerek kalır mı? Bunu test etmek için eğitimde hiç görülmemiş bir karşı-olgusal test tasarladık: 3 hücre genişliğinde şeritte yakıtı sıfırlamak yerine %50'den %20'ye kısmen seyreltmek. Ortaya çok net bir maskeleme ikilemi çıktı: U-Net'i eğitim-zamanı maskeyle (+TT) eğittiğinizde temiz simülatörde 0.897 ile en yüksek skoru alıyor ama %20 seyreltmede tamamen kırılıp arkaya sızıyor (IoU 0.322, sağ üstteki kırmızı taşma). Post-hoc maske (+PH) ikisini de koruyor ama 16.5 kat daha büyük harici bir sarmalayıcı gerektiriyor. 4-filtreli ilk FC-NCA'mız da ön-kayıtlı testte yanlışlandı; ama FC-NCA + 8-fire, dışarıdan maske olmadan iki rejimi birden 16 bin parametrede çözüyor.">
+      <p class="kicker">3. Kontrollü 2×2 Çalışma: Kısmi Yakıt Seyreltmesi</p>
+      <h2>U-Net'in "maskeleme ikilemi" ve FC-NCA + 8-fire'ın çözüm gücü</h2>
+
+      <div class="fig-frame" style="margin-bottom: 14px;">
+        <img src="../paper/figures/fig5_thinning_qualitative.png" alt="Kısmi yakıt seyreltme eğrisi ve 2D sızıntı haritaları" style="max-height: 315px;">
+      </div>
+
+      <div class="two-col" style="gap: 20px;">
+        <table style="font-size: 14.5px;">
+          <thead>
+            <tr><th>Model (3 seed, zero-shot)</th><th>Params</th><th>r=20% tutma</th><th>Kısmi IoU</th><th>r=0% tutma</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>U-Net (No-Norm) maskesiz</td><td>266k</td><td>12.3 / 16</td><td>0.672</td><td class="bad">10.0 / 16</td></tr>
+            <tr><td>U-Net (No-Norm) + TT mask</td><td>266k</td><td class="bad">3.7 / 16</td><td class="bad">0.322</td><td class="zero">16.0 / 16</td></tr>
+            <tr><td>U-Net (No-Norm) + PH mask</td><td>266k</td><td>12.7 / 16</td><td>0.695</td><td class="zero">16.0 / 16</td></tr>
+            <tr><td>FC-NCA v1 (4 sabit filtre)</td><td>15k</td><td class="bad">3.7 / 16</td><td class="bad">0.342</td><td class="zero">16.0 / 16</td></tr>
+            <tr class="hl"><td>FC-NCA + 8-fire (önerilen)</td><td>16.1k</td><td class="zero">13.3 / 16</td><td>0.692</td><td class="zero">16.0 / 16</td></tr>
+          </tbody>
+        </table>
+
+        <div class="stack" style="gap: 12px;">
+          <div class="panel accent">
+            <h3>Ön-kayıtlı yanlışlama ve kazanç</h3>
+            <p style="font-size: 16px;">v1 kendi testinde yanlışlandı (p=0.217). <strong>FC-NCA + 8-fire</strong>, +TT maskeli U-Net'i anlamlı biçimde geçiyor (<strong>p = 3.05×10<sup>&minus;5</sup></strong>) ve +PH U-Net ile 16.5× az parametreyle berabere kalıyor (p=0.53).</p>
+          </div>
+          <div class="panel" style="padding: 13px 18px;">
+            <p style="font-size: 15.5px; color: var(--muted);"><strong>Dürüst not:</strong> Simülatör de çarpımsal yakıt kuralı kullanıyor; ancak aynı yapıdaki v1'in kalıp 8-fire'ın geçmesi sonucun otomatik olmadığını gösteriyor.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAYT 5: GERÇEK UYDU VERİLERİ (2:45 - 3:35) -->
+    <section class="slide" data-slot="2:45 - 3:35 (50 sn)" data-notes="Simülatör dışında iki gerçek uydu veri setinde de test ettik. Sol tarafta NDWS (1 km, 1,689 test çipi, 3 seed): Test çiplerinin %45'i bir günde 8 km'den uzağa sıçradığı için saf yerel FC-NCA 0.244 PR-AUC'ta kalıyordu. Ancak yakıt-kısıtlı SpottingPyramid modülümüzü günde iki kez çalışacak şekilde eklediğimizde PR-AUC 0.277'ye yükseldi ve 268 bin parametreli 2D U-Net'i (0.269) 6.6 kat daha az parametreyle, üstelik 16-32 km ve 32 km üzeri sıçramalarda açık farkla ve %0.0 yakıt ihlaliyle geçti (çip bazlı Wilcoxon p=2.4e-13). Sağda WildfireSpreadTS (375 m, 5 günlük tahmin, 5 seed): 128x128 unseen haritalarda FC-NCA + 8-fire 12 kat az parametreyle en iyi maskeli U-Net'in PR-AUC'unu (0.183) yakalıyor ve firebreak sızıntısını %0 tutuyor; bedeli sıralı adım gecikmesi.">
+      <p class="kicker">4. Gerçek Uydu Kıyaslamaları</p>
+      <h2>NDWS'te Spotting ile U-Net'i geçtik; WSTS'te 12× küçük modelle eşleştik</h2>
+
+      <div class="two-col" style="gap: 26px;">
+        <div class="stack" style="gap: 12px;">
+          <h3>NDWS (1 km, 1,689 çip, 3 seed)</h3>
+          <table style="font-size: 14.5px;">
+            <thead>
+              <tr><th>Model</th><th>Params</th><th>PR-AUC</th><th>&gt;32 km</th><th>İhlal</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>2D U-Net (GroupNorm)</td><td>268k</td><td>0.269</td><td>0.070</td><td>N/A</td></tr>
+              <tr><td>Unconstrained NCA (K=8)</td><td>18.6k</td><td>0.235</td><td>0.032</td><td class="bad">96.5%</td></tr>
+              <tr><td>FC-NCA v1 (yerel, K=8)</td><td>18.6k</td><td>0.244</td><td>0.031</td><td class="zero">0.0%</td></tr>
+              <tr class="hl"><td>FC-NCA v1 + Spotting</td><td>40.4k</td><td>0.277</td><td>0.092</td><td class="zero">0.0%</td></tr>
+              <tr class="hl"><td>FC-NCA + 8-fire + Spot.</td><td>41.5k</td><td>0.272</td><td>0.089</td><td class="zero">0.0%</td></tr>
+            </tbody>
+          </table>
+          <div class="panel accent" style="padding: 13px 16px;">
+            <p style="font-size: 15.5px;"><strong>6.6× daha az parametre</strong>, yalnızca +0.07 GFLOPs (1.32 GF) ile 16–32 km (<strong>0.199</strong> vs 0.157) ve &gt;32 km (<strong>0.092</strong> vs 0.070) bantlarında U-Net'in önünde (çip bazlı <strong>p = 2.4×10<sup>&minus;13</sup></strong>).</p>
+          </div>
+        </div>
+
+        <div class="stack" style="gap: 12px;">
+          <h3>WildfireSpreadTS (375 m, 5 gün, 128×128 zero-shot, 5 seed)</h3>
+          <div class="fig-frame" style="padding: 8px;">
+            <img src="../paper/figures/fig4_wsts_benchmark.png" alt="WildfireSpreadTS 5 günlük tahmin eğrileri ve yeniden yanma" style="max-height: 215px;">
+          </div>
+          <div class="panel" style="padding: 13px 16px;">
+            <p style="font-size: 15.5px;"><strong>FC-NCA + 8-fire (22.3k)</strong>: 128×128 pooled PR-AUC <strong>0.183</strong> (en iyi 269k maskeli U-Net <strong>0.183</strong> ile eşit, firebreak sızıntısı <strong>%0.0</strong>). Açık maliyet: sıralı adımlar nedeniyle gecikme 10.9 vs 2.2 ms/örnek ve re-burn %34.0 (v1 zayıf yakıt kaybıyla %28.1).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAYT 6: CANLI DEMO GEÇİŞİ (3:35 - 4:30) -->
+    <section class="slide" data-slot="3:35 - 4:30 (55 sn)" data-notes="Şimdi 50 saniyelik canlı demoya geçelim. [Ctrl+Tab ile 127.0.0.1:8000 sekmesine geç]. Burada tek tıkla 'Load thinning test' senaryosunu açıyorum: rüzgar yönünde %20 yakıt bırakılmış 3 hücrelik şerit var. 'Play' dediğimizde 6 modeli aynı anda izliyoruz: üstte Simulator ve 16k'lık FC-NCA + 8-fire şeritte tamamen duruyor; hemen yanında 4-filtreli v1 ve altta 266k parametreli maskeli U-Net (+TT) şeridin arkasına mavi fazla-tahminle sızıyor. Alttaki yakıt çizelgesinde Unconstrained NCA ve GroupNorm U-Net yüzlerce hücre negatife giderken FC-NCA sıfır çizgisinde kalıyor. Son olarak WSTS 375 m sekmesinde gerçek 2020 yangınının 128x128 haritada 5 günlük yayılımını görebiliyoruz.">
+      <p class="kicker">5. Canlı İnteraktif Sistem</p>
+      <h2>Canlı Demo: Kısmi seyreltme, negatif yakıt çizelgesi ve uydu modu</h2>
+
+      <div class="two-col wide-right">
+        <div class="stack">
+          <div class="panel accent">
+            <h3>Adım 1: Tek tık "Load thinning test"</h3>
+            <p style="font-size: 16.5px;">Adım 8'de %20 yakıtlı şerit (seed 30014). <strong>FC-NCA + 8-fire</strong> dururken (0 px), 266k'lık <strong>U-Net + TT</strong> (81 px) ve v1 (49 px) şeritten sızar.</p>
+          </div>
+          <div class="panel teal">
+            <h3>Adım 2: Canlı yakıt ihlal çizelgesi</h3>
+            <p style="font-size: 16.5px;">Alt zaman çizelgesinde kısıtsız NCA ve GroupNorm U-Net yüzlerce hücrede <strong>u &lt; 0</strong> üretirken FC-NCA her adımda sıfırda kalır.</p>
+          </div>
+          <div class="panel">
+            <h3>Adım 3: Gerçek uydu (WSTS 375 m, 128×128)</h3>
+            <p style="font-size: 16.5px;">FastAPI + WebSocket üzerinde tembel yükleme (0.21 sn) ile 2020 test yangınlarında 5 günlük canlı yayılım ve canlı firebreak boyama.</p>
+          </div>
+        </div>
+
+        <div class="fig-frame">
+          <img src="../paper/figures/demo_workbench.png" alt="Canlı yangın yayılım arayüzü önizlemesi" style="max-height: 445px;">
+          <div class="fig-cap">Tarayıcı arayüzü (http://127.0.0.1:8000): hata haritası, canlı firebreak / %20 seyreltme fırçası ve negatif yakıt zaman çizelgesi.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLAYT 7: KAPANIŞ & ÖZGÜNLÜK ÖZETİ (4:30 - 5:00) -->
+    <section class="slide" data-slot="4:30 - 5:00 (30 sn)" data-notes="Özetle bu çalışmanın dört özgün katkısı: Birincisi, fiziksel yakıt korunumunu 16k parametrelik yerel NCA kuralına gömüp 8-komşu algısıyla harici maskesiz hem ölçekleme hem kısmi seyreltmeyi çözmek. İkincisi, U-Net'in ölçek çöküşünün GroupNorm kaynaklı olduğunu ve train-time maskenin kısmi seyreltmeyi bozduğunu deneysel olarak ortaya koymak. Üçüncüsü, aynı fiziksel garantiyi bozmadan opsiyonel SpottingPyramid ile NDWS'te 6.6 kat küçük modelle U-Net'i geçmek. Dördüncüsü, tüm bunları 6 sayfalık IEEE makale, 76 birim testi ve canlı araçla tekrarlanabilir sunmak. Dinlediğiniz için teşekkür ederim, sorularınızı alabilirim.">
+      <p class="kicker">6. Özet ve Katkılar</p>
+      <h2>Bu çalışmanın 4 özgün katkısı</h2>
+
+      <div class="pillars">
+        <div class="pillar primary">
+          <h3>1. Kural içi zorunlu fizik + 8-komşu algı</h3>
+          <p><strong>FC-NCA + 8-fire (16.1k)</strong>, harici maske gerektirmeden %0 yakıt ihlali, %100 firebreak ve <strong>0.692</strong> kısmi seyreltme IoU'su ile 266k U-Net + PH'ı <strong>16.5× az parametre / 3.9× az FLOPs</strong> ile yakalar.</p>
+        </div>
+        <div class="pillar primary">
+          <h3>2. 2×2 analiz ve maskeleme ikileminin keşfi</h3>
+          <p>U-Net'te ölçek çöküşünün <strong>GroupNorm</strong> kaynaklı olduğunu ve train-time ikili maskelemenin temiz IoU'yu (0.897) artırırken kısmi seyreltmeyi yarıya indirdiğini (<strong>0.322</strong>) gösterir.</p>
+        </div>
+        <div class="pillar primary">
+          <h3>3. Korunumlu uzun menzil (SpottingPyramid)</h3>
+          <p>Günde iki kez çalışan +21.8k parametrelik modül, NDWS'te <strong>0.277</strong> PR-AUC ile 268k U-Net'i (<strong>0.269</strong>) <strong>6.6× küçük modelle</strong> ve %0 yakıt ihlaliyle geçer (p = 2.4×10<sup>&minus;13</sup>).</p>
+        </div>
+        <div class="pillar">
+          <h3>4. Modüler sınır yönetimi ve mühendislik</h3>
+          <p>Yanma sonrası toparlanmada +131 param <strong>yara-kapılı hibrit</strong> (0.669 / 0.818); 3 veri seti, 3–5 seed istatistiksel test, <strong>76/76 birim testi</strong> ve canlı FastAPI + WebSocket demosu.</p>
+        </div>
+      </div>
+
+      <div class="meta-line" style="margin-top: 22px;">
+        <div><strong>Açık sınırlar:</strong> Simülatör çarpımsal yakıt kuralı; uyduda sıralı adım gecikmesi; NDWS'te yangın kimliği yok.</div>
+        <div class="num"><strong>Teşekkürler</strong> &nbsp;|&nbsp; Sorularınız?</div>
+      </div>
+    </section>
+
+    <!-- Alt kontrol şeridi -->
+    <footer class="deck-foot">
+      <div class="progress-track"><div class="progress-fill" id="prog"></div></div>
+      <div>
+        <strong id="slideNum" class="num">1 / 7</strong>
+        &nbsp;&nbsp;|&nbsp;&nbsp;
+        <span id="slideSlot" class="num">0:00 - 0:25 (25 sn)</span>
+      </div>
+      <div class="foot-controls">
+        <span class="timer num" id="timer">05:00</span>
+        <button id="btnTimer" title="5 dakikalık sayacı başlat/duraklat (T)">Sayaç (T)</button>
+        <button id="btnNotes" title="Konuşma notlarını aç/kapat (N)">Notlar (N)</button>
+        <button id="btnPrev" title="Önceki slayt">←</button>
+        <button id="btnNext" title="Sonraki slayt">→</button>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<aside class="notes-drawer" id="notesDrawer" aria-live="polite">
+  <div class="notes-head">
+    <span>Konuşma Notu (N ile gizle)</span>
+    <span id="notesSlot" class="num"></span>
+  </div>
+  <div id="notesText"></div>
+</aside>
+
+<script>
+"use strict";
+const deck = document.getElementById("deck");
+const slides = Array.from(document.querySelectorAll(".slide"));
+let idx = 0;
+
+function fit() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fit);
+fit();
+
+function show(n) {
+  idx = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((el, i) => el.classList.toggle("active", i === idx));
+  document.getElementById("slideNum").textContent = `${idx + 1} / ${slides.length}`;
+  const slot = slides[idx].dataset.slot || "";
+  document.getElementById("slideSlot").textContent = slot;
+  document.getElementById("notesSlot").textContent = slot;
+  document.getElementById("notesText").textContent = slides[idx].dataset.notes || "";
+  document.getElementById("prog").style.width = `${((idx + 1) / slides.length) * 100}%`;
+}
+
+document.getElementById("btnPrev").onclick = () => show(idx - 1);
+document.getElementById("btnNext").onclick = () => show(idx + 1);
+document.getElementById("btnNotes").onclick = () => document.getElementById("notesDrawer").classList.toggle("open");
+
+// 5-minute rehearsal countdown timer
+let remaining = 300;
+let running = false;
+let handle = null;
+const timerEl = document.getElementById("timer");
+function renderTimer() {
+  const neg = remaining < 0;
+  const abs = Math.abs(remaining);
+  const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+  const ss = String(abs % 60).padStart(2, "0");
+  timerEl.textContent = `${neg ? "-" : ""}${mm}:${ss}`;
+  timerEl.classList.toggle("over", neg || remaining <= 30);
+}
+function toggleTimer() {
+  if (running) { clearInterval(handle); running = false; return; }
+  running = true;
+  handle = setInterval(() => { remaining -= 1; renderTimer(); }, 1000);
+}
+document.getElementById("btnTimer").onclick = toggleTimer;
+timerEl.ondblclick = () => { clearInterval(handle); running = false; remaining = 300; renderTimer(); };
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(idx + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(idx - 1); }
+  else if (e.key.toLowerCase() === "n") { document.getElementById("notesDrawer").classList.toggle("open"); }
+  else if (e.key.toLowerCase() === "t") { toggleTimer(); }
+  else if (e.key.toLowerCase() === "f") {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  }
+});
+
+show(0);
+renderTimer();
+</script>
+</body>
+</html>

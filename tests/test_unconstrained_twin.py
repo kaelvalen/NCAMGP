@@ -15,7 +15,9 @@ def test_twin_equals_the_monotone_model_when_its_coefficients_are_monotone():
     static, fire, fuel = _inputs()
     mono, twin = MonotoneFCNCA(), UnconstrainedTwin()
     twin.rates = lambda _: mono.rates(static)
-    for a, b in zip(mono.rollout(static, fire, fuel, 24), twin.rollout(static, fire, fuel, 24)):
+    for a, b in zip(
+        mono.rollout(static, fire, fuel, 24), twin.rollout(static, fire, fuel, 24)
+    ):
         assert torch.allclose(a, b, atol=1e-5)
     assert (twin.rollout(static, fire, fuel, 24)[1][:, -1] < fuel - 0.1).any()
 

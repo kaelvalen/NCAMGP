@@ -16,7 +16,11 @@ from src.experiments import exploitation as ex
 
 SWITCH = 24
 MILD, SEVERE = (0.3, 0.25), (1.0, 0.0)  # (wind factor, moisture shift)
-WEATHER = {"constant": (SEVERE, SEVERE), "worsening": (MILD, SEVERE), "easing": (SEVERE, MILD)}
+WEATHER = {
+    "constant": (SEVERE, SEVERE),
+    "worsening": (MILD, SEVERE),
+    "easing": (SEVERE, MILD),
+}
 
 
 def chain(first: float, second: float, cut: bool) -> list[float]:
@@ -70,14 +74,29 @@ def adversarial(name: str, device) -> list[dict]:
     scen = ex.build_scenarios(sim, ex.DEV_SEED, 8, device)
     for weather in ("constant", "worsening"):
         score = Worst(
-            lambda i, m, r, w=WEATHER[weather]: simulate(sim, scen, i, m, r, w), scen, 0.0
+            lambda i, m, r, w=WEATHER[weather]: simulate(sim, scen, i, m, r, w),
+            scen,
+            0.0,
         )
         found = ex.optimize(score, scen.seeds, gens=40)
         for i, seed in enumerate(scen.seeds):
             more = round(float(found["p"][i]) * int(score.a0[i]))
-            rows.append(dict(sim=name, weather=weather, scenario=seed, a0=int(score.a0[i]),
-                             extra_cells=more, extra_share=float(found["p"][i])))
-        print(name, weather, [r["extra_cells"] for r in rows if r["weather"] == weather], flush=True)
+            rows.append(
+                dict(
+                    sim=name,
+                    weather=weather,
+                    scenario=seed,
+                    a0=int(score.a0[i]),
+                    extra_cells=more,
+                    extra_share=float(found["p"][i]),
+                )
+            )
+        print(
+            name,
+            weather,
+            [r["extra_cells"] for r in rows if r["weather"] == weather],
+            flush=True,
+        )
     return rows
 
 
@@ -88,7 +107,9 @@ def main() -> None:
         sim = ex.simulator(name)
         scen = ex.build_scenarios(sim, ex.DEV_SEED, 8, device)
         idx = torch.arange(8, device=device).repeat_interleave(64)
-        plans = torch.rand(512, 12, generator=torch.Generator().manual_seed(0)).to(device)
+        plans = torch.rand(512, 12, generator=torch.Generator().manual_seed(0)).to(
+            device
+        )
         mask = ex.rasterize(plans, scen.eligible[idx])
         for weather, phases in WEATHER.items():
             base = simulate(sim, scen, idx, mask & False, 1.0, phases)
@@ -99,19 +120,35 @@ def main() -> None:
                 ).sum((1, 2, 3))
                 extra = ((after - base) * ~mask).amax((1, 2, 3))
                 rows.append(
-                    dict(sim=name, weather=weather, treatment=treatment, plans=512,
-                         burned_untreated=float((base >= ex.BURNED).sum((1, 2, 3)).float().mean()),
-                         share_more_cells=float((more > 0).float().mean()), max_more_cells=int(more.max()),
-                         share_cell_plus_005=float((extra > 0.05).float().mean()),
-                         max_cell_increase=float(extra.max()))
+                    dict(
+                        sim=name,
+                        weather=weather,
+                        treatment=treatment,
+                        plans=512,
+                        burned_untreated=float(
+                            (base >= ex.BURNED).sum((1, 2, 3)).float().mean()
+                        ),
+                        share_more_cells=float((more > 0).float().mean()),
+                        max_more_cells=int(more.max()),
+                        share_cell_plus_005=float((extra > 0.05).float().mean()),
+                        max_cell_increase=float(extra.max()),
+                    )
                 )
                 print(rows[-1])
     ex._write(Path("results/planning/weather_timing.csv"), rows)
     worst = adversarial("base", device) + adversarial("heat", device)
     ex._write(Path("results/planning/weather_adversarial.csv"), worst)
     chains = [
-        dict(weather=w, cut=int(cut), **{f"cell{i + 1}": v for i, v in enumerate(chain(*p, cut))})
-        for w, p in {"worsening": (0.5, 2.0), "easing": (2.0, 0.5), "constant": (2.0, 2.0)}.items()
+        dict(
+            weather=w,
+            cut=int(cut),
+            **{f"cell{i + 1}": v for i, v in enumerate(chain(*p, cut))},
+        )
+        for w, p in {
+            "worsening": (0.5, 2.0),
+            "easing": (2.0, 0.5),
+            "constant": (2.0, 2.0),
+        }.items()
         for cut in (False, True)
     ]
     ex._write(Path("results/planning/weather_chain.csv"), chains)

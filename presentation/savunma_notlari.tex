@@ -1,0 +1,43 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=14mm]{geometry}
+\usepackage{amsmath,amssymb}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3pt}
+\pagestyle{empty}
+\newcommand{\bas}[1]{\par\vspace{5pt}{\large\textbf{#1}}\par}
+\begin{document}
+{\Large\textbf{FC-NCA ile yakıt müdahalesi planlama: savunma notları}}\hfill 29 Aralık 2026
+
+\textbf{Tek cümle:} Monoton tepki garantisi sözünü tuttu ama bu iki simülatörde ve 4.000 değerlendirmede daha iyi plan getirmedi; surrogate modeller planlama döngüsünün içinde sınanmalı.
+
+\bas{Kanıtın özü}
+İki koşu $a$ adımına kadar aynı. İkincisinde yakıt ve ateş hiçbir hücrede daha fazla değilse, sonraki hiçbir adımda hiçbir hücrede daha fazla yakıt yanmaz. Neden: ısı birikir ($E$ azalmaz) ve yanma birikmiş ısıya bağlıdır. Adımlar toplanınca ara adımlar sadeleşir:
+\[E_T=E_a+\kappa(s)\,g(q)\,W C_{T-1},\qquad B_T=s\,[H(E_T)-H(E_a)],\qquad C_T=(1-\delta)C_{T-1}+f_a+B_T .\]
+$C$ toplam ateş, $B$ yanan yakıt, $s$ yakıt, $q$ nem. $W\ge 0$, $\kappa$ ve $H$ azalmaz, ağ yakıtı görmez; sağ taraflar $C$, $f_a$ ve $s$'de azalmaz. $C_a=f_a$ ile başlayıp tümevarım. \textbf{Garanti tepkinin yönünü söyler, doğruluğunu ya da büyüklüğünü değil. Yalnızca biri her hücrede daha az yakıtlı iki durumu sıralar; aynı bütçeyi farklı yerlere harcayan iki planı sıralamaz. Planlayıcı ise bunları karşılaştırır.}
+
+\bas{İki karşı örnek (ikisinde de neden gecikme)}
+\textbf{Kötüleşen hava:} $W$ sabit değilse. Üç hücrede ilkini temizlemek ateşi geciktirir, ateş kötü havaya kalır; üçüncü hücrede yanma 0,902'den 0,924'e çıkar.
+\textbf{Sızan ısı:} $E$ azalabiliyorsa. Beş hücrede ilkini \%30 yakıta inceltmek, ayrı gelen ısı darbelerini üst üste bindirir; dördüncüde yanma 0,11'den 0,29'a çıkar, hiç yanmayan beşinci 0,47 yanar.
+Bunlar iki örnek; başka bozulma yolu olmadığını iddia etmiyoruz. İkinci simülatörde ısı sızar, ters tepki rastgele planların yalnızca \%0,1'inde görülür.
+
+\bas{Ön-kaydın rolü}
+Hipotezler, testler, 0,02 payı ve ana modeli seçme kuralı planlayıcı çalışmadan önce yazıldı. Bu yüzden sonuç beklediğim gibi çıkmayınca hipotezi ya da ana modeli değiştiremedim: 8-fire, kural öyle dediği için ana model. Sonradan eklenen her şey tarihli bir ek ve paper'da ``keşif'' ya da ``ikincil'' diye geçiyor. Ön-kayıtlı sonuçlar birincil kalıyor.
+
+\bas{H1 neden çürüdü}
+Beklenti: kısıtsız modeller fazla vaat eder ve kötü planlar. Sonuç: iki simülatörde de 4 karşılaştırmanın hiçbiri tutmadı. Kısıtsız modellerin ortalama gap'i negatif, yani ortalamada eksik vaat ediyorlar. Regret (ana / ikinci), ayarsız: 8-fire 0,036 / 0,053, monoton 0,083 / 0,120, kısıtsız NCA 0,074 / 0,077. Monotonun zayıf yeri inceltme: 0,148 / 0,200, 8-fire 0,050 / 0,031. \textbf{Ayarlı modellerde (Ek 9, 3 seed) sonuç aynı:} H1 yine hiçbir karşılaştırmada tutmadı; regret 8-fire 0,021 / 0,029, U-Net 0,059 / 0,050, monoton 0,084 / 0,108, kısıtsız NCA 0,103 / 0,102. Ayarlı kısıtsız NCA fazla vaat ediyor (gap 0,113 / 0,039), ama seed'ler arası fark büyük ve test geçmiyor.
+
+\bas{H6: vaat ve arama bütçesi (ikinci simülatör)}
+4.000'den 12.000'e gap 8-fire'da 0,032, monotonda 0,001 büyüdü (p $<$ 0,001 senaryolarda, p = 0,025 seed'lerde). Sabit kalan \textbf{gap}, vaat değil; monoton hep eksik vaat ediyor ($-$0,048). Planlar iki modelde de iyileşti. \textbf{Ayarlı modellerde doğrulanmadı:} ikinci simülatörde büyüme 0,002 ve 0,002; ana simülatörde 0,014 ve 0,000, seed'lerde p = 0,131. Garantinin faydası olarak sunma, ``fark yok'' da deme.
+
+\bas{Ortak protokol neden yanılttı}
+Aynı öğrenme oranı ve 90 epoch bir modele yetiyor, diğerlerine yetmiyordu. Her modele aynı 6 seçenek verilince ana simülatörde monoton birincilikten (0,895) dördüncülüğe (0,918) düştü, 8-fire 0,885'ten 0,948'e çıktı. Aynı ayar, eşit eğitim değildir. Garantili modelin ikinci simülatördeki 0,21 IoU kaybının 0,025'i işaret kısıtından (aralık sıfırı içeriyor), 0,181'i yapı ve girdilerden.
+
+\bas{Beş olası soru}
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}
+\item \textbf{Yani proje başarısız mı oldu?} Beklentim doğrulanmadı, ama soru cevaplandı. Garantinin tek başına daha iyi plan getirmediğini iki simülatörde gösterdim, teoremin planları neden sıralamadığını açıkladım. En iyi planları garantisiz FC-NCA + 8-fire yaptı.
+\item \textbf{Monoton model inceltmede neden kötü?} İnceltmenin etkisini küçük görüyor (gap $-$0,055 / $-$0,082) ve güçlü inceltme planlarını sıralayamıyor ($\tau$ $-$0,03 / $-$0,01). Bunlar gözlem; nedenini kanıtlamadık.
+\item \textbf{Simülatörleri sen yazdın, sonuç genellenir mi?} Genelleme iddiam yok. İkinci simülatörü bilerek modelin ailesinin dışında bir yasayla kurdum. Gerçek yangında planın karşı-olgusal sonucu ölçülemez; uydu verisinde bu yüzden planlama iddiası yok.
+\item \textbf{Ayarlamayı sonuçları gördükten sonra yaptın, bu seçmece değil mi?} Kural ve testler ayarlı planlar üretilmeden yazıldı, seçim yalnızca doğrulama verisiyle yapıldı. Ayarlı çalışma ikincil; H1'i kurtaramayacağı baştan yazılı.
+\item \textbf{Yangın şeridinde korelasyon 0,86, neden ``öngörmedi'' diyorsun?} 30 test ve 12 çift var; düzeltmeden sonra hiçbiri kalmıyor ve aynı ölçüt inceltmede 0,03. Zayıf bir ilişkiyi dışlamıyorum, ama bu ölçütlerle model seçilemez.
+\end{enumerate}
+\end{document}

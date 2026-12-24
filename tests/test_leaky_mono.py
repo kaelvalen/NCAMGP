@@ -11,7 +11,9 @@ def test_peak_form_without_leak_is_the_monotone_model():
     static, fuel = torch.rand(2, 4, 16, 16), torch.rand(2, 1, 16, 16)
     fire = torch.zeros_like(fuel)
     fire[..., 7:9, 7:9] = 1
-    for a, b in zip(mono.rollout(static, fire, fuel, 24), leaky.rollout(static, fire, fuel, 24)):
+    for a, b in zip(
+        mono.rollout(static, fire, fuel, 24), leaky.rollout(static, fire, fuel, 24)
+    ):
         assert torch.allclose(a, b, atol=1e-5)
     assert (mono.rollout(static, fire, fuel, 24)[1][:, -1] < fuel - 0.1).any()
 

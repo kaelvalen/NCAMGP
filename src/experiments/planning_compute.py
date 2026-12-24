@@ -22,8 +22,29 @@ STEPS, GRID = 32, 64
 DAYS, STEPS_PER_DAY, DAILY_GRID = 5, 6, 128
 # PyTorch's FLOP counter sees only convolutions and matrix products. One operation per output element here.
 POINTWISE = {
-    "add", "add_", "sub", "rsub", "mul", "mul_", "div", "neg", "pow", "exp", "expm1", "sigmoid", "tanh",
-    "silu", "silu_", "relu", "relu_", "softplus", "clamp", "clamp_min", "clamp_max", "minimum", "maximum",
+    "add",
+    "add_",
+    "sub",
+    "rsub",
+    "mul",
+    "mul_",
+    "div",
+    "neg",
+    "pow",
+    "exp",
+    "expm1",
+    "sigmoid",
+    "tanh",
+    "silu",
+    "silu_",
+    "relu",
+    "relu_",
+    "softplus",
+    "clamp",
+    "clamp_min",
+    "clamp_max",
+    "minimum",
+    "maximum",
 }
 
 
@@ -44,7 +65,9 @@ class ElementwiseCounter(TorchDispatchMode):
 
 
 @torch.no_grad()
-def measure(name: str, device: torch.device, latency: bool, daily: bool = False) -> dict:
+def measure(
+    name: str, device: torch.device, latency: bool, daily: bool = False
+) -> dict:
     model = MODELS[name]().to(device).eval()
 
     def call(batch: int):
@@ -56,7 +79,9 @@ def measure(name: str, device: torch.device, latency: bool, daily: bool = False)
         if daily:
             steps = dict(steps=DAYS)
             if hasattr(model, "init_hidden"):
-                steps = dict(steps=DAYS * STEPS_PER_DAY, steps_per_forcing=STEPS_PER_DAY)
+                steps = dict(
+                    steps=DAYS * STEPS_PER_DAY, steps_per_forcing=STEPS_PER_DAY
+                )
         fire = torch.zeros_like(fuel)
         fire[..., 30:34, 30:34] = 1.0
 
@@ -71,13 +96,21 @@ def measure(name: str, device: torch.device, latency: bool, daily: bool = False)
     with ElementwiseCounter() as counter:
         call(1)()
     row = {
-        "weather": "daily" if daily else "constant", "model": name, "params": sum(p.numel() for p in model.parameters()),
-        "gflops_conv": gflops, "gflops_elementwise": counter.total / 1e9,
+        "weather": "daily" if daily else "constant",
+        "model": name,
+        "params": sum(p.numel() for p in model.parameters()),
+        "gflops_conv": gflops,
+        "gflops_elementwise": counter.total / 1e9,
         "gflops_total": gflops + counter.total / 1e9,
     }
     if latency:
         _, ms16, sd16 = _measure_flops_and_latency(call(16), device, *repeats)
-        row |= {"ms_b1": ms1, "ms_b1_sd": sd1, "ms_b16_per_run": ms16 / 16, "ms_b16_per_run_sd": sd16 / 16}
+        row |= {
+            "ms_b1": ms1,
+            "ms_b1_sd": sd1,
+            "ms_b16_per_run": ms16 / 16,
+            "ms_b16_per_run_sd": sd16 / 16,
+        }
     return row
 
 
@@ -88,7 +121,11 @@ def main() -> None:
     device = torch.device("cpu" if args.flops_only else "cuda")
     rows = [measure(name, device, not args.flops_only) for name in MODELS]
     # The masked U-Net is left out: its daily WSTS mask has its own rollout.
-    rows += [measure(name, device, not args.flops_only, daily=True) for name in MODELS if name != "unet_tt"]
+    rows += [
+        measure(name, device, not args.flops_only, daily=True)
+        for name in MODELS
+        if name != "unet_tt"
+    ]
     table = pd.DataFrame(rows)
     print(table.round(4).to_string(index=False))
     if not args.flops_only:
