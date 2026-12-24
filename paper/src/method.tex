@@ -1,0 +1,83 @@
+\section{Related Work}
+
+\textit{Learned fire models used for decisions.}
+Matei et al.~\cite{matei} optimize aerial drops by gradient descent through a frozen CNN--cellular automaton model~\cite{zhenirovskyy} and score the schedules in that same model. They note that extensive optimization may exploit its response errors, but do not measure this. Abdelwahed et al.~\cite{abdelwahed} train a U-Net surrogate of BurnP3+ and compare two fixed fuel changes with the simulator. In one, the surrogate cuts mean burn probability by \const{87.6}\%, against \const{72.4}\% in BurnP3+. Zheng et al.~\cite{zheng} train a ConvLSTM on fires with firebreaks but do not optimize their placement. Others place firebreaks by reinforcement learning in a simulator~\cite{firebreakrl} or make the simulator itself differentiable~\cite{pytorchfire,jaxwildfire}.
+
+\textit{Model exploitation.}
+In offline model-based optimization, an optimizer finds inputs for which a learned objective is wrongly high. Conservative objective models~\cite{coms} counter this by training for low values off the data. We measure the same failure for treatment plans, and constrain the direction of the response through the architecture.
+
+\textit{Monotone models.}
+Networks with nonnegative weights can represent monotone dynamics~\cite{wangmonotone}, and differences of monotone networks give output bounds from two forward passes~\cite{fingerhut}. Mixed-monotone embeddings bound the reachable states of dynamical systems~\cite{jafarpour}. In epidemiology, Floyd et al.~\cite{floyd} prove that vaccinating someone in a susceptible--infected--recovered (SIR) network never raises anyone else's infection probability, provided transmission does not vary over time. Our guarantee is the deterministic, continuous-state counterpart of that result, built into a learned model. To our knowledge, no earlier learned spatial fire model has this property.
+
+\textit{Neural cellular automata.}
+NCAs learn a local update rule that is applied repeatedly~\cite{nca}. Exact constraints can be built into network layers~\cite{beucler}; we do this for fuel.
+
+\section{Method}
+
+\subsection{Fuel-Constrained NCA}
+
+Each cell $i$ holds fire $f\in[0,1]$ and remaining fuel $u\in[0,1]$. Elevation, wind and moisture are given. Every step burns a fraction of the fuel that is left, and new fire comes only from burned fuel:
+\begin{align}
+d_t &= m_t\, r_t\, u_t, & u_{t+1} &= u_t - d_t, \label{eq:fuel}\\
+f_{t+1} &= (1-\delta)\, f_t + d_t, \label{eq:fire}
+\end{align}
+where $r_t,\delta\in(0,1)$ are network outputs and $m_t$ is 1 only if fire is present in the 3$\times$3 neighborhood. Fuel therefore cannot become negative or grow back, and fire cannot start away from fire. The version used here, FC-NCA + 8-fire, predicts $r_t$ from fixed gradient filters and eight learned 3$\times$3 kernels on the fire channel. It was first built as a control and was kept under a rule fixed in advance. These constraints do not fix how the model responds to a treatment: removing fuel may still increase the predicted burned area elsewhere.
+
+\subsection{Monotone FC-NCA}
+\label{sec:mono}
+
+We want less fuel to never cause more burning. Letting $r_t$ increase with current fire is not enough. In a chain of four cells with such a rule, halving the fuel of the first cell raises consumption in the others, because it changes when they burn. We instead tie ignition to accumulated heat. Let $E_t$ be the heat a cell has received, and $s$ its fuel load before any burning, after any treatment:
+\begin{align}
+E_{t+1} &= E_t + \kappa(s)\, g(q) \sum_{j} W_{ij} f_t(j), \label{eq:heat}\\
+d_t &= s\,\bigl[H(E_{t+1}) - H(E_t)\bigr],\quad H(E) = 1 - e^{-h(E)}. \label{eq:burn}
+\end{align}
+Here $q$ is moisture. The network and the automaton have separate roles (Fig.~\ref{fig:arch}). The network runs once, before the rollout. It maps local elevation differences and wind to nine weights $W_{ij}\ge 0$, the decay $\delta\in(0,1)$ and the threshold of $h$ in every cell. The cellular automaton \eqref{eq:heat}, \eqref{eq:burn} then runs all steps with these coefficients and no further network calls. If the weather changes, the network runs again at each change, for example once per day. The functions $h$ and $\kappa$ are nondecreasing, $g$ is nonincreasing, and none of the network's inputs is fuel, fire or moisture. The model has 5,647 parameters.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Latex[length=1.6mm]}, box/.style={draw, align=center, inner sep=3pt, minimum height=9mm}]
+\node[align=center] (env) at (0,0) {elevation,\\wind};
+\node[box] (net) at (2.15,0) {network\\once per weather};
+\node[box, thick] (ca) at (5.9,0) {cellular automaton\\heat $E$ $\to$ burned $d$\\every step};
+\node[align=center] (fuel) at (4.95,-1.35) {fuel $s$, moisture $q$\\(treatments act here)};
+\node[align=center] (out) at (7.3,-1.35) {fire $f$,\\fuel $u$};
+\draw[->] (env) -- (net);
+\draw[->] (net) -- node[above] {$W\!\ge\!0$} node[below] {$\delta$, $h$} (ca);
+\draw[->] (fuel.north) -- (fuel.north |- ca.south);
+\draw[->] ([xshift=-1.2mm]out.north |- ca.south) -- ([xshift=-1.2mm]out.north);
+\draw[->] ([xshift=1.2mm]out.north) -- ([xshift=1.2mm]out.north |- ca.south);
+\end{tikzpicture}
+\caption{Monotone FC-NCA. Fuel and moisture never enter the network. They reach the automaton only through functions with a fixed sign.}
+\label{fig:arch}
+\end{figure}
+
+Zhenirovskyy et al.~\cite{zhenirovskyy} also use a network to produce the parameters of a cellular automaton, once per day, so this division of work is not our contribution. Their network takes fuel type and canopy maps as input, and no sign constraint ties its outputs to fuel, so nothing fixes the direction of its response to a treatment. Our network does not see fuel, which enters only through $s$ and the nondecreasing function $\kappa$. The following guarantee rests on this.
+
+\textit{Proposition 1.} Let two runs share their history up to step $a$. If the second then has no more fuel and no more fire in any cell, it has burned no more fuel in any cell at any later step.
+
+\textit{Proof.} Let $C_T=\sum_{t=a}^{T} f_t$ and let $B_T$ be the fuel burned from $a$ to $T$. With constant $W$, \eqref{eq:heat} and \eqref{eq:burn} telescope:
+\begin{align}
+E_T &= E_a + \kappa(s) g(q) W C_{T-1}, & B_T &= s[H(E_T)\!-\!H(E_a)], \nonumber\\
+C_T &= (1-\delta) C_{T-1} + f_a + B_T, \label{eq:cum}
+\end{align}
+where the last line sums \eqref{eq:fire}. All terms are nondecreasing in $C_{T-1}$, $f_a$ and $s$. Since $C_a=f_a$, the claim follows by induction. $\blacksquare$
+
+It follows that a planner working inside this model cannot find a fuel treatment that the model expects to backfire. Since \eqref{eq:cum} is also monotone in $q$, two rollouts at the extremes of uncertain fuel, moisture and initial fire bound the burned fuel in every cell. Neither statement implies that the model is accurate.
+
+\subsection{Timing Can Reverse the Effect of a Treatment}
+\label{sec:timing}
+
+Proposition 1 orders how much has burned, not when. A treatment can also delay fire, and the proof needs this delay to be harmless: heat from a burning neighbor must count the same whenever it arrives. In the next two examples it does not.
+
+\textit{Worsening weather.} Take three cells in a row with spread weights that rise from \const{0.5} to 2 halfway. Clearing the first cell raises the fuel burned in the third from \chainFull{} to \chainCut{}. The treatment holds the fire back until conditions are worse.
+
+\textit{Heat that leaks.} Let stored heat leak by 35\% per step, let fire decay by 32\%, and let a cell burn when its heat reaches a new maximum. In a row of five cells, thinning the first to 30\% of its fuel raises the fuel burned in the fourth from \leakFourFull{} to \leakFourThin{}, and the fifth, which did not burn before, now burns \leakFiveThin{}. Heat pulses that used to arrive apart now overlap and carry the fire past a cell that had stopped it.
+
+Floyd et al.~\cite{floyd} describe the first mechanism for vaccination, where a delayed infection can meet easier transmission. The second also needs a memory of past exposure that fades, which their model does not have. A model that excluded such effects where they are real would be wrong, so we claim no monotone response on data with daily weather. In our second simulator heat leaks, and we report how often it responds the wrong way.
+
+In simulation the weather effect was small. When wind strengthened and moisture fell midway through eight fires in each simulator, the worst firebreak we could find made one additional cell burn.
+
+\subsection{Two Simulators}
+\label{sec:sims}
+
+Training data and ground truth come from two simulators that share terrain, wind, moisture and fuel maps but not the law of burning. The base simulator burns a fraction of the remaining fuel that depends on incoming heat, as in \eqref{eq:fuel} and \eqref{eq:fire}. It thus shares its burn rule with FC-NCA, which favors our models. The second, in-house simulator uses a different law. Heat leaks away at 35\% per step, a cell ignites when its heat passes a threshold that rises with moisture, and it then loses fuel at a constant rate until none is left. The heat it emits grows with its fuel load to the power \const{1.5}. This law is outside both of our model classes. We set its two ignition constants on training seeds so that the median burned area matches the base simulator, before training any model on it.

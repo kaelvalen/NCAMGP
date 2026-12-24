@@ -1,0 +1,3 @@
+model,lr,epochs,pr_auc,iou,runs,diverged,iou_registered,pr_auc_registered,rank_pr_auc_registered,rank_pr_auc,rank_iou_registered,rank_iou
+twin,0.003,90,0.7463539914704217,0.6393784085909525,3,False,0.6393784085909525,0.7463539914704217,2.0,2.0,1.0,2.0
+twin_inputs,0.01,180,0.7734458635642397,0.6546329259872437,3,False,0.6151115695635477,0.7506479222544128,1.0,1.0,2.0,1.0

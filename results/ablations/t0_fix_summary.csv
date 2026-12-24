@@ -1,0 +1,7 @@
+model,n_seeds,param_count,regime,bleed_cells_mean,bleed_cells_std,break_regrowth_pct_mean,break_regrowth_pct_std,containment_pct_mean,containment_pct_std,fuel_drift_pct_mean,fuel_drift_pct_std,fuel_inc_mag_mean,fuel_inc_mag_std,fuel_inc_pct_mean,fuel_inc_pct_std,iou_mean,iou_std,neg_fuel_pct_mean,neg_fuel_pct_std,post_break_iou_mean,post_break_iou_std,pr_auc_mean,pr_auc_std,precision_mean,precision_std,recall_mean,recall_std,spont_ign_pct_mean,spont_ign_pct_std
+fc_nca_t0,3,15048,test64,,,,,,,1.4139543287456036,0.5472975786567067,0.0,0.0,0.0,0.0,0.8441483452725382,0.0075405872811013,0.0,0.0,,,0.9605035679918217,0.004435388097839056,,,,,0.0,0.0
+fc_nca_t0,3,15048,zeroshot256,,,,,,,0.16353683507380387,0.06971093314495748,0.0,0.0,0.0,0.0,0.8438274075041909,0.004076357360100393,0.0,0.0,,,0.9689740152781673,0.0005009390550679456,,,,,0.0,0.0
+fc_nca_t0,3,15048,firebreak_w1,59.583333333333336,9.611665546789139,0.0,0.0,77.08333333333333,3.608439182435161,,,,,0.0,0.0,,,,,0.7790347512168712,0.012016565519295884,,,,,,,,
+fc_nca_t0,3,15048,firebreak_w2,0.0,0.0,0.0,0.0,100.0,0.0,,,,,0.0,0.0,,,,,0.8162722965942395,0.015208516717255248,,,,,,,,
+fc_nca_t0,3,15048,firebreak_w3,0.0,0.0,0.0,0.0,100.0,0.0,,,,,0.0,0.0,,,,,0.8162557403948155,0.015138297920479611,,,,,,,,
+fc_nca_t0,3,15048,step1_t1,,,,,,,,,,,,,0.8090063645113691,0.0517432943863736,,,,,,,0.9842719214941438,0.012604093227750657,0.8204830917874396,0.061013861632822054,,

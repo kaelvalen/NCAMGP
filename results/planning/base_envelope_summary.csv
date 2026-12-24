@@ -1,0 +1,2 @@
+sim,own_covered_min,own_worst,own_covered,simulator_covered,width,area_low,area_high,area_simulator,area_covered,simulator_covered_sd
+base,1.0,5.551115123125783e-17,1.0,0.9615817210253381,0.3258696880349913,1455.2875,2243.3125,1817.431640625,1.0,0.0034246642658654096

@@ -1,0 +1,10 @@
+\section{Limitations}
+\label{sec:limits}
+
+\textit{Simulated ground truth.} Plans are scored in two in-house simulators, not on real fires. The base simulator shares its burn rule with FC-NCA. Thinning means less fuel in a cell, without crown fire, regrowth, cost or access. The results hold for strips of at most 120 cells on 64$\times$64 grids with one ignition and constant weather.
+
+\textit{Training.} The grid for tuning has only three learning rates and two training lengths, and we did not extend it. Every selected setting has the longest training, and all but those of the U-Nets, which failed to train at the highest learning rate, also have that rate. The tuned models may therefore still be undertrained, and their ranking may change. The exception is the monotone model in the second simulator, whose best checkpoints come from the first half of training. The tuned study has 3 seeds, reuses the test scenarios and leaves out the masked U-Nets.
+
+\textit{Search.} The search has not converged at 4,000 evaluations. Regret is measured against a search of the same size in the simulator and not against the best plan, so it is understated.
+
+\textit{Satellite data.} On the coarser Next Day Wildfire Spread data~\cite{ndws}, strictly local rules miss fires that jump several cells in a day, and we do not use it here.

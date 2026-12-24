@@ -1,0 +1,6 @@
+benchmark,model,k_steps,params,gflops_per_ex,eager_b1_ms,eager_b16_ms_per_ex,compile_b16_ms_per_ex,compile_status
+ndws_64,v1_8fire_K8,8,19728,1.325,2.502,0.448,0.446,ok
+ndws_64,v1_8fire_K4,4,19728,0.662,1.35,0.227,0.231,ok
+wsts_128,v1_8fire_K6,6,22288,22.563,9.085,10.928,11.344,ok
+wsts_128,v1_8fire_K4,4,22288,15.042,6.348,7.287,7.295,ok
+wsts_128,v1_8fire_K3,3,22288,11.281,4.807,5.475,5.975,ok

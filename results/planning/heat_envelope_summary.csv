@@ -1,0 +1,2 @@
+sim,own_covered_min,own_worst,own_covered,simulator_covered,width,area_low,area_high,area_simulator,area_covered,simulator_covered_sd
+heat,1.0,5.551115123125783e-17,1.0,0.8617016039233271,0.29936805316787407,1583.90625,2184.375,1796.56640625,0.8953125,0.015329248764204198
