@@ -1,9 +1,9 @@
-"""Generate publication-grade 300-DPI English figures for paper/figures/ with a single
+"""Generate publication-grade 300-DPI English figures for paper/archive/figures/ with a single
 locked color palette, zero redundant figure suptitles, and Round 1-4 findings integrated:
-  1. paper/figures/fig1_clamp_ablation.png
-  2. paper/figures/fig2_step1_diagnosis.png
-  3. paper/figures/fig3_ndws_benchmark.png
-  4. paper/figures/fig4_wsts_benchmark.png
+  1. paper/archive/figures/fig1_clamp_ablation.png
+  2. paper/archive/figures/fig2_step1_diagnosis.png
+  3. paper/archive/figures/fig3_ndws_benchmark.png
+  4. paper/archive/figures/fig4_wsts_benchmark.png
 """
 
 from __future__ import annotations
@@ -1267,7 +1267,7 @@ def make_fig_thinning_qualitative(out_dir: Path) -> None:
 
 def main() -> None:
     _setup_rc()
-    out_dir = Path("paper/figures")
+    out_dir = Path("paper/archive/figures")
     out_dir.mkdir(parents=True, exist_ok=True)
     make_fig1_clamp_ablation(out_dir)
     make_fig2_step1_diagnosis(out_dir)
