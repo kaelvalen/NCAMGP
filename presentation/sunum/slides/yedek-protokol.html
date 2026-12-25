@@ -1,0 +1,14 @@
+<section id="yedek-protokol" lang="tr" class="band">
+<p class="eyebrow">Yedek · Ayarlı tekrar</p>
+<h2 class="head" style="width:1600px">Ayardan sonra doğruluk arttı, sıralama değişti, sonuç kaldı</h2>
+<table style="font-size:30px;color:#F2F2F2;width:1550px">
+<tr><th style="text-align:left;width:30%">Ayarlı modeller</th><th style="text-align:right">Doğruluk (IoU), 1. sim.</th><th style="text-align:right">Doğruluk (IoU), 2. sim.</th><th style="text-align:right">Kayıp, 1. sim.</th><th style="text-align:right">Kayıp, 2. sim.</th></tr>
+<tr><td>FC-NCA</td><td style="text-align:right">0,949</td><td style="text-align:right">0,828</td><td style="text-align:right"><b>0,021</b></td><td style="text-align:right"><b>0,029</b></td></tr>
+<tr><td>FC-NCA + garanti</td><td style="text-align:right">0,920</td><td style="text-align:right">0,619</td><td style="text-align:right">0,084</td><td style="text-align:right">0,108</td></tr>
+<tr><td>Kuralsız NCA</td><td style="text-align:right">0,900</td><td style="text-align:right">0,775</td><td style="text-align:right">0,103</td><td style="text-align:right">0,102</td></tr>
+<tr><td>U-Net</td><td style="text-align:right">0,927</td><td style="text-align:right">0,739</td><td style="text-align:right">0,059</td><td style="text-align:right">0,050</td></tr>
+</table>
+<p class="body" style="margin-top:56px;width:1500px">Kuralsız NCA’nın tahmini ile sonuç arasındaki fark, 4.000 yerine 12.000 plan denenince büyüdü: 1. simülatörde 0,113’ten 0,179’a, 2. simülatörde 0,039’dan 0,125’e. Garantili varyantta fark aynı kaldı.</p>
+<p class="pageno"></p>
+<aside>Kayıtlı protokol çoğu modeli az eğitmişti. Hepsini ayrı ayrı ayarladım ve deneyi tekrarladım. Doğruluk arttı, sıralama değişti, ama FC-NCA yine en iyi, garantili varyant yine FC-NCA’nın gerisinde. Asıl ilginç olan kuralsız NCA: daha çok arama yapınca açığı büyüyor, yani planlayıcı onun hatalarını sömürüyor. Garantili varyantta bu olmuyor.</aside>
+</section>

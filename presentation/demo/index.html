@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC-NCA planlama demosu</title>
+<meta name="claude:search" content="Gece haritası görünümünde etkileşimli bir yangın planlama demosu. Planlayıcının iki öğrenilmiş model üzerinde 4.000 değerlendirme boyunca en iyi müdahale planını nasıl aradığı kabartmalı arazi üzerinde oynatılır; modelin sözü kesikli çizgi, simülatördeki sonuç ışık olarak tek haritada gösterilir. Ziyaretçi kendi şeritlerini çizip ikinci simülatörü ve yüklediği monoton FC-NCA checkpoint'ini tarayıcıda çalıştırabilir. Kaydırıcılı iki karşı örnek zinciri de içerir.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0A0D12;--band:#0E1219;--ink:#ECE6D6;--body:#B7B4AA;--muted:#8A8E88;--rule:#262C35;--fire:#FF8A3D;--c8:#6FD0E8;--cm:#C7A6FF}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:600;line-height:1.04;margin:0;letter-spacing:.2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit;color:inherit}
+button,select{min-height:44px;padding:0 16px;border:1px solid #3A424E;background:#121821;border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#0A0D12;border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+.tag{font:600 14px/1 'Barlow Condensed',sans-serif;letter-spacing:2.4px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.map{position:relative;border:1px solid var(--rule);background:#0C1016;aspect-ratio:1}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab-in{position:absolute;pointer-events:none;font:600 15px/1.15 "Barlow Condensed",sans-serif;letter-spacing:.8px;text-shadow:0 1px 3px #000,0 0 10px #000}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{padding:34px 0 30px;background:linear-gradient(#0A0D12,#0C1017)}
+.hero h1{font-size:clamp(38px,5.4vw,64px);font-weight:700;max-width:16ch}
+.hero .sub{color:var(--body);max-width:60ch;margin:12px 0 0}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:26px}
+.twin .name{left:14px;top:12px;font-size:19px}
+.twin .count{position:absolute;right:14px;bottom:12px;font:600 17px/1 'Barlow Condensed',sans-serif;letter-spacing:1px;color:var(--ink);text-shadow:0 1px 3px #000}
+.scale{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-top:18px}
+.bar{position:relative;height:44px}
+.bar input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;margin:0}
+.bar .track{position:absolute;left:0;right:0;top:12px;height:8px;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ink)}
+.bar .track i:nth-child(odd){background:var(--ink)}
+.bar .fill{position:absolute;top:8px;height:16px;width:2px;background:var(--fire);box-shadow:0 0 10px var(--fire)}
+.bar .ticks{position:absolute;left:0;right:0;top:26px;display:flex;justify-content:space-between;font:500 13px/1 'Barlow Condensed',sans-serif;color:var(--muted);letter-spacing:.6px}
+.bar:focus-within .track{outline:2px solid var(--fire);outline-offset:3px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;color:var(--body);font-size:15px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{width:22px;height:12px;display:inline-block}
+@media(max-width:700px){.twin{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="hero">
+<div class="wrap">
+<p class="tag">FC-NCA · ikinci simülatör · senaryo 60011 · inceltme</p>
+<h1>Aynı yangın, iki model, 4.000 soru</h1>
+<p class="sub">Yangın t = 8 adımda bu halkada. Planlayıcı 120 hücrelik bir planı, öğrenilmiş modele 4.000 kez sorarak arıyor. Soluk izler, aramanın o ana kadar en iyi bulduğu planlar.</p>
+<div class="twin">
+<div class="map" id="m8"><canvas width="900" height="900" aria-label="FC-NCA üzerinde arama: kabartmalı arazide yangın halkası ve planın şeritleri"></canvas><span class="lab-in name" style="color:var(--c8)">FC-NCA</span><span class="count" id="k8"></span></div>
+<div class="map" id="mm"><canvas width="900" height="900" aria-label="Garantili varyant üzerinde arama: kabartmalı arazide yangın halkası ve planın şeritleri"></canvas><span class="lab-in name" style="color:var(--cm)">FC-NCA + garanti</span><span class="count" id="km"></span></div>
+</div>
+<div class="scale">
+<button id="play" aria-pressed="false">Oynat</button>
+<div class="bar"><div class="track"><i></i><i></i><i></i><i></i></div><div class="fill" id="fill"></div>
+<div class="ticks"><span>0</span><span>1.000</span><span>2.000</span><span>3.000</span><span>4.000 değerlendirme</span></div>
+<input id="step" type="range" min="0" max="253" value="253" aria-label="Aramada konum"></div>
+</div>
+<div class="key"><span><i style="background:linear-gradient(90deg,#78200a,#f0802a,#ffd696)"></i>yangın ışığı</span><span><i style="background:#050607;outline:1px solid #ECE6D6"></i>planın hücreleri</span><span><i style="border-top:2px solid rgba(236,230,214,.45)"></i>daha önceki en iyi planlar</span></div>
+</div>
+</header>
+
+<style>
+.promise{padding:56px 0 54px;background:var(--band);border-top:1px solid var(--rule)}
+.promise h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
+.promise .sub{color:var(--body);max-width:64ch;margin:12px 0 0}
+.readout{position:absolute;left:14px;bottom:12px;display:flex;gap:22px;align-items:flex-end;text-shadow:0 1px 4px #000,0 0 14px #000}
+.readout b{display:block;font:700 clamp(30px,4vw,48px)/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.readout small{display:block;font:600 13px/1.2 'Barlow Condensed',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink);margin-top:4px}
+.promise .note{color:var(--muted);font-size:15px;margin:16px 0 0;max-width:72ch}
+</style>
+<section class="promise" id="soz">
+<div class="wrap">
+<p class="tag">Söz ve gerçek</p>
+<h2>Kesikli çizgi modelin sözü, ışık simülatörde gerçekte yanan</h2>
+<p class="sub">Aramanın sonunda bulunan plan uygulandığında. FC-NCA'nın çizgisi ateşin kenarına oturuyor: sözünü neredeyse tam tutuyor. Garantili varyantın çizgisi ateşin çok dışında: yanmayacak yeri yanacak sanıyor, yani az söz veriyor.</p>
+<div class="twin">
+<div class="map" id="p8"><canvas width="900" height="900" aria-label="FC-NCA planı: simülatörde yanan alan ışık olarak, modelin tahmin ettiği sınır kesikli mavi çizgi olarak"></canvas><span class="lab-in name" style="color:var(--c8)">FC-NCA</span>
+<div class="readout"><div><b style="color:var(--c8)">%47</b><small>söz</small></div><div><b>%46</b><small>gerçek</small></div></div></div>
+<div class="map" id="pm"><canvas width="900" height="900" aria-label="Garantili varyantın planı: simülatörde yanan alan ışık olarak, modelin tahmin ettiği sınır kesikli mor çizgi olarak"></canvas><span class="lab-in name" style="color:var(--cm)">FC-NCA + garanti</span>
+<div class="readout"><div><b style="color:var(--cm)">%18</b><small>söz</small></div><div><b>%29</b><small>gerçek</small></div></div></div>
+</div>
+<p class="note">Yüzdeler, plan dışında yanan hücre sayısının müdahalesiz duruma göre azalması. Haritalar kayıtlı deney çıktısından; sayılar makaledeki tabloyla aynı.</p>
+</div>
+</section>
+
+<style>
+.labsec{padding:60px 0 60px;border-top:1px solid var(--rule)}
+.labsec h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
+.labsec .sub{color:var(--body);max-width:64ch;margin:12px 0 0}
+.labgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:30px;margin-top:28px;align-items:start}
+#lab{touch-action:none;cursor:crosshair}
+.panel{display:flex;flex-direction:column;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{font-size:15px;color:var(--body);margin-right:4px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:1px solid var(--rule);padding-top:16px}
+.nums b{display:block;font:700 clamp(28px,3.4vw,42px)/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.nums small{display:block;color:var(--muted);font-size:14px;margin-top:6px;line-height:1.3}
+.file{border:1px dashed #3A424E;padding:14px 16px;border-radius:3px}
+.file p{margin:0 0 10px;color:var(--body);font-size:15px}
+.file input{font-size:15px;max-width:100%}
+.file code{font-size:13px;color:var(--ink);background:#121821;padding:2px 6px;border-radius:2px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--muted);margin:0}
+.status.ok{color:#9BD38A}.status.bad{color:var(--fire)}
+.help{color:var(--muted);font-size:14px;margin:0}
+@media(max-width:860px){.labgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="labsec" id="laboratuvar">
+<div class="wrap">
+<p class="tag">Laboratuvar</p>
+<h2>Kendi şeritlerini çiz, simülatör ve model aynı anda cevap versin</h2>
+<p class="sub">Haritada sürükleyerek en çok üç şerit çiz. Planlayıcıyla aynı kural geçerli: toplam 120 hücre, ateşe üç hücreden yakın yer kapalı. İkinci simülatör ve FC-NCA'nın garantili varyantı bu sayfada, tarayıcında çalışıyor.</p>
+<div class="labgrid">
+<div class="map" id="lab"><canvas width="1000" height="1000" aria-label="Laboratuvar haritası: çizdiğin şeritler, simülatörde yanan alan ve modelin sözü"></canvas><span class="lab-in" id="labname" style="left:14px;top:12px;color:var(--ink);font-size:17px"></span></div>
+<div class="panel">
+<div class="row" role="group" aria-label="Müdahale türü"><label>Müdahale</label><button id="tF" aria-pressed="false">Yangın şeridi</button><button id="tT" aria-pressed="true">İnceltme</button></div>
+<div class="row"><button id="clear">Şeritleri sil</button><button id="pl8" hidden>FC-NCA'nın planı</button><button id="plm" hidden>Garantili varyantın planı</button></div>
+<div class="nums">
+<div><b id="nSim">–</b><small>simülatörde gerçek azalma</small></div>
+<div><b id="nMod" style="color:var(--cm)">–</b><small>modelin sözü</small></div>
+<div><b id="nGap">–</b><small>açık: söz eksi gerçek, puan</small></div>
+</div>
+<div class="row"><label for="ck">Checkpoint</label><select id="ck"><option value="">model yok</option></select></div>
+<div class="file">
+<p>Modeli çalıştırmak için checkpoint dosyası. Repoda <code>uv run python presentation/export_for_demo.py</code> komutu <code>demo_senaryo.json</code> üretir; birden fazla checkpoint aynı dosyada ya da ayrı dosyalarda olabilir.</p>
+<input type="file" id="file" accept=".json,application/json" multiple aria-label="Checkpoint dosyası yükle">
+</div>
+<p class="status" id="status"></p>
+<p class="help" id="scen"></p>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+.chains{padding:60px 0 64px;background:var(--band);border-top:1px solid var(--rule)}
+.chains h2{font-size:clamp(30px,3.8vw,46px);max-width:24ch}
+.chains .sub{color:var(--body);max-width:66ch;margin:12px 0 0}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:44px;margin-top:30px}
+.chain h3{font-size:28px;margin-bottom:6px}
+.chain p{color:var(--body);margin:0 0 14px;font-size:16px}
+.sl{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.6em;align-items:center;gap:12px}
+.sl label{font-size:15px;color:var(--body)}
+.sl output{text-align:right;font:600 18px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.sl input{accent-color:var(--fire);height:44px;width:100%}
+.cells{margin-top:18px;display:grid;gap:12px}
+.crow{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:12px;align-items:center}
+.crow span{font-size:14px;color:var(--muted)}
+.cbox{display:grid;gap:10px}
+.cell{aspect-ratio:1;border:1px solid #2A313B;display:grid;place-items:end center;padding-bottom:4px;font:600 15px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;color:#ECE6D6;text-shadow:0 1px 3px #000}
+.cell.worse{outline:2px solid var(--fire);outline-offset:3px}
+.verdict{margin-top:16px;font-weight:600;font-size:16px}
+.verdict.bad{color:var(--fire)}
+</style>
+<section class="chains" id="zincir">
+<div class="wrap">
+<p class="tag">Önermenin sınırı</p>
+<h2>Varsayımlar bozulunca yakıtı azaltmak yanmayı artırabiliyor</h2>
+<p class="sub">Önerme 1, ağırlıklar zamanla sabitken ve biriken ısı sızmıyorken geçerli. Bu iki küçük zincir makaledeki karşı örnekler; varsayılan değerler makaledeki sayıları veriyor. Her kare bir hücre, parlaklığı o hücrede yanan yakıt.</p>
+<div class="cgrid">
+<div class="chain">
+<h3>Kötüleşen hava</h3>
+<p>3 hücre, 10 adım. Yayılma ağırlığı 5. adımda değişiyor. Alt sırada ilk hücrenin yakıtı kesilmiş.</p>
+<div class="sl"><label for="w1">İlk ağırlık</label><input id="w1" type="range" min="0.1" max="3" step="0.1" value="0.5"><output id="w1o"></output></div>
+<div class="sl"><label for="w2">Sonraki ağırlık</label><input id="w2" type="range" min="0.1" max="3" step="0.1" value="2"><output id="w2o"></output></div>
+<div class="cells"><div class="crow"><span>yakıt tam</span><div class="cbox" id="wA"></div></div><div class="crow"><span>1. hücre kesik</span><div class="cbox" id="wB"></div></div></div>
+<p class="verdict" id="wv"></p>
+</div>
+<div class="chain">
+<h3>Sızan ısı</h3>
+<p>5 hücre, 24 adım, tepe biçimli tutuşma. Alt sırada ilk hücrenin yakıtı azaltılmış.</p>
+<div class="sl"><label for="lk">Isı sızıntısı</label><input id="lk" type="range" min="0" max="0.9" step="0.01" value="0.35"><output id="lko"></output></div>
+<div class="sl"><label for="dc">Sönme hızı</label><input id="dc" type="range" min="0" max="0.9" step="0.01" value="0.32"><output id="dco"></output></div>
+<div class="sl"><label for="fu">İlk hücre yakıtı</label><input id="fu" type="range" min="0" max="1" step="0.05" value="0.3"><output id="fuo"></output></div>
+<div class="cells"><div class="crow"><span>yakıt tam</span><div class="cbox" id="lA"></div></div><div class="crow"><span>1. hücre azaltılmış</span><div class="cbox" id="lB"></div></div></div>
+<p class="verdict" id="lv"></p>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+footer{padding:28px 0 40px;border-top:1px solid var(--rule);color:var(--muted);font-size:14px}
+footer a{color:var(--ink)}
+</style>
+<footer><div class="wrap">Kod, veri ve makale: <a href="https://github.com/kaelvalen/ncamgp">github.com/kaelvalen/ncamgp</a>. Simülatör ve model portları PyTorch çıktısıyla karşılaştırılarak doğrulandı.</div></footer>
+
+<script src="core.js"></script>
+<script src="render.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const N = 64, NM = NightMap, F = FCNCA;
+const fmt = (x, d = 2) => x.toFixed(d).replace('.', ',');
+const pct = x => (x < 0 ? '−%' : '%') + Math.round(Math.abs(100 * x));
+const ctxOf = id => $(id).querySelector('canvas').getContext('2d');
+
+/* ---------- counterexample chains (exact ports) ---------- */
+function weatherChain(first, second, cut) {
+  let fuel = [cut ? 0 : 1, 1, 1], fire = [0.6, 0, 0]; const start = fuel.slice();
+  for (let t = 0; t < 10; t++) {
+    const w = t < 5 ? first : second;
+    const heat = [0, 1, 2].map(i => w * fire.slice(Math.max(0, i - 1), i + 2).reduce((a, b) => a + b, 0));
+    const b = fuel.map((u, i) => u * (1 - Math.exp(-heat[i])));
+    fire = fire.map((f, i) => 0.05 * f + b[i]); fuel = fuel.map((u, i) => u - b[i]);
+  }
+  return start.map((s, i) => s - fuel[i]);
+}
+const LW = [[4, 2, 0, 0, 0], [0.5, 4, 2, 0, 0], [0, 4, 1, 1, 0], [0, 0, 1, 4, 0], [0, 0, 0, 4, 4]];
+function leakyChain(first, leak, decay) {
+  let fuel = [first, 1, 0.5, 0.5, 0.5], fire = [1, 0, 0, 0, 0], heat = [0, 0, 0, 0, 0], haz = [0, 0, 0, 0, 0], burned = [0, 0, 0, 0, 0];
+  for (let s = 0; s < 24; s++) {
+    heat = heat.map((e, i) => (1 - leak) * e + LW[i].reduce((a, w, j) => a + w * fire[j], 0));
+    const after = haz.map((a, i) => Math.max(a, heat[i] - 0.6));
+    const nw = fuel.map((u, i) => u * (Math.exp(-haz[i]) - Math.exp(-after[i])));
+    fire = fire.map((f, i) => (1 - decay) * f + nw[i]); haz = after; burned = burned.map((b, i) => b + nw[i]);
+  }
+  return burned;
+}
+function cells(el, vals, other) {
+  el.style.gridTemplateColumns = `repeat(${vals.length},minmax(0,92px))`;
+  el.innerHTML = vals.map((v, i) => {
+    const c = NM.ramp(v > 0.005 ? 0.25 + 0.7 * Math.min(1, v) : 0).map(Math.round);
+    const glow = v > 0.005 ? `box-shadow:0 0 ${8 + 26 * v}px rgba(${c},${0.25 + 0.5 * v}),inset 0 0 18px rgba(0,0,0,.35)` : '';
+    const worse = other && i > 0 && v > other[i] + 5e-4 ? ' worse' : '';
+    return `<div class="cell${worse}" style="background:rgb(${c});${glow}">${fmt(v)}</div>`;
+  }).join('');
+}
+function verdict(el, full, cut) {
+  const w = []; for (let i = 1; i < full.length; i++) if (cut[i] > full[i] + 5e-4) w.push(i + 1);
+  el.className = 'verdict' + (w.length ? ' bad' : '');
+  el.textContent = w.length ? `Ters tepki: yakıt azalınca ${w.join(' ve ')}. hücre daha çok yanıyor.` : 'Ters tepki yok: hiçbir hücre daha çok yanmıyor.';
+}
+function upW() {
+  const a = +$('w1').value, b = +$('w2').value; $('w1o').textContent = fmt(a, 1); $('w2o').textContent = fmt(b, 1);
+  const f = weatherChain(a, b, false), c = weatherChain(a, b, true); cells($('wA'), f); cells($('wB'), c, f); verdict($('wv'), f, c);
+}
+function upL() {
+  const l = +$('lk').value, d = +$('dc').value, u = +$('fu').value;
+  $('lko').textContent = fmt(l); $('dco').textContent = fmt(d); $('fuo').textContent = fmt(u);
+  const f = leakyChain(1, l, d), c = leakyChain(u, l, d); cells($('lA'), f); cells($('lB'), c, f); verdict($('lv'), f, c);
+}
+['w1', 'w2'].forEach(i => $(i).addEventListener('input', upW));
+['lk', 'dc', 'fu'].forEach(i => $(i).addEventListener('input', upL));
+upW(); upL();
+
+/* ---------- search replay and promise maps (saved run) ---------- */
+let D = null, frames = null, scene = null, timer = null;
+const S = 900;
+function drawSearch(i) {
+  for (const [id, m, col] of [['m8', 0, '#6FD0E8'], ['mm', 1, '#C7A6FF']]) {
+    const ctx = ctxOf(id);
+    ctx.drawImage(scene, 0, 0, S, S);
+    const from = Math.max(0, i - 60);
+    for (let j = from; j < i; j++) {
+      const a = 0.05 + 0.25 * (j - from) / Math.max(1, i - from);
+      NM.grooves(ctx, S, frames[j].m[m], { fill: null, edge: `rgba(236,230,214,${a.toFixed(3)})`, width: S / 600 });
+    }
+    NM.grooves(ctx, S, frames[i].m[m], { edge: col, width: S / 360 });
+  }
+  $('k8').textContent = $('km').textContent = frames[i].label;
+  $('fill').style.left = `calc(${(100 * frames[i].ev / 4000).toFixed(2)}% - 1px)`;
+}
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Oynat'; $('play').setAttribute('aria-pressed', 'false'); }
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  const s = $('step'); if (+s.value >= +s.max) s.value = 0;
+  $('play').textContent = 'Durdur'; $('play').setAttribute('aria-pressed', 'true');
+  timer = setInterval(() => { const v = +s.value + 1; if (v > +s.max) return stop(); s.value = v; drawSearch(v); }, 55);
+});
+$('step').addEventListener('input', e => { stop(); drawSearch(+e.target.value); });
+
+fetch('data.json').then(r => r.json()).then(data => {
+  D = data;
+  const elig = F.eligibleFromFire(D.fire);
+  frames = [];
+  const R = D.fc8.random.length, B = D.fc8.best.length;
+  for (let i = 0; i < R; i++) frames.push({ m: [F.rasterize(D.fc8.random[i], elig), F.rasterize(D.mono.random[i], elig)], ev: 200 * (i + 1) / R, label: 'rastgele başlangıç' });
+  for (let k = 0; k < B; k++) frames.push({ m: [F.rasterize(D.fc8.best[k], elig), F.rasterize(D.mono.best[k], elig)], ev: 200 + 20 * k, label: `${(200 + 20 * k).toLocaleString('tr-TR')} değerlendirme` });
+  $('step').max = frames.length - 1; $('step').value = frames.length - 1;
+  const base = NM.terrain(D.elev, S);
+  scene = new OffscreenCanvas(S, S); NM.compose(scene.getContext('2d'), S, base, NM.light(D.fire, S, { hot: true }));
+  drawSearch(frames.length - 1);
+  for (const [id, m, col] of [['p8', 'fc8', '#6FD0E8'], ['pm', 'mono', '#C7A6FF']]) {
+    const ctx = ctxOf(id);
+    NM.compose(ctx, S, base, NM.light(D[m].real, S));
+    NM.grooves(ctx, S, Uint8Array.from(D[m].mask));
+    NM.promiseLine(ctx, S, D[m].promised, col);
+  }
+});
+
+/* ---------- laboratory ---------- */
+const LS = 1000;
+const L = { scen: null, base: null, elig: null, strips: [], draft: null, ratio: 0.3, ckpts: [], model: null, simNone: null, modNone: null };
+function setScenario(scen, label) {
+  L.scen = scen; L.elig = Uint8Array.from(scen.eligible);
+  L.base = new OffscreenCanvas(LS, LS);
+  NM.compose(L.base.getContext('2d'), LS, NM.terrain(scen.static[0], LS), null);
+  L.front = NM.light(scen.state.fire, LS, { hot: true });
+  L.simNone = F.heatSimulate(scen, null, 1);
+  L.strips = []; L.model = null; L.modNone = null;
+  $('pl8').hidden = !(scen.plans && scen.plans.fc8); $('plm').hidden = !(scen.plans && scen.plans.mono);
+  $('scen').textContent = label;
+  $('labname').textContent = `senaryo ${scen.scenario}`;
+}
+function planParams() {
+  const p = [];
+  for (const s of L.strips.concat(L.draft ? [L.draft] : [])) p.push(...s);
+  return p;
+}
+function stripFrom(a, b) {
+  const cy = (a.y + b.y) / 2, cx = (a.x + b.x) / 2, dy = b.y - a.y, dx = b.x - a.x;
+  let th = Math.atan2(dy, dx); if (th < 0) th += Math.PI; if (th >= Math.PI) th -= Math.PI;
+  const len = Math.hypot(dx, dy), cl = v => Math.min(1, Math.max(0, v));
+  return [cl((cy - 4) / 56), cl((cx - 4) / 56), th / Math.PI, cl((len - 4) / 12)];
+}
+function labRender() {
+  const ctx = ctxOf('lab'), p = planParams();
+  const mask = p.length ? F.rasterize(p, L.elig, L.scen.budget || 120) : null;
+  const sim = mask ? F.heatSimulate(L.scen, mask, L.ratio) : L.simNone;
+  NM.compose(ctx, LS, L.base, NM.light(sim, LS));
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7; ctx.drawImage(L.front, 0, 0); ctx.restore();
+  NM.closedZone(ctx, LS, L.elig);
+  const rs = F.reduction(L.simNone, sim, mask);
+  $('nSim').textContent = mask ? pct(rs.value) : '–';
+  if (L.model) {
+    const mod = mask ? L.model(mask, L.ratio) : L.modNone;
+    NM.promiseLine(ctx, LS, mod, '#C7A6FF');
+    const rm = F.reduction(L.modNone, mod, mask);
+    $('nMod').textContent = mask ? pct(rm.value) : '–';
+    const g = Math.round(100 * (rm.value - rs.value));
+    $('nGap').textContent = mask ? (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g) : '–';
+  } else { $('nMod').textContent = '–'; $('nGap').textContent = '–'; }
+  if (mask) NM.grooves(ctx, LS, mask, { edge: L.draft ? 'rgba(255,138,61,.95)' : '#ECE6D6' });
+}
+let raf = 0; const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (L.scen) labRender(); }); };
+const cellAt = e => { const r = $('lab').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * N - 0.5, y: (e.clientY - r.top) / r.height * N - 0.5 }; };
+let start = null;
+$('lab').addEventListener('pointerdown', e => { if (!L.scen) return; start = cellAt(e); $('lab').setPointerCapture(e.pointerId); L.draft = stripFrom(start, { x: start.x + 0.1, y: start.y }); schedule(); });
+$('lab').addEventListener('pointermove', e => { if (!start) return; L.draft = stripFrom(start, cellAt(e)); schedule(); });
+$('lab').addEventListener('pointerup', e => {
+  if (!start) return;
+  L.strips.push(stripFrom(start, cellAt(e))); if (L.strips.length > 3) L.strips.shift();
+  L.draft = null; start = null; schedule();
+});
+$('clear').addEventListener('click', () => { L.strips = []; schedule(); });
+const setRatio = r => { L.ratio = r; $('tF').setAttribute('aria-pressed', String(r === 0)); $('tT').setAttribute('aria-pressed', String(r !== 0)); schedule(); };
+$('tF').addEventListener('click', () => setRatio(0)); $('tT').addEventListener('click', () => setRatio(0.3));
+const loadPlan = name => { const p = L.scen.plans[name]; L.strips = [0, 1, 2].map(s => p.slice(4 * s, 4 * s + 4)); setRatio(0.3); };
+$('pl8').addEventListener('click', () => loadPlan('fc8')); $('plm').addEventListener('click', () => loadPlan('mono'));
+
+function useCheckpoint(i) {
+  const st = $('status');
+  if (i < 0) { L.model = null; L.modNone = null; st.textContent = ''; st.className = 'status'; schedule(); return; }
+  const ck = L.ckpts[i];
+  L.model = F.monoModel(L.scen, ck); L.modNone = L.model(null, 1);
+  /* check the port against the PyTorch reference in the file */
+  const ref = ck.reference || {}, checks = [];
+  if (ref.none) checks.push([L.modNone, ref.none]);
+  if (ref.probe_plan && L.scen.plans && L.scen.plans.probe) checks.push([L.model(F.rasterize(L.scen.plans.probe, L.elig), 0.3), ref.probe_plan]);
+  let m = 0, flips = 0;
+  for (const [a, b] of checks) for (let k = 0; k < a.length; k++) { m = Math.max(m, Math.abs(a[k] - b[k])); if ((a[k] >= 0.1) !== (b[k] >= 0.1)) flips++; }
+  if (checks.length) {
+    st.className = 'status ' + (flips === 0 && m < 1e-3 ? 'ok' : 'bad');
+    st.textContent = `${ck.label}: ${ck.params.toLocaleString('tr-TR')} parametre. PyTorch ile en büyük fark ${m.toExponential(1)}, eşiği değişen hücre ${flips}.`;
+  } else { st.className = 'status'; st.textContent = `${ck.label}: dosyada referans çıktı yok, doğrulanmadı.`; }
+  schedule();
+}
+$('ck').addEventListener('change', e => useCheckpoint(e.target.value === '' ? -1 : +e.target.value));
+function fillSelect() {
+  $('ck').innerHTML = '<option value="">model yok</option>' + L.ckpts.map((c, i) => `<option value="${i}"></option>`).join('');
+  [...$('ck').options].slice(1).forEach((o, i) => { o.textContent = L.ckpts[i].label; });
+}
+$('file').addEventListener('change', async e => {
+  const st = $('status');
+  for (const f of e.target.files) {
+    try {
+      const d = JSON.parse(await f.text());
+      if (d.format !== 'fcnca-mono-demo/1') throw new Error('biçim tanınmadı');
+      if (!d.history) throw new Error('geçmiş adımlar eksik');
+      if (!L.scen || L.scen.note === 'cpu' || L.scen.scenario !== d.scenario) {
+        setScenario(d, `Senaryo ${d.scenario}, dosyadan: yukarıdaki haritalarla aynı senaryo.`);
+        L.ckpts = [];
+      }
+      L.ckpts.push(...d.checkpoints);
+    } catch (err) { st.className = 'status bad'; st.textContent = `${f.name}: okunamadı (${err.message}).`; return; }
+  }
+  fillSelect();
+  if (L.ckpts.length) { $('ck').value = '0'; useCheckpoint(0); } else schedule();
+});
+
+fetch('lab_default.json').then(r => r.json()).then(d => {
+  setScenario(d, 'Varsayılan harita yukarıdakinden farklı bir senaryo: aynı üretici ve aynı tohum, ama CPU’da kuruldu, rastgele sayılar cihaza bağlı. Simülatör çalışıyor; model için dosyanı yükle, yukarıdaki senaryoya geçilir.');
+  L.strips = [stripFrom({ x: 16, y: 12 }, { x: 32, y: 8 }), stripFrom({ x: 47, y: 20 }, { x: 51, y: 36 })];
+  schedule();
+});
+}
+</script>
+</body>
+</html>

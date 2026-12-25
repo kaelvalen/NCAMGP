@@ -1,0 +1,24 @@
+<section id="yedek-8fire" lang="tr" class="band">
+<p class="eyebrow">Yedek · FC-NCA’nın sekiz ateş çekirdeği</p>
+<h2 class="head" style="width:1600px">Sekiz öğrenilebilir çekirdek, her biri bir komşu yönünden gelen ateşi okuyor</h2>
+<div class="row" style="gap:120px;align-items:center">
+<div style="display:grid;grid-template-columns:120px 120px 120px;grid-template-rows:120px 120px 120px;gap:8px">
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0;background:#FF8A3D;border-color:#FF8A3D"><p style="font-size:26px;text-align:center;line-height:116px;color:#1B1B1B"><b>1</b></p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#F2F2F2">hücre</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+<div class="box" style="padding:0"><p style="font-size:26px;text-align:center;line-height:116px;color:#8F8F8F">0</p></div>
+</div>
+<div class="col" style="width:1000px">
+<p class="body">FC-NCA’nın ilk sürümü hücrenin çevresini dört sabit filtreyle görüyordu: kendisi, iki Sobel ve Laplace.</p>
+<p class="body">Son sürüm (makalede FC-NCA + 8-fire) buna sekiz öğrenilebilir 3×3 ateş çekirdeği ekliyor. Her biri başlangıçta tek bir komşuyu kopyalıyor (soldaki örnekte kuzeydoğu), eğitimde rüzgâr ve eğime göre ayarlanıyor.</p>
+<p class="body">Eklenen parametre 1.096, toplam 16.144. Dört filtre donmuş, sadece çekirdekler ve güncelleme ağı öğreniyor.</p>
+</div>
+</div>
+<p class="pageno"></p>
+<aside>8-fire, ilk FC-NCA’nın algı katmanına eklediğim sekiz ateş çekirdeği. Her çekirdek başlangıçta bir komşu hücreyi olduğu gibi kopyalıyor, yani yön bilgisini baştan veriyor. Eğitimde bu çekirdekler rüzgâr ve eğime göre şekilleniyor. Maliyeti çok küçük: bin küsur parametre.</aside>
+</section>

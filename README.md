@@ -77,6 +77,6 @@ uv run python -m src.experiments.paper_numbers paper/src/*.tex
 
 ## Other folders
 
-- `presentation/`: slides, demo video and defense notes, in Turkish.
+- `presentation/`: talk material, in Turkish. The current talk is [presentation/sunum/sunum.pdf](presentation/sunum/sunum.pdf), with its slide sources and speaker notes (`konusma_metni.md`) beside it. `demo/` is the interactive page (run `python3 -m http.server` inside it) and `fc_nca_demo.mp4` the video. The other files belong to the earlier version of the talk.
 - `src/demo/`: a local web demo, started with `uv run uvicorn src.demo.server:app --host 127.0.0.1 --port 8000`.
 - `paper/archive/`: the earlier paper on spread prediction, its figures, and the [earlier README](paper/archive/README.md) with the satellite benchmarks (NDWS and WildfireSpreadTS).
