@@ -1,34 +1,34 @@
 # Konuşma metni
 
-Sunumun notlarından alındı. Hedef süre 5 dakika.
+Sunumun notlarından alındı. Hedef süre 5 dakika: ilk 8 slayt anlatılır, kalanı soru gelirse açılır.
 
 ## 1. Yangının önünde nereyi temizlemeli?
 
-Merhaba hocam. Projemin sorusu şu: bir orman yangını yayılırken, önünde nereyi temizlersek en az yer yanar? Bunun için FC-NCA adında küçük bir yapay zekâ modeli kurdum ve onunla plan yaptım.
+Merhaba hocam. Projemin sorusu şu: bir orman yangını yayılırken, önünde nereyi temizlersek en az yer yanar? Arkadaki yangını kendi modelim FC-NCA hesaplıyor. Harfler temizlenmiş hücreler; orada yakıt yok, o yüzden model onları yakamıyor.
 
-## 2. Yangın başladı, 120 hücre temizleyebiliriz. Hangilerini?
+## 2. 120 hücre temizleyebiliriz. Hangilerini?
 
-Soldaki haritada yangın yeni başlamış; parlak halka yanan hat. Hiçbir şey yapmazsak ortadaki kadar yer yanıyor. Ama elimizde sınırlı bir bütçe var: 120 hücrede ot ve çalıyı azaltabiliyoruz. Sağdaki haritada siyah yerler temizlenmiş; aynı yangın, yanan alan yüzde 46 daha küçük. Yani iş, bu 120 hücreyi nereye koyacağımızı bulmak.
+Orman küçük karelerden, yani hücrelerden oluşuyor. Solda yangın yeni başlamış. Hiçbir şey yapmazsak ortadaki siyah alanın tamamı yanıyor. Ama elimizde bir bütçe var: 120 hücrede ot ve çalıyı azaltabiliyoruz. Sağda beyaz hücreler temizlenmiş; aynı yangın, yanan alan yüzde 46 daha küçük. Bütün iş, bu 120 hücreyi nereye koyacağımızı bulmak.
 
-## 3. 4.000 planı hızlı bir modele soruyoruz, ama model yanılabilir
+## 3. 4.000 planı bir modele soruyoruz
 
-Peki doğru yeri nasıl buluyoruz? Bir arama programı 4.000 farklı plan deniyor. Gerçekçi simülatörler bu kadar deneme için yavaş, o yüzden her planı hızlı bir yapay zekâ modeline soruyoruz: bu planla yanan alan ne kadar azalır? Program tahmini en iyi olan planı seçiyor. Sorun da burada: model bir planı yanlışlıkla çok iyi sanıyorsa, program gidip tam o planı seçer.
+Doğru yeri nasıl buluyoruz? Bir arama programı 4.000 farklı plan deniyor. Gerçekçi simülatörler bu kadar deneme için yavaş, o yüzden her planı hızlı bir yapay zekâ modeline soruyoruz: bununla yanan alan ne kadar azalır? Program tahmini en iyi olan planı seçiyor. Sorun da burada: model bir planı yanlışlıkla çok iyi sanıyorsa, program gidip tam o planı seçer.
 
-## 4. Planı arayan var, modeli sınayan var; ikisini birleştiren bulamadım
+## 4. Planı arayan var, modeli sınayan var. İkisini birleştiren bulamadım.
 
 Önceki çalışmalarda iki yarım parça var. Matei ve arkadaşları planı bir modelle arıyor, ama planın iyi olup olmadığını yine aynı modele soruyor. Abdelwahed ve arkadaşları modeli simülatörle karşılaştırıyor: model yüzde 88 azalma tahmin ediyor, simülatörde yüzde 72 çıkıyor. Yani modeller gerçekten yanılıyor. Ama onlar hazır planlara bakıyor, plan aramıyor. İkisini birleştiren, yani planı modelle arayıp sonra simülatörde uygulayan bir çalışma bulamadım.
 
-## 5. Harita hücrelerden oluşur, her hücrede aynı küçük ağ çalışır
+## 5. Her hücrede aynı küçük ağ çalışıyor
 
 Önce modeli kurdum. Harita hücrelerden oluşuyor ve her hücrede aynı küçük sinir ağı çalışıyor. Hücre kendine ve komşularına bakıyor; sekiz öğrenilen filtre ateşin hangi yönden geldiğini yakalıyor. Ağ iki oran veriyor: ne kadar yanacak, ne kadar sönecek. Son kutuda ise yangının kuralları var: yanan ot eksilir, geri gelmez, komşusunda ateş olmayan hücre tutuşmaz. Bunları ağ öğrenmiyor, modelin içine ben koydum. Bu adım tekrarlandıkça yangın haritada ilerliyor.
 
 ## 6. Yangını en çok küçülten planları FC-NCA seçti
 
-Sonra aramayı altı farklı modelle yaptım ve seçilen her planı simülatörde uyguladım. Çubuklar, o planla yanan alanın yüzde kaç azaldığını gösteriyor; uzun olan iyi. En üstteki gri çubuk, aramayı doğrudan simülatörle yapsaydık alacağımız sonuç. Modeller içinde ona en çok yaklaşan FC-NCA. İkinci simülatörde yanma kuralı benim modelimden farklı, orada da önde. Sağdaki örnekte yüzde 47 azalma tahmin etmiş, yüzde 46 olmuş.
+Sonra aramayı altı farklı modelle yaptım ve seçilen her planı simülatörde uyguladım. Çubuklar, o planla yanan alanın yüzde kaç azaldığını gösteriyor; uzun olan iyi. En üstteki, aramayı doğrudan simülatörle yapsaydık alacağımız sonuç. Modeller içinde ona en çok yaklaşan FC-NCA. İkinci simülatörün yanma kuralı benim modelimden farklı, orada da önde. Başta gösterdiğim planı da FC-NCA seçmişti: yüzde 47 azalma tahmin etti, yüzde 46 oldu.
 
-## 7. Kalan hatayı ispatla sıfırladım, ama planlar kötüleşti
+## 7. Kalan hatayı ispatla sıfırladım, planlar kötüleşti
 
-FC-NCA’nın bir hatası kalmıştı. Yüz plandan üç dördünde, otu azaltırsan yangın büyür diyor; simülatörde bu neredeyse hiç olmuyor. U-Net bunu planların yüzde 44’ünde söylüyor. Bunu söylemesi imkânsız olan ikinci bir model kurdum ve ispatladım. Daha iyi, en azından eşit planlar bekliyordum ama tersi oldu. Çünkü ispat sadece yönü garanti ediyor: temizlik zarar vermez. Ne kadar fayda ettiğini garanti etmiyor ve bu model faydayı küçük tahmin ediyor.
+FC-NCA’nın bir hatası kalmıştı. Siyah kareler, modelin “otu azaltırsan yangın büyür” dediği planlar; bu neredeyse hiçbir zaman doğru değil. U-Net yüz planın 44’ünde böyle diyor, FC-NCA üç dördünde. Bunu söylemesi imkânsız olan ikinci bir model kurdum ve ispatladım: sağdaki tertemiz. Ama planları iyileşmedi, kötüleşti. Çünkü ispat sadece yönü garanti ediyor: temizlik zarar vermez. Ne kadar fayda ettiğini garanti etmiyor ve bu model faydayı küçük tahmin ediyor.
 
 ## 8. Seçilen planı uygulayıp sonucuna baktım
 

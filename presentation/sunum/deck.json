@@ -1,0 +1,65 @@
+{
+ "v": 5,
+ "attachments": {},
+ "cover": "cover",
+ "createdOnFiles": {
+  "at": "2026-12-24T17:52:56Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "faces": {
+  "host-grotesk": {
+   "family": "Host Grotesk",
+   "href": "https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..800&display=swap"
+  }
+ },
+ "format": {
+  "shared": [
+   "project/deck.css"
+  ],
+  "v": 1
+ },
+ "lists": "css",
+ "order": [
+  "cover",
+  "problem",
+  "risk",
+  "onceki",
+  "mimari",
+  "sonuc",
+  "ters",
+  "fark",
+  "deney",
+  "yedek-test",
+  "yedek-tur",
+  "yedek-8fire",
+  "yedek-garanti",
+  "yedek-kanit",
+  "yedek-zarf",
+  "yedek-protokol"
+ ],
+ "sections": {
+  "s1": {
+   "description": "Problem: sınırlı bütçeyle nereye müdahale edilmeli, hızlı modele güvenmenin riski",
+   "start": "cover"
+  },
+  "s2": {
+   "description": "Önceki çalışmalar: öğrenilmiş yangın modelleri ve planların sınanmaması",
+   "start": "onceki"
+  },
+  "s3": {
+   "description": "Ne yaptım: FC-NCA mimarisi, planlayıcıda sınama, garantili varyant",
+   "start": "mimari"
+  },
+  "s4": {
+   "description": "Nasıl ayrılıyorum: planların uygulanıp ölçülmesi, kuralları mimaride olan küçük model, ispat",
+   "start": "fark"
+  },
+  "s5": {
+   "before": null,
+   "description": "Soru-cevap için yedekler",
+   "start": "deney"
+  }
+ },
+ "title": "FC-NCA ile yakıt müdahalesi planlama"
+}
