@@ -2,13 +2,13 @@
 
 Fire managers clear or thin fuel before a fire arrives, and they must choose where. Physical fire models~\cite{rothermel} can compare a few plans, while a learned model can score thousands, so it is natural to put one inside an optimizer. This changes what the model has to get right. A forecast is judged on fires like those in the training data. An optimizer looks for the plan with the best predicted outcome, and that may be a plan for which the model is wrong.
 
-One kind of error looks especially harmful. Three of the models we tested predict, for \wrongFc\% to \wrongUnet\% of random plans, that removing fuel makes more cells burn outside the treated area. The simulator they were trained on almost never does this. Constraints on fuel and on local ignition do not prevent it. A model can be built so that less fuel never leads to more burning. Does that guarantee also lead to better plans?
+We built FC-NCA for this use, a neural cellular automaton in which fuel cannot become negative or grow back and fire starts only next to fire. These constraints still allow one error that looks especially harmful: FC-NCA predicts for \wrongFc\% of random plans, and a U-Net for \wrongUnet\%, that removing fuel makes more cells burn elsewhere, which the simulator almost never does. A model can be built so that this never happens. How well does FC-NCA plan, and would that guarantee help?
 
-We test this with a planner that places firebreaks and thinned strips inside six learned models. Each plan is then carried out in the simulator. We compare what the model promised with what the plan achieved, and with the plan that the same search finds in the simulator itself. The main hypotheses, tests and margins were registered before any planner run, with dated amendments, in the project repository.\footnote{\url{https://github.com/kaelvalen/NCAMGP}, with code and results.} We expected models without constraints to promise too much and to plan worse.
+We test both with a planner that places firebreaks and thinned strips inside six learned models. Each plan is then carried out in the simulator. We compare what the model promised with what the plan achieved, and with the plan that the same search finds in the simulator itself. The main hypotheses, tests and margins were registered before any planner run, with dated amendments, in the project repository.\footnote{\url{https://github.com/kaelvalen/NCAMGP}, with code and results.} We expected models without constraints to promise too much and to plan worse.
 
 The paper contributes the following:
 \begin{itemize}
-\item A monotone neural cellular automaton in which less fuel never leads to more burned fuel in any cell, with a proof, and two examples in which changing weather or leaking heat breaks the property.
-\item A registered planning experiment in two simulators with different burn laws. With 4,000 evaluations per search, the guarantee did not improve the plans in either.
-\item A repetition with tuned models and a larger search, which reaches the same conclusion, and an exploratory analysis that finds no offline measure that predicts which models plan well.
+\item FC-NCA, tested inside a treatment planner in two simulators with different burn laws. It had the lowest mean regret of six models in both, with registered and with tuned training.
+\item A monotone variant in which less fuel never leads to more burned fuel in any cell, with a proof and two counterexamples. It did not improve the plans.
+\item A repetition with tuned models and a larger search, and an exploratory analysis of which errors go with poor plans.
 \end{itemize}

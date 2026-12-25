@@ -21,9 +21,9 @@ Each cell $i$ holds fire $f\in[0,1]$ and remaining fuel $u\in[0,1]$. Elevation, 
 d_t &= m_t\, r_t\, u_t, & u_{t+1} &= u_t - d_t, \label{eq:fuel}\\
 f_{t+1} &= (1-\delta)\, f_t + d_t, \label{eq:fire}
 \end{align}
-where $r_t,\delta\in(0,1)$ are network outputs and $m_t$ is 1 only if fire is present in the 3$\times$3 neighborhood. Fuel therefore cannot become negative or grow back, and fire cannot start away from fire. The version used here, FC-NCA + 8-fire, predicts $r_t$ from fixed gradient filters and eight learned 3$\times$3 kernels on the fire channel. It was first built as a control and was kept under a rule fixed in advance. These constraints do not fix how the model responds to a treatment: removing fuel may still increase the predicted burned area elsewhere.
+where $r_t,\delta\in(0,1)$ are network outputs and $m_t$ is 1 only if fire is present in the 3$\times$3 neighborhood. Fuel therefore cannot become negative or grow back, and fire cannot start away from fire. A small network predicts $r_t$ and $\delta$ from four fixed filters and eight learned 3$\times$3 kernels on the fire channel, each initialized as one neighbor, so it can learn from which direction fire arrives. This version, FC-NCA + 8-fire, is our main model. The constraints do not fix how the model responds to a treatment: removing fuel may still increase the predicted burned area elsewhere.
 
-\subsection{Monotone FC-NCA}
+\subsection{A Guaranteed Variant: Monotone FC-NCA}
 \label{sec:mono}
 
 We want less fuel to never cause more burning. Letting $r_t$ increase with current fire is not enough. In a chain of four cells with such a rule, halving the fuel of the first cell raises consumption in the others, because it changes when they burn. We instead tie ignition to accumulated heat. Let $E_t$ be the heat a cell has received, and $s$ its fuel load before any burning, after any treatment:

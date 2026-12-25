@@ -1,17 +1,15 @@
 # FC-NCA for fuel treatment planning
 
-Before a fire arrives, managers can clear or thin fuel in a limited number of cells. A learned fire model can score many such plans inside an optimizer, but some models predict that removing fuel makes more cells burn. This repository tests whether a model that cannot make that error leads to better plans.
+Before a fire arrives, managers can clear or thin fuel in a limited number of cells. A learned fire model can score many such plans inside an optimizer, which will then look for the model's errors. This repository builds FC-NCA, a fuel-constrained neural cellular automaton, and tests it where it is used: each plan it chooses is carried out in a simulator and compared with what it promised.
 
-In the two simulators we used, and with 4,000 evaluations per search, it did not. The lowest regret came from FC-NCA + 8-fire, which has no such guarantee.
+In both simulators, with 4,000 evaluations per search, FC-NCA had the lowest regret of six models, with registered and with tuned training. A variant that guarantees that less fuel never causes more burning did not plan better.
 
-Paper: [paper/planning_paper.pdf](paper/planning_paper.pdf) ([DOCX](paper/planning_paper.docx)), *FC-NCA for Fuel Treatment Planning: Does a Guaranteed Response Help?*
+Paper: [paper/planning_paper.pdf](paper/planning_paper.pdf) ([DOCX](paper/planning_paper.docx)), *FC-NCA: A Learned Fire Model Tested Inside a Fuel Treatment Planner*
 
 ## The models
 
-FC-NCA is a fuel-constrained neural cellular automaton. Fuel cannot become negative or grow back, and fire cannot start in a cell without fire in its 3×3 neighborhood.
-
-- **Monotone FC-NCA** (5,647 parameters, `src/models/fc_nca_mono.py`) also guarantees its response: less fuel never leads to more burned fuel in any cell. The network does not see fuel or moisture and sets nonnegative spread weights; the automaton then runs on accumulated heat. The proof needs constant weather and heat that does not leak.
-- **FC-NCA + 8-fire** (16,144 parameters, `src/models/fc_nca_v2.py`) keeps the fuel constraints and adds eight learned fire kernels. Its response to a treatment is not guaranteed.
+- **FC-NCA** (16,144 parameters, `src/models/fc_nca_v2.py`, called FC-NCA + 8-fire in the paper and results). Fuel cannot become negative or grow back, and fire cannot start in a cell without fire in its 3×3 neighborhood. Each cell sees four fixed filters (identity, two Sobel gradients, Laplacian) and eight learned 3×3 fire kernels, each initialized as one neighbor, so the model can learn from which direction fire arrives. A small MLP (128, 64) turns this into a burn rate and a decay. Its response to a treatment is not guaranteed: it predicts for 3.5% of random plans that removing fuel makes more cells burn.
+- **FC-NCA + guarantee** (5,647 parameters, `src/models/fc_nca_mono.py`, called monotone FC-NCA in the paper). Less fuel never leads to more burned fuel in any cell. The network does not see fuel or moisture and sets nonnegative spread weights once per weather; the automaton then runs on accumulated heat. The proof needs constant weather and heat that does not leak.
 - The baselines are an unconstrained NCA (15,048) and three U-Nets (266,210): without a mask, with a reachability mask applied after training, and with the mask used in training.
 
 ## The experiment

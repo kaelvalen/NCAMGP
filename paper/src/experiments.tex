@@ -3,7 +3,7 @@
 \subsection{Setup}
 \label{sec:setup}
 
-\textit{Models.} We compare the monotone FC-NCA and FC-NCA + 8-fire with four baselines: an NCA with four fixed filters and no constraints on fuel or ignition, a U-Net~\cite{unet} without normalization layers, and that U-Net with a reachability mask that is applied either only at test time (post hoc) or also in training. The mask removes fire that no burning neighbor could have caused. The parameter counts are \parMono{} (monotone), \parFc{} (8-fire), \parUnc{} (unconstrained NCA) and \parUnet{} (U-Nets).
+\textit{Models.} We compare FC-NCA + 8-fire and its monotone variant with four baselines: an NCA with four fixed filters and no constraints on fuel or ignition, a U-Net~\cite{unet} without normalization layers, and that U-Net with a reachability mask that is applied either only at test time (post hoc) or also in training. The mask removes fire that no burning neighbor could have caused. The parameter counts are \parMono{} (monotone), \parFc{} (8-fire), \parUnc{} (unconstrained NCA) and \parUnet{} (U-Nets).
 
 \textit{Training.} Each simulator provides 256 training, 40 validation and 48 test fires on 64$\times$64 cells. All models are trained in the same way, with a focal, a Dice and a fuel loss on rollouts that grow from 4 to 16 steps. We use 5 training seeds and keep the checkpoint with the best validation IoU. The registered setting, a learning rate of \const{0.003} and 90 epochs, was shared by all models and not tuned for any of them. We therefore also searched learning rates of \const{0.001}, \const{0.003} and \const{0.01} with 90 and 180 epochs for every model (3 seeds). The setting with the highest validation PR-AUC is called tuned.
 
