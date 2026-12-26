@@ -18,7 +18,7 @@ plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral"], "fon
 data = np.load(HERE.parents[1] / "results/planning/plan_maps.npz")
 fig, axes = plt.subplots(1, 4, figsize=(3.5, 1.2))
 fig.subplots_adjust(left=0.005, right=0.995, top=0.86, bottom=0.12, wspace=0.05)
-for i, (key, name) in enumerate((("fc8", "FC-NCA + 8-fire"), ("mono", "Monotone FC-NCA"))):
+for i, (key, name) in enumerate((("fc8", "FC-NCA"), ("mono", "Monotone FC-NCA"))):
     for j, (after, before, value, label) in enumerate(
         (
             ("promised", f"{key}_before", "promised", "promised"),
