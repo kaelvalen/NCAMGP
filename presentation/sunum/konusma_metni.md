@@ -12,7 +12,7 @@ Orman küçük karelerden, yani hücrelerden oluşuyor. Solda yangın yeni başl
 
 ## 3. 4.000 planı bir modele soruyoruz
 
-Doğru yeri nasıl buluyoruz? Bir arama programı 4.000 farklı plan deniyor. Gerçekçi simülatörler bu kadar deneme için yavaş, o yüzden her planı hızlı bir yapay zekâ modeline soruyoruz: bununla yanan alan ne kadar azalır? Program tahmini en iyi olan planı seçiyor. Sorun da burada: model bir planı yanlışlıkla çok iyi sanıyorsa, program gidip tam o planı seçer.
+Doğru yeri nasıl buluyoruz? Bir arama programı 4.000 farklı plan deniyor. Gerçekçi simülatörler bu kadar deneme için pahalı, o yüzden her planı öğrenilmiş bir modele soruyoruz: bununla yanan alan ne kadar azalır? Benim simülatörlerim basit ve hızlı; planların sonucunu ölçmek için varlar. Program tahmini en iyi olan planı seçiyor. Sorun da burada: model bir planı yanlışlıkla çok iyi sanıyorsa, program gidip tam o planı seçer.
 
 ## 4. Planı arayan var, modeli sınayan var. İkisini birleştiren bulamadım.
 
@@ -24,7 +24,7 @@ Doğru yeri nasıl buluyoruz? Bir arama programı 4.000 farklı plan deniyor. Ge
 
 ## 6. Yangını en çok küçülten planları FC-NCA seçti
 
-Sonra aramayı altı farklı modelle yaptım ve seçilen her planı simülatörde uyguladım. Çubuklar, o planla yanan alanın yüzde kaç azaldığını gösteriyor; uzun olan iyi. En üstteki, aramayı doğrudan simülatörle yapsaydık alacağımız sonuç. Modeller içinde ona en çok yaklaşan FC-NCA. İkinci simülatörün yanma kuralı benim modelimden farklı, orada da önde. Başta gösterdiğim planı da FC-NCA seçmişti: yüzde 47 azalma tahmin etti, yüzde 46 oldu.
+Sonra aramayı altı farklı modelle yaptım ve seçilen her planı simülatörde uyguladım. Çubuklar, o planla yanan alanın yüzde kaç azaldığını gösteriyor; uzun olan iyi. En üstteki, aramayı doğrudan simülatörle yapsaydık alacağımız sonuç. Modeller içinde ona en çok yaklaşan FC-NCA. İkinci simülatörün yanma kuralı farklı, orada da önde. Model kullanmadan rüzgârın önüne düz bir şerit çekersek yüzde 19’da kalıyoruz. Başta gösterdiğim planı da FC-NCA seçmişti: yüzde 47 azalma tahmin etti, yüzde 46 oldu.
 
 ## 7. Kalan hatayı ispatla sıfırladım, planlar kötüleşti
 
@@ -42,7 +42,7 @@ Deneyi baştan kayda geçirdim: hipotezler ve analizler deneyden önce yazıldı
 
 ## 10. 1. simülatörde beş rakibin dördünden, 2. simülatörde ikisinden anlamlı olarak iyi
 
-Önceden yazdığım hipotez iki şartı birlikte istiyordu ve desteklenmedi; bunu raporluyorum. Yalnız plan kalitesine bakınca FC-NCA temel simülatörde beş rakibin dördünden anlamlı olarak iyi. İkinci simülatörde ikisinden iyi; diğer üçünde ortalaması önde ama eğitimden eğitime değişim büyük. Bu test sonradan yapıldı.
+Önceden yazdığım hipotez iki şartı birlikte istiyordu ve desteklenmedi; bunu raporluyorum. Yalnız plan kalitesine bakınca FC-NCA temel simülatörde beş rakibin dördünden anlamlı olarak iyi. İkinci simülatörde ikisinden iyi; diğer üçünde ortalaması önde ama eğitimden eğitime değişim büyük. Bu, önceden kayıtlı testlerden biri değil. Üstünlüğün kurallardan mı sekiz filtreden mi geldiğini bilmiyorum: kuralsız NCA’da ikisi de yok, yalnız birini taşıyan bir model denemedim.
 
 ## 11. Garantili varyant yangın şeridinde iyi, inceltmede kötü
 
@@ -56,7 +56,7 @@ Ortalama bir ayrıntıyı saklıyor. Yangın şeridinde garantili varyant iki si
 
 Garantili varyantta ağ yakıtı ve nemi hiç görmüyor. Sadece eğime ve rüzgâra bakıp komşulardan geçiş hızlarını, sönme hızını ve tutuşma eşiğini veriyor; geçiş hızları negatif olamıyor. Yangını ısı biriktiren bir hücresel otomat yürütüyor. Bu yapıda az yakıtın çok yanma vermesi imkânsız; ispatı makalede. Sınırı: hava sabit ve ısı sızmıyorsa geçerli.
 
-## 14. Varsayımlar bozulunca gerçek fizikte bile ters tepki çıkıyor
+## 14. Varsayımlar bozulunca ters tepki gerçekten çıkabiliyor
 
 Önerme 1 iki varsayıma dayanıyor: ağırlıklar sabit, ısı sızmıyor. İkisi de bozulunca, fizik doğru olsa bile yakıtı azaltmak yanmayı artırabiliyor. İki örnek de zamanlama üzerinden: yakıt kesilince ateş geç geliyor ve ya sert havaya ya da kayan bir ısı zirvesine denk geliyor. Kodlar src/experiments altında, weather_timing.py ve leaky_mono.py.
 
