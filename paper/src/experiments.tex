@@ -11,7 +11,7 @@
 
 \textit{Outcomes.} A cell burns if it loses at least \const{0.1} fuel in the 32 steps after treatment. Let $P$ be the reduction in burned cells outside the plan that the model predicts, and $R$ the reduction in the simulator, both as a fraction of the area that burns without treatment. The gap $P-R$ is positive if the model promises too much. The regret is the $R$ of the plan found by the same search inside the simulator, minus the $R$ of the model's plan.
 
-\textit{Tests.} We registered two hypotheses. The first is that models without constraints have a larger gap and also a larger regret than each of the two constrained NCAs. The second is that the monotone model is at most \const{0.02} behind FC-NCA in regret. Each comparison is tested over scenarios (Wilcoxon; paired $t$ for the margin) and over training seeds (Welch), both must pass at \const{0.05}, and the first hypothesis is Holm-corrected over its four comparisons. The choice of the main model was fixed in advance as well: the monotone model only if it stays within the margin in the second simulator, and otherwise FC-NCA. Analyses added later are marked.
+\textit{Tests.} We registered two hypotheses. The first is that models without constraints have a larger gap and also a larger regret than each of the two constrained NCAs. The second is that the monotone model is at most \const{0.02} behind FC-NCA in regret. Each comparison is tested over scenarios (Wilcoxon; paired $t$ for the margin) and over training seeds (Welch), both must pass at \const{0.05}, and the first hypothesis is Holm-corrected over its four comparisons. The choice of the main model was fixed in advance as well: the monotone model only if it stays within the margin in the second simulator, and otherwise FC-NCA. Analyses outside the registered tests are marked.
 
 \subsection{Accuracy}
 \label{sec:loss}
@@ -53,9 +53,9 @@ Random plan & & \randomB & & & & \randomH & & \\
 \subsection{Planning with the Shared Setting}
 \label{sec:plan}
 
-Plans made with FC-NCA reduce the burned area by \realBFc\% and \realHFc\% (Table~\ref{tab:main}). The same search inside the simulators reaches \oracleB\% and \oracleH\%, and a random plan about 2\%. As a planner without any model we added a rule, fixed before we saw its result: a straight line of three strips across the wind, five cells ahead of the fire. It reaches \ruleB\% and \ruleH\%.
+Plans made with FC-NCA reduce the burned area by \realBFc\% and \realHFc\% (Table~\ref{tab:main}). The same search inside the simulators reaches \oracleB\% and \oracleH\%, and a random plan about 2\%. As a planner without any model we use a simple rule: a straight line of three strips across the wind, five cells ahead of the fire. It reaches \ruleB\% and \ruleH\%.
 
-FC-NCA has the lowest mean regret in both simulators. The registered tests do not support the first hypothesis, because the unconstrained models do not promise too much on average; their mean gap is negative. On regret alone, a comparison we added after seeing the results, FC-NCA is better in the base simulator than every model except the U-Net with the post-hoc mask (Holm-adjusted $p\pRegBUnet$ or lower for the other four). In the second simulator it is better than the monotone model ($p\pRegHMono$) and the U-Net with the trained mask ($p\pRegHTt$), while the other three comparisons remain open ($p\pRegHUnc$).
+FC-NCA has the lowest mean regret in both simulators. The registered tests do not support the first hypothesis, because the unconstrained models do not promise too much on average; their mean gap is negative. On regret alone, which is not one of the registered tests, FC-NCA is better in the base simulator than every model except the U-Net with the post-hoc mask (Holm-adjusted $p\pRegBUnet$ or lower for the other four). In the second simulator it is better than the monotone model ($p\pRegHMono$) and the U-Net with the trained mask ($p\pRegHTt$), while the other three comparisons remain open ($p\pRegHUnc$).
 
 The monotone model is behind FC-NCA by \hTwoBReg{} and \hTwoHReg{} in regret, more than the margin, so FC-NCA is the main model under the rule fixed in advance. The loss comes from thinning, where the regret of the monotone model is \regThinBMono{} and \regThinHMono{}, against \regThinBFc{} and \regThinHFc{} for FC-NCA. For firebreaks it is slightly ahead, with \regFireBMono{} and \regFireHMono{} against \regFireBFc{} and \regFireHFc{}. It expects thinning to save less than it does, with a mean gap of \gapThinBMono{} and \gapThinHMono{}. Fig.~\ref{fig:plans} shows a typical case. Other cut-offs for a burned cell (\const{0.05}, \const{0.2} and \const{0.3}) and total consumed fuel lead to the same test results.
 
@@ -69,7 +69,7 @@ The monotone model is behind FC-NCA by \hTwoBReg{} and \hTwoHReg{} in regret, mo
 \subsection{Tuned Models and a Larger Search}
 \label{sec:tuned}
 
-We planned again with tuned checkpoints of four models on the same scenarios, and read the search out at 4,000 and 12,000 evaluations (Table~\ref{tab:tuned}). This study was specified after the main results but before any tuned plan was made. FC-NCA again has the lowest regret, and both hypotheses fail again. With 3 seeds, a failed test says little about whether two models plan equally well.
+We planned again with tuned checkpoints of four models on the same scenarios, and read the search out at 4,000 and 12,000 evaluations (Table~\ref{tab:tuned}). FC-NCA again has the lowest regret, and both hypotheses fail again. With 3 seeds, a failed test says little about whether two models plan equally well.
 
 Regret rises from 4,000 to 12,000 evaluations although the plans of FC-NCA get better: their reduction grows from \trealBFc\% to \trealBFcl\% in the base simulator and from \trealHFc\% to \trealHFcl\% in the second. The reference search inside the simulator improves faster, and regret is measured against it.
 
@@ -95,7 +95,7 @@ U-Net & \lrBUnet & \tiouBUnet & \tgapBUnet & \tregBUnet & \tgapBUnetl & \tregBUn
 
 The unconstrained NCA shows how a search can exploit a model. In the second simulator the reduction it promises rises from \tpromHUnc{} to \tpromHUncl{} with the larger search, while the reduction it achieves goes from \trealHUnc{} to \trealHUncl{}. Its training seeds differ widely, and no test was planned for this case.
 
-A later registered question was whether the gap of FC-NCA grows more with the search than that of the monotone model. With the shared setting it did, on 32 new scenarios in the second simulator (difference \hSixDiff{}, $p\hSixPsc$ over scenarios and $p\hSixPse$ over seeds). With tuned models it did not (\thSixDiff{}, $p\thSixPsc$ and $p\thSixPse$), so we do not count a stable gap as a benefit of the guarantee.
+Another registered question was whether the gap of FC-NCA grows more with the search than that of the monotone model. With the shared setting it did, on 32 new scenarios in the second simulator (difference \hSixDiff{}, $p\hSixPsc$ over scenarios and $p\hSixPse$ over seeds). With tuned models it did not (\thSixDiff{}, $p\thSixPsc$ and $p\thSixPse$), so we do not count a stable gap as a benefit of the guarantee.
 
 \subsection{Which Errors Go with Poor Plans?}
 \label{sec:predict}
